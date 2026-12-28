@@ -1447,10 +1447,11 @@ function drawShip(g, v, t) {
   {
     const hg = v.gems && v.gems[0], G = hg ? GEMS[hg.k] : null, rgb = G ? G.rgb : '255,180,90', core = G ? G.col : '#ffe6a8';
     const spd = Math.hypot(s.vx, s.vy), thr = clamp(spd / SHIP_MAX, 0, 1.3), dash = s.dash > 0;
-    const flick = .8 + .2 * Math.sin(t * 43) * Math.sin(t * 29 + 1.7), L = (15 + 30 * thr + (dash ? 26 : 0)) * flick, Wd = 8 + 4 * thr + (dash ? 3 : 0);
+    const prime = v.crew[me] && v.crew[me].st === 0 ? dashPrime : 0;
+    const flick = .8 + .2 * Math.sin(t * 43) * Math.sin(t * 29 + 1.7) + .25 * prime * Math.sin(t * 90), L = (15 + 30 * thr + (dash ? 26 : 0) + 22 * prime) * flick, Wd = 8 + 4 * thr + (dash ? 3 : 0) + 3 * prime;
     g.globalCompositeOperation = 'lighter'; glow(g, -36 - L * .35, 0, 20 + L * .7, rgb, .4 + .35 * thr + (dash ? .3 : 0)); g.globalCompositeOperation = 'source-over';
     const tongue = (len, wd, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(-30, -wd); g.quadraticCurveTo(-34 - len * .45, -wd * .9, -34 - len, 0); g.quadraticCurveTo(-34 - len * .45, wd * .9, -30, wd); g.closePath(); g.fill(); };
-    g.globalAlpha *= .9; tongue(L, Wd, `rgba(${rgb},0.75)`); tongue(L * .55, Wd * .55, core); g.globalAlpha = s.inv > 0 && Math.floor(t * 12) % 2 === 0 ? .55 : 1;
+    g.globalAlpha *= .9; tongue(L, Wd, `rgba(${rgb},0.75)`); tongue(L * .55, Wd * .55, prime > .5 ? '#ffffff' : core); g.globalAlpha = s.inv > 0 && Math.floor(t * 12) % 2 === 0 ? .55 : 1;
     if (thr > .25) for (let k = 0; k < 3; k++) { const u = ((t * 6 + k * .37) % 1); g.fillStyle = `rgba(${rgb},${(1 - u) * .7})`; g.beginPath(); g.arc(-34 - u * (L + 18), Math.sin(t * 17 + k * 2.1) * Wd * .6, 1.6 + (1 - u) * 1.4, 0, TAU); g.fill(); }
   }
   hull(); g.fillStyle = '#211d40'; g.fill(); g.strokeStyle = '#9a8fe0'; g.lineWidth = 2; g.stroke();
@@ -1482,7 +1483,7 @@ function drawShip(g, v, t) {
   g.restore();
 }
 
-let miniStatic = null, miniKey = '';
+let miniStatic = null, miniKey = '', dashPrime = 0;   // dashPrime: how close the helm finger is to a ready dash, for the burner
 function drawMini(v) {
   const lv = v.lv, px = Math.min(150 / lv.cols, 110 / lv.rows), w = Math.ceil(lv.cols * px), h = Math.ceil(lv.rows * px);
   if (mini.width !== w * 2 || mini.height !== h * 2) { mini.width = w * 2; mini.height = h * 2; mini.style.width = w + 'px'; mini.style.height = h + 'px'; }
@@ -1817,7 +1818,19 @@ function render(v, now, dt) {
     if (st === 0) {
       const mag = clamp((dist(shipScreen.x, shipScreen.y, touch.x, touch.y) - 24) / 170, 0, 1.3); ctx.fillStyle = `rgba(${col},0.6)`; ctx.beginPath(); ctx.arc(touch.x, touch.y, 3 + Math.min(1, mag) * 9, 0, TAU); ctx.fill();
       const hg = v.gems && v.gems[0];
-      if (hg && (hg.k === 'ember' || hg.k === 'comet')) { ctx.strokeStyle = `rgba(255,154,60,${mag > 1.18 ? .9 : .35})`; ctx.lineWidth = 2; ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.arc(shipScreen.x, shipScreen.y, 24 + 170 * 1.18, 0, TAU); ctx.stroke(); ctx.setLineDash([]); if (s.dashCool > 0 && mag > 1.18) { ctx.fillStyle = 'rgba(255,220,170,.8)'; ctx.font = '600 11px -apple-system, "Segoe UI", Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('dash in ' + s.dashCool.toFixed(1), touch.x, touch.y - 20); } }
+      dashPrime = 0;
+      if (hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix')) {
+        // the dash ring: fling the finger past it to dash. It brightens as the finger nears, fills while recharging
+        const G = GEMS[hg.k], R = 24 + 170 * 1.18, ready = s.dashCool <= 0, near = clamp((mag - .75) / .43, 0, 1);
+        const total = (hg.k === 'phoenix' ? 2.4 : 3.6) - .7 * (gTier(hg) - 1), frac = ready ? 1 : clamp(1 - s.dashCool / total, 0, 1);
+        if (ready) dashPrime = near;
+        ctx.strokeStyle = `rgba(${G.rgb},${ready ? .3 + .6 * near : .2})`; ctx.lineWidth = ready ? 2 + 2.5 * near : 1.5; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.arc(shipScreen.x, shipScreen.y, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+        if (!ready) { ctx.strokeStyle = `rgba(${G.rgb},.85)`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(shipScreen.x, shipScreen.y, R, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke(); }
+        else if (near > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, shipScreen.x, shipScreen.y, R + 10, G.rgb, .12 * near); ctx.globalCompositeOperation = 'source-over'; }
+        ctx.fillStyle = `rgba(${G.rgb},.9)`; ctx.font = '600 11px -apple-system, "Segoe UI", Roboto, sans-serif'; ctx.textAlign = 'center';
+        if (!ready && mag > .75) ctx.fillText('dash in ' + s.dashCool.toFixed(1), touch.x, touch.y - 22);
+        else if (ready && near > .35 && mag <= 1.18) ctx.fillText(hg.k === 'phoenix' ? 'fling to blaze' : 'fling to dash', touch.x, touch.y - 22);
+      }
     }
   }
   drawMini(v);
