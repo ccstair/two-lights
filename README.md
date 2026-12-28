@@ -1,3 +1,13 @@
+# Two Lights & Lantern Ship
+
+Two tiny real-time co-op games for two phones, hosted at the same address. **Two Lights** is at the root; **Lantern Ship** is at `/ship/`. Both use the same lobby: one phone starts a game and reads out a 4-letter code, the other joins with it, and the phones connect directly over WebRTC (PeerJS).
+
+## Lantern Ship
+
+Two of you crew one small lantern ship through five dark caves, in the spirit of Lovers in a Dangerous Spacetime. There are four stations but only two of you: **Helm** (steer), **Front light** and **Back light** (lantern turrets that each cover half the ship), and **Shield** (a turnable arc that blocks shadows and their blobs). Tap a station to take it; drag anywhere on the cave to work it. Shadows that touch the hull dim your lantern; go fully dark and you restart at the last crystal. Gather every firefly to open the nest, then fly in together. The last cave has a boss.
+
+Files are in `ship/`: `index.html`, `game.js`, `levels.js` (caves as ASCII maps with a legend at the top), `peerjs.min.js`.
+
 # Two Lights
 
 A tiny real-time co-op game for two phones. One of you is **Sun** (amber), the other is **Moon** (teal), and a thread ties you together. Light every lantern on a level, then meet in the nest.
