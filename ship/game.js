@@ -848,15 +848,16 @@ function snapshot(st) {
 // A medium-competent partner: picks the station the human is not using by what is happening, steers along a
 // grid path, aims with a little lag and scatter, and never dodges. Deliberately not optimal.
 const copilot = {
-  think: 0, path: null, pathT: 0, target: null, aim: 0, react: 0, idleT: 0,
-  reset() { this.think = 0; this.path = null; this.pathT = 0; this.target = null; this.react = 0; this.idleT = 0; },
+  think: 0, path: null, pathT: 0, target: null, aim: 0, react: 0, idleT: 0, stuckT: 0, unstick: 0, unstickDir: null, lastDir: null,
+  reset() { this.think = 0; this.path = null; this.pathT = 0; this.target = null; this.react = 0; this.idleT = 0; this.stuckT = 0; this.unstick = 0; this.lastDir = null; },
   objective(st) {
     const { ship, lv } = st;
     const near = (p) => dist(p.x, p.y, ship.x, ship.y);
     if (st.nestOpen) return { x: lv.nestC.x, y: lv.nestC.y, why: 'nest' };
     const stolen = st.ff.filter(f => f.st === 2); if (stolen.length) return { x: stolen[0].x, y: stolen[0].y, why: 'magpie' };
     let best = null;
-    const consider = (p, why, bias) => { const d = near(p) + bias; if (!best || d < best.d) best = { x: p.x, y: p.y, why, d }; };
+    const cur = this.target;
+    const consider = (p, why, bias) => { const d = near(p) + bias - (cur && dist(p.x, p.y, cur.x, cur.y) < 30 ? 140 : 0); if (!best || d < best.d) best = { x: p.x, y: p.y, why, d }; };   // stick with the current goal unless something is clearly better
     st.ff.forEach(f => { if (f.st === 0) consider(f, 'firefly', 0); });
     lv.gems.forEach((g, i) => { if (!st.gemTaken[i] && st.hold.length < HOLD_MAX) consider(g, 'gem', 150); });
     st.drops.forEach(d => { if (st.hold.length < HOLD_MAX) consider(d, 'gem', 0); });
@@ -867,27 +868,79 @@ const copilot = {
     if (lv.boss && !st.bossDead) return { x: lv.boss.x, y: lv.boss.y + 200, why: 'boss' };
     return { x: lv.nestC.x, y: lv.nestC.y + 120, why: 'wait' };
   },
+  // Dijkstra over the cells, 8-connected, with a cost for hugging walls so the route keeps to the middle of corridors
   findPath(st, tx, ty) {
     const { lv, ship } = st, cols = lv.cols, rows = lv.rows;
     const sc = clamp(Math.floor(ship.x / CELL), 0, cols - 1), sr = clamp(Math.floor(ship.y / CELL), 0, rows - 1);
     const tc = clamp(Math.floor(tx / CELL), 0, cols - 1), tr = clamp(Math.floor(ty / CELL), 0, rows - 1);
-    // a cell is comfortable if it and enough neighbours are open, so the path keeps off the walls
-    const ok = (c, r) => !isSolid(st, c, r);
-    const roomy = (c, r) => ok(c, r) && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dc, dr]) => ok(c + dc, r + dr)).length >= 2;
-    const prev = new Int32Array(cols * rows).fill(-1), q = [sr * cols + sc]; prev[q[0]] = q[0];
-    let found = -1, goal = tr * cols + tc;
-    while (q.length) {
-      const cur = q.shift(); if (cur === goal) { found = cur; break; }
+    const ok = (c, r) => c >= 0 && r >= 0 && c < cols && r < rows && !isSolid(st, c, r);
+    const N = cols * rows, cost = new Float32Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+    const open8 = (c, r) => { let n = 0; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if ((dr || dc) && ok(c + dc, r + dr)) n++; return n; };
+    const penalty = new Float32Array(N); for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (ok(c, r)) penalty[r * cols + c] = (8 - open8(c, r)) * .9;
+    const goal = tr * cols + tc, start = sr * cols + sc; cost[start] = 0; prev[start] = start;
+    const heap = [[0, start]];
+    const push = (it) => { heap.push(it); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    const dirs = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+    let found = -1;
+    while (heap.length) {
+      const [cst, cur] = pop(); if (done[cur]) continue; done[cur] = 1; if (cur === goal) { found = cur; break; }
       const c = cur % cols, r = (cur - c) / cols;
-      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nc = c + dc, nr = r + dr; if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
-        const ni = nr * cols + nc; if (prev[ni] !== -1 || !ok(nc, nr) || (!roomy(nc, nr) && ni !== goal)) continue;
-        prev[ni] = cur; q.push(ni);
+      for (const [dc, dr, L] of dirs) {
+        const nc = c + dc, nr = r + dr; if (!ok(nc, nr)) continue;
+        if (dc && dr && (!ok(c + dc, r) || !ok(c, r + dr))) continue;   // no squeezing through diagonal gaps
+        const ni = nr * cols + nc, nc2 = cst + L * (1 + (ni === goal ? 0 : penalty[ni]));
+        if (nc2 < cost[ni]) { cost[ni] = nc2; prev[ni] = cur; push([nc2, ni]); }
       }
     }
     if (found < 0) return null;
     const path = []; for (let i = found; i !== prev[i]; i = prev[i]) { const c = i % cols; path.push([(c + .5) * CELL, ((i - c) / cols + .5) * CELL]); }
-    path.reverse(); if (path.length) path[path.length - 1] = [tx, ty]; return path;
+    path.reverse(); if (path.length) path[path.length - 1] = [tx, ty]; else path.push([tx, ty]); return path;
+  },
+  // can the ship fly straight from a to b without clipping rock? three rails: the centre line and both flanks
+  clear(st, x0, y0, x1, y1) {
+    const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, px = -uy * SHIP_R * .85, py = ux * SHIP_R * .85, n = Math.ceil(d / 18);
+    for (let i = 0; i <= n; i++) { const x = x0 + ux * d * i / n, y = y0 + uy * d * i / n; if (solidAt(st, x, y) || solidAt(st, x + px, y + py) || solidAt(st, x - px, y - py)) return false; }
+    return true;
+  },
+  drive(st, dt, ob, combat, foes) {
+    const { ship } = st, sp = Math.hypot(ship.vx, ship.vy);
+    this.pathT -= dt;
+    if (this.pathT <= 0 || !this.path || !this.target || dist(ob.x, ob.y, this.target.x, this.target.y) > 40) { this.target = ob; this.path = this.findPath(st, ob.x, ob.y); this.pathT = .5; }
+    // string-pulling: drop waypoints we can already see past, then aim at the farthest visible point within reach
+    const P = this.path || [[ob.x, ob.y]];
+    let guard = 0; while (P.length > 1 && guard++ < 6 && this.clear(st, ship.x, ship.y, P[1][0], P[1][1])) P.shift();
+    let k = 0; for (let i = 1; i < Math.min(P.length, 6); i++) { if (dist(P[i][0], P[i][1], ship.x, ship.y) > 230) break; if (this.clear(st, ship.x, ship.y, P[i][0], P[i][1])) k = i; else break; }
+    const wx = P[k][0], wy = P[k][1], d = dist(wx, wy, ship.x, ship.y), goalD = dist(ob.x, ob.y, ship.x, ship.y);
+    if (ob.why === 'beacon' && goalD < 60) return { x: 0, y: 0 };
+    if (ob.why === 'wait' && goalD < 100) return { x: 0, y: 0 };
+    let dx = (wx - ship.x) / (d || 1), dy = (wy - ship.y) / (d || 1);
+    let mag = combat ? .62 : .82;
+    // slow for a sharp corner coming up
+    if (k + 1 < P.length && d < 150) { const nx = P[k + 1][0] - wx, ny = P[k + 1][1] - wy, nd = Math.hypot(nx, ny) || 1, turn = Math.acos(clamp((dx * nx + dy * ny) / nd, -1, 1)); if (turn > 1) mag *= .55; else if (turn > .5) mag *= .78; }
+    if (goalD < 110) mag *= Math.max(.25, goalD / 110);
+    // keep off the rock: probes around the hull push away from nearby walls
+    let fx = 0, fy = 0;
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; if (solidAt(st, ship.x + Math.cos(a) * (SHIP_R + 24), ship.y + Math.sin(a) * (SHIP_R + 24))) { fx -= Math.cos(a) * .55; fy -= Math.sin(a) * .55; } }
+    // and off shadows the shield is not facing, whirls, and anything charging
+    const arc = shieldArc(st);
+    foes.forEach(e => {
+      const ed = dist(e.x, e.y, ship.x, ship.y) || 1, ex = (ship.x - e.x) / ed, ey = (ship.y - e.y) / ed;
+      if (e.type === 'whirl') { if (ed < 280) { fx += ex * (1 - ed / 280) * 1.2; fy += ey * (1 - ed / 280) * 1.2; } return; }
+      if ((e.type === 'carapace' || e.type === 'boss') && (e.mode === 'charge' || e.mode === 'windup') && ed < 320) { const side = (ship.x - e.x) * e.dvy - (ship.y - e.y) * e.dvx > 0 ? 1 : -1; fx += -e.dvy * side * 1.1 + ex * .3; fy += e.dvx * side * 1.1 + ey * .3; return; }
+      if (e.type === 'spore' || STATIC[e.type] || e.eng > 0) return;
+      const covered = Math.abs(adiff(Math.atan2(e.y - ship.y, e.x - ship.x), ship.shieldA)) < arc / 2;
+      if (!covered && ed < 120) { fx += ex * (1 - ed / 120) * .9; fy += ey * (1 - ed / 120) * .9; }
+    });
+    // lean against a current, and cancel sideways drift so corners do not throw the ship into the wall
+    const cu = curAt(st, ship.x, ship.y); if (cu) { fx -= cu[0] * .5; fy -= cu[1] * .5; }
+    const along = ship.vx * dx + ship.vy * dy, lx = ship.vx - along * dx, ly = ship.vy - along * dy;
+    let ix = dx * mag + fx - lx / SHIP_MAX * .9, iy = dy * mag + fy - ly / SHIP_MAX * .9;
+    const im = Math.hypot(ix, iy) || 1; if (im > 1) { ix /= im; iy /= im; }
+    // wedged against something: back off the way we came for a moment, then replan
+    if (this.unstick > 0) { this.unstick -= dt; if (this.unstick <= 0) { this.path = null; this.pathT = 0; } return this.unstickDir; }
+    if (Math.hypot(ix, iy) > .3 && sp < 28 && goalD > 70) { this.stuckT += dt; if (this.stuckT > 1.1) { this.stuckT = 0; this.unstick = .55; const a = Math.atan2(iy, ix) + Math.PI + rnd(-1, 1); this.unstickDir = { x: Math.cos(a) * .7, y: Math.sin(a) * .7 }; } } else this.stuckT = Math.max(0, this.stuckT - dt);
+    return { x: ix, y: iy };
   },
   update(st, dt) {
     const { ship, lv } = st, human = st.crew[0], meC = st.crew[1];
@@ -922,18 +975,7 @@ const copilot = {
       let ob = this.objective(st);
       const bloom = st.enemies.find(e => e.type === 'spore' && e.mode === 'bloom' && dist(e.x, e.y, ship.x, ship.y) < (e.v || 0) + 140);
       if (bloom) { const d0 = dist(bloom.x, bloom.y, ship.x, ship.y) || 1; const ax = (ship.x - bloom.x) / d0, ay = (ship.y - bloom.y) / d0; const sk = seek(st, { x: ship.x, y: ship.y, r: SHIP_R, id: 0 }, ship.x + ax * 500, ship.y + ay * 500); return { x: sk.x * .9, y: sk.y * .9 }; }
-      this.pathT -= dt;
-      if (this.pathT <= 0 || !this.target || dist(ob.x, ob.y, this.target.x, this.target.y) > 40) { this.target = ob; this.path = this.findPath(st, ob.x, ob.y); this.pathT = .7; }
-      let wx = ob.x, wy = ob.y;
-      if (this.path && this.path.length) {
-        while (this.path.length > 1 && dist(this.path[0][0], this.path[0][1], ship.x, ship.y) < CELL * .9) this.path.shift();
-        const k = Math.min(this.path.length - 1, 1); wx = this.path[k][0]; wy = this.path[k][1];
-      }
-      const d = dist(wx, wy, ship.x, ship.y);
-      if (ob.why === 'beacon' && d < 60) return { x: 0, y: 0 };
-      if (ob.why === 'wait' && d < 100) return { x: 0, y: 0 };
-      let mag = combat ? .55 : .75; if (d < 90) mag *= d / 90;
-      return { x: (wx - ship.x) / (d || 1) * mag, y: (wy - ship.y) / (d || 1) * mag };
+      return this.drive(st, dt, ob, combat, st.enemies.filter(e => e.mode !== 'hide' && dist(e.x, e.y, ship.x, ship.y) < 360));
     }
     if (meC.st === 3) {
       let tx = null, ty = null;
