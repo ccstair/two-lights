@@ -590,6 +590,116 @@ function snapshot(st) {
   };
 }
 
+/* ------------------------------------------------------------------ copilot (practice alone) */
+// A medium-competent partner: picks the station the human is not using by what is happening, steers along a
+// grid path, aims with a little lag and scatter, and never dodges. Deliberately not optimal.
+const copilot = {
+  think: 0, path: null, pathT: 0, target: null, aim: 0, react: 0, idleT: 0,
+  reset() { this.think = 0; this.path = null; this.pathT = 0; this.target = null; this.react = 0; this.idleT = 0; },
+  objective(st) {
+    const { ship, lv } = st;
+    const near = (p) => dist(p.x, p.y, ship.x, ship.y);
+    if (st.nestOpen) return { x: lv.nestC.x, y: lv.nestC.y, why: 'nest' };
+    const stolen = st.ff.filter(f => f.st === 2); if (stolen.length) return { x: stolen[0].x, y: stolen[0].y, why: 'magpie' };
+    let best = null;
+    const consider = (p, why, bias) => { const d = near(p) + bias; if (!best || d < best.d) best = { x: p.x, y: p.y, why, d }; };
+    st.ff.forEach(f => { if (f.st === 0) consider(f, 'firefly', 0); });
+    lv.gems.forEach((g, i) => { if (!st.gemTaken[i] && st.hold.length < HOLD_MAX) consider(g, 'gem', 150); });
+    st.drops.forEach(d => { if (st.hold.length < HOLD_MAX) consider(d, 'gem', 0); });
+    lv.beacons.forEach((b, i) => { if (st.beacon[i] < 1) consider({ x: b.x, y: b.y + 120 }, 'beacon', 250); });
+    if (best) return best;
+    if (lv.boss && !st.bossDead) return { x: lv.boss.x, y: lv.boss.y + 200, why: 'boss' };
+    return { x: lv.nestC.x, y: lv.nestC.y + 120, why: 'wait' };
+  },
+  findPath(st, tx, ty) {
+    const { lv, ship } = st, cols = lv.cols, rows = lv.rows;
+    const sc = clamp(Math.floor(ship.x / CELL), 0, cols - 1), sr = clamp(Math.floor(ship.y / CELL), 0, rows - 1);
+    const tc = clamp(Math.floor(tx / CELL), 0, cols - 1), tr = clamp(Math.floor(ty / CELL), 0, rows - 1);
+    // a cell is comfortable if it and enough neighbours are open, so the path keeps off the walls
+    const ok = (c, r) => !isSolid(st, c, r);
+    const roomy = (c, r) => ok(c, r) && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dc, dr]) => ok(c + dc, r + dr)).length >= 2;
+    const prev = new Int32Array(cols * rows).fill(-1), q = [sr * cols + sc]; prev[q[0]] = q[0];
+    let found = -1, goal = tr * cols + tc;
+    while (q.length) {
+      const cur = q.shift(); if (cur === goal) { found = cur; break; }
+      const c = cur % cols, r = (cur - c) / cols;
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nc = c + dc, nr = r + dr; if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+        const ni = nr * cols + nc; if (prev[ni] !== -1 || !ok(nc, nr) || (!roomy(nc, nr) && ni !== goal)) continue;
+        prev[ni] = cur; q.push(ni);
+      }
+    }
+    if (found < 0) return null;
+    const path = []; for (let i = found; i !== prev[i]; i = prev[i]) { const c = i % cols; path.push([(c + .5) * CELL, ((i - c) / cols + .5) * CELL]); }
+    path.reverse(); if (path.length) path[path.length - 1] = [tx, ty]; return path;
+  },
+  update(st, dt) {
+    const { ship, lv } = st, human = st.crew[0], meC = st.crew[1];
+    const foes = st.enemies.filter(e => e.mode !== 'hide' && dist(e.x, e.y, ship.x, ship.y) < 380);
+    const threats = st.blobs.filter(b => { const d = dist(b.x, b.y, ship.x, ship.y); return d < 260 && (b.vx * (ship.x - b.x) + b.vy * (ship.y - b.y)) > 0; });
+    const beaconNear = lv.beacons.findIndex((b, i) => st.beacon[i] < 1 && dist(b.x, b.y, ship.x, ship.y) < 330);
+    const nearest = foes.reduce((a, e) => (!a || dist(e.x, e.y, ship.x, ship.y) < dist(a.x, a.y, ship.x, ship.y)) ? e : a, null);
+    const combat = foes.length > 0 || threats.length > 0;
+    /* choose a station, but not too eagerly */
+    this.think -= dt;
+    if (this.think <= 0) {
+      this.think = combat ? 1.4 : 2.2;
+      const free = s => human.st !== s;
+      const lightFor = (x, y) => Math.abs(adiff(Math.atan2(y - ship.y, x - ship.x), ship.a)) < LANTERN_ARC / 2 ? 1 : 2;
+      let want = -1;
+      if (this.idleT > 2.5 && free(0)) want = 0;   // nothing to shoot from here: get the ship moving instead
+      else if (combat) {
+        const diving = foes.some(e => e.mode === 'dive' || e.mode === 'lunge');
+        if ((threats.length || diving) && free(3) && human.st !== 3) want = 3;
+        else if (nearest) { const L = lightFor(nearest.x, nearest.y); want = free(L) ? L : free(L === 1 ? 2 : 1) ? (L === 1 ? 2 : 1) : free(3) ? 3 : 0; }
+      } else if (beaconNear >= 0) { const b = lv.beacons[beaconNear], L = lightFor(b.x, b.y); want = free(L) ? L : free(0) ? 0 : (L === 1 ? 2 : 1); }
+      else want = free(0) ? 0 : 1;
+      if (want < 0 || !free(want)) want = [0, 1, 3, 2].find(free);
+      if (want !== meC.st) { setStation(1, want); this.react = .3; this.idleT = 0; }
+    }
+    if (meC.st < 0 || meC.travel > 0) return { x: 0, y: 0 };
+    this.react = Math.max(0, this.react - dt);
+    if (this.react > 0) return { x: 0, y: 0 };
+    /* act */
+    this.idleT = meC.st === 1 || meC.st === 2 ? this.idleT : 0;
+    if (meC.st === 0) {
+      const ob = this.objective(st);
+      this.pathT -= dt;
+      if (this.pathT <= 0 || !this.target || dist(ob.x, ob.y, this.target.x, this.target.y) > 40) { this.target = ob; this.path = this.findPath(st, ob.x, ob.y); this.pathT = .7; }
+      let wx = ob.x, wy = ob.y;
+      if (this.path && this.path.length) {
+        while (this.path.length > 1 && dist(this.path[0][0], this.path[0][1], ship.x, ship.y) < CELL * .9) this.path.shift();
+        const k = Math.min(this.path.length - 1, 1); wx = this.path[k][0]; wy = this.path[k][1];
+      }
+      const d = dist(wx, wy, ship.x, ship.y);
+      if (ob.why === 'beacon' && d < 60) return { x: 0, y: 0 };
+      if (ob.why === 'wait' && d < 100) return { x: 0, y: 0 };
+      let mag = combat ? .55 : .75; if (d < 90) mag *= d / 90;
+      return { x: (wx - ship.x) / (d || 1) * mag, y: (wy - ship.y) / (d || 1) * mag };
+    }
+    if (meC.st === 3) {
+      let tx = null, ty = null;
+      if (threats.length) { tx = threats[0].x; ty = threats[0].y; }
+      else if (nearest) { tx = nearest.x; ty = nearest.y; }
+      if (tx === null) return { x: 0, y: 0 };
+      const a = Math.atan2(ty - ship.y, tx - ship.x) + Math.sin(st.time * .7) * .12;
+      return { x: Math.cos(a), y: Math.sin(a) };
+    }
+    // a light: pick something in this lantern's half, lead a little, scatter a little
+    const centre = meC.st === 1 ? ship.a : ship.a + Math.PI;
+    const inArc = (x, y) => Math.abs(adiff(Math.atan2(y - ship.y, x - ship.x), centre)) < LANTERN_ARC / 2 + .1;
+    let tgt = null;
+    const cand = foes.filter(e => inArc(e.x, e.y)).sort((a, b) => dist(a.x, a.y, ship.x, ship.y) - dist(b.x, b.y, ship.x, ship.y));
+    if (cand.length) { const e = cand[0], tt = dist(e.x, e.y, ship.x, ship.y) / BULLET_SPEED; tgt = { x: e.x + e.vx * tt * .6, y: e.y + e.vy * tt * .6 }; }
+    else if (beaconNear >= 0 && inArc(lv.beacons[beaconNear].x, lv.beacons[beaconNear].y)) tgt = lv.beacons[beaconNear];
+    if (!tgt) { this.idleT += dt; if (this.idleT > 2.5) this.think = Math.min(this.think, .1); return { x: 0, y: 0 }; }
+    this.idleT = 0;
+    const want = Math.atan2(tgt.y - ship.y, tgt.x - ship.x) + Math.sin(st.time * 2.3) * .09;
+    this.aim = lerpAngle(this.aim, want, Math.min(1, dt * 6));
+    return { x: Math.cos(this.aim), y: Math.sin(this.aim) };
+  },
+};
+
 /* ------------------------------------------------------------------ audio */
 const audio = {
   ctx: null, muted: false,
@@ -1192,7 +1302,8 @@ function startGame(asMode) {
   if (mode !== 'guest') {
     const sv = resumeChoice === 'continue' ? loadSave() : null;
     state = sv ? newState(sv.idx, null, { gems: sv.gems, hold: sv.hold, resume: sv }) : newState(0);
-    if (mode === 'solo') state.crew[1].st = -1; showIntro(state.idx); if (!sv) writeSave(null); persistSave(true);
+    if (mode === 'solo') { state.crew[1].st = -1; copilot.reset(); setTimeout(() => toast('Your copilot takes whichever station you leave free. Tap one to take it over.', 4200), 4600); }
+    showIntro(state.idx); if (!sv) writeSave(null); persistSave(true);
   }
   else remote = { snaps: [], lv: null, idx: -1 };
   running = true; lastFrame = performance.now(); acc = 0;
@@ -1203,7 +1314,7 @@ function startGame(asMode) {
 function loadLevel(idx) {
   if (idx >= LEVELS.length) { state.phase = 'end'; show('s-end'); writeSave(null); if (mode === 'host') net.send({ t: 'save', d: null }); return; }
   const crew = state.crew.map(c => ({ st: c.st, travel: 0 }));
-  state = newState(idx, crew, { gems: state.gems, hold: state.hold }); cam.init = false; showIntro(idx); state.events.push({ e: 'level', idx }); armed = null; persistSave(true);
+  state = newState(idx, crew, { gems: state.gems, hold: state.hold }); cam.init = false; showIntro(idx); copilot.reset(); state.events.push({ e: 'level', idx }); armed = null; persistSave(true);
 }
 function endGame() {
   running = false; mode = null; state = null; remote = null; partnerPaused = false; touch.active = false;
@@ -1222,7 +1333,7 @@ function setStation(i, s) {
 function requestStation(s) {
   if (!running) return; audio.ensure();
   if (armed) { const k = armed; armed = null; hudCache = ''; if (mode === 'guest') net.send({ t: 'cmd', c: 'fit', k, s }); else fitGem(state, k, s); return; }
-  if (mode === 'guest') net.send({ t: 'cmd', c: 'st', s }); else setStation(me, s);
+  if (mode === 'guest') net.send({ t: 'cmd', c: 'st', s }); else { if (mode === 'solo' && state && state.crew[1].st === s) { state.crew[1].st = -1; copilot.think = .6; } setStation(me, s); }
 }
 
 function handleEvents(evs) {
@@ -1346,7 +1457,7 @@ function frame(now) {
   if (mode === 'host' || mode === 'solo') {
     const paused = (mode === 'host' && (!net.connected || partnerPaused)) || !$('s-menu').hidden;
     if (!paused && state && state.phase !== 'end') {
-      const inputs = [forced[0] || myInput(), mode === 'solo' ? (forced[1] || { x: 0, y: 0 }) : guestInput];
+      const inputs = [forced[0] || myInput(), mode === 'solo' ? (forced[1] || copilot.update(state, dt)) : guestInput];
       acc += dt;
       while (acc >= 1 / 60) {
         acc -= 1 / 60;

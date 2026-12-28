@@ -8,6 +8,8 @@ Two of you crew one small lantern ship through six dark caves, in the spirit of 
 
 Gems: Metal, Ember and Amoeba gems sit in guarded corners of the caves and drop from spitters and the boss. Fly over one to take it into the hold, tap it, then tap a station to fit it. Each colour does something different at every station (spiked, mirror or amoeba shield; shard, bolt or glob lights; chaff, afterburner or slick helm), and a second gem of the same colour in the same station raises it to tier II, then III.
 
+Practice alone comes with a copilot: it takes whichever station you leave free, switches by what is happening (a light when shadows are near, the shield when shots or dives are coming, the helm otherwise), steers along a path through the cave, and shoots beacons. It is deliberately only medium competent. Tap its station to take it over; it moves to another.
+
 Saved games: the host phone saves progress (cave, gems, lit crystals, fireflies) every couple of seconds in the browser, and sends the same save to the guest. The title screen offers Continue or New game whenever a save exists.
 
 Enemies: wisps drift at you; **hunters** work as a pack, circling to whichever side your shield is not covering before diving; **spitters** keep their distance on your open side and lead their shots; **magpies** sneak in from your open side to steal a following firefly and flee with it (shoot them down to drop it); **lurkers** hide in the dark and lunge when you come close; and the **Big Dark** waits in the last cave. Cave 4, The Hollow, is a wide cavern with sealed doors: charge the beacons with lantern light to open them, and use the minimap in the corner.
