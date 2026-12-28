@@ -56,7 +56,9 @@ function helmProfile(hg) {
     default:         return { resp: 3.2, top: 1, drag: 1.8, cur: 1 };
   }
 }
-const HELM_FEEL = { metal: 'heavy: slow to turn, fast once it is rolling, and it keeps rolling. It drops chunks behind', ember: 'snappy, and a flick of the finger dashes', mire: 'turns on a dime and stops dead; currents barely move it. It leaves a slick' };
+// seconds between dashes. Three Embers is meant to feel like you can dash whenever you like
+function dashCooldown(hg) { const T = gTier(hg), k = hg ? hg.k : ''; return k === 'ember' ? [3.2, 3.2, 1.8, .5][Math.min(3, T)] : k === 'phoenix' ? (T >= 2 ? 1.1 : 2.2) : (T >= 2 ? 1.6 : 3); }
+const HELM_FEEL = { metal: 'heavy: slow to turn, fast once it is rolling, and it keeps rolling. It drops chunks behind', ember: 'snappy, and a flick of the finger dashes. More Embers, less wait between dashes', mire: 'turns on a dime and stops dead; currents barely move it. It leaves a slick' };
 const HOLD_MAX = 3, DASH_SPEED = 640, DASH_T = .32;
 const CREW_COLORS = ['#ffb347', '#5fe3d9'];
 const STATIONS = ['Helm', 'Front light', 'Back light', 'Shield'];
@@ -428,7 +430,7 @@ function step(st, inputs, dt) {
         const k = Math.min(1, dt * P.resp);
         if (ship.dash <= 0) { ship.vx = lerp(ship.vx, ux * want, k); ship.vy = lerp(ship.vy, uy * want, k); }
         if (dasher && mag > 1.18 && ship.dashCool <= 0 && ship.dash <= 0) {
-          ship.dash = DASH_T; ship.dashCool = (hg.k === 'phoenix' ? 2.4 : 3.6) - .7 * (hT - 1); ship.vx = ux * DASH_SPEED; ship.vy = uy * DASH_SPEED; ship.inv = Math.max(ship.inv, DASH_T + .1);
+          ship.dash = DASH_T; ship.dashCool = dashCooldown(hg); ship.vx = ux * DASH_SPEED; ship.vy = uy * DASH_SPEED; ship.inv = Math.max(ship.inv, DASH_T + .1);
           st.events.push({ e: 'dash', x: ship.x, y: ship.y });
         }
       }
@@ -1822,7 +1824,7 @@ function render(v, now, dt) {
       if (hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix')) {
         // the dash ring: fling the finger past it to dash. It brightens as the finger nears, fills while recharging
         const G = GEMS[hg.k], R = 24 + 170 * 1.18, ready = s.dashCool <= 0, near = clamp((mag - .75) / .43, 0, 1);
-        const total = (hg.k === 'phoenix' ? 2.4 : 3.6) - .7 * (gTier(hg) - 1), frac = ready ? 1 : clamp(1 - s.dashCool / total, 0, 1);
+        const total = dashCooldown(hg), frac = ready ? 1 : clamp(1 - s.dashCool / total, 0, 1);
         if (ready) dashPrime = near;
         ctx.strokeStyle = `rgba(${G.rgb},${ready ? .3 + .6 * near : .2})`; ctx.lineWidth = ready ? 2 + 2.5 * near : 1.5; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.arc(shipScreen.x, shipScreen.y, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
         if (!ready) { ctx.strokeStyle = `rgba(${G.rgb},.85)`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(shipScreen.x, shipScreen.y, R, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke(); }
