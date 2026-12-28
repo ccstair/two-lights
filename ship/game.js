@@ -211,6 +211,7 @@ function shieldArc(st) {
 }
 function podReach(st) { const g = st.gems[3]; return g ? 80 + 30 * gTier(g) + st.ship.mass * 50 : 0; }
 // a gem that comes back out of a station goes to the hold, or into the water beside the ship if the hold is full
+function dropGem(st, k) { const i = st.hold.indexOf(k); if (i < 0) return false; st.hold.splice(i, 1); st.events.push({ e: 'drop', k }); return true; }
 function giveBack(st, k) { if (st.hold.length < HOLD_MAX) st.hold.push(k); else st.drops.push({ id: st.nextId++, x: st.ship.x + rnd(-30, 30), y: st.ship.y + rnd(-30, 30), k, t: 0 }); }
 function fitGem(st, k, s) {
   const i = st.hold.indexOf(k); if (i < 0 || s < 0 || s > 3) return false;
@@ -660,8 +661,8 @@ function step(st, inputs, dt) {
         else cueStory(st, 'bossdead');
       }
       const ks = GEM_KINDS;
-      if (e.type === 'boss') for (let k = 0; k < 2; k++) st.drops.push({ id: st.nextId++, x: e.x + rnd(-40, 40), y: e.y + rnd(-40, 40), k: ks[Math.floor(Math.random() * 3)], t: 0 });
-      else if (e.type === 'spitter' && Math.random() < .35) st.drops.push({ id: st.nextId++, x: e.x, y: e.y, k: ks[Math.floor(Math.random() * 3)], t: 0 });
+      if (e.type === 'boss') for (let k = 0; k < 1; k++) st.drops.push({ id: st.nextId++, x: e.x + rnd(-40, 40), y: e.y + rnd(-40, 40), k: ks[Math.floor(Math.random() * 3)], t: 0 });
+      else if (e.type === 'spitter' && Math.random() < .08) st.drops.push({ id: st.nextId++, x: e.x, y: e.y, k: ks[Math.floor(Math.random() * 3)], t: 0 });
       st.enemies.splice(i, 1); continue;
     }
     e.flash = Math.max(0, e.flash - dt); e.stun = Math.max(0, e.stun - dt); e.t += dt; e.wob += dt; e.mouth = Math.max(0, e.mouth - dt);
@@ -1988,6 +1989,7 @@ let state = null, remote = null, running = false, partnerPaused = false, guestIn
 let lastFrame = 0, acc = 0, lastSnapSent = 0, lastInputSent = 0, lastInput = null, toastT = null, introShownFor = -1;
 const screens = ['s-title', 's-howto', 's-host', 's-join', 's-menu', 's-wait', 's-end', 's-refit'];
 let refitArmed = null;
+function jettison(k) { if (mode === 'guest') net.send({ t: 'cmd', c: 'drop', k }); else if (state) dropGem(state, k); }
 function openRefit() { refitArmed = null; show('s-refit'); hudCache = ''; }
 function renderRefit(v) {
   if ($('s-refit').hidden || !v) return;
@@ -2002,7 +2004,8 @@ function renderRefit(v) {
   const hold = $('refit-hold'); hold.innerHTML = '';
   if (!(v.hold || []).length) { const e = document.createElement('span'); e.className = 'empty'; e.style.cssText = 'font-size:11px;color:var(--muted)'; e.textContent = 'empty'; hold.appendChild(e); }
   (v.hold || []).forEach((k, i) => { const c = chip(k, refitArmed && refitArmed.k === k && refitArmed.i === i ? ' armed' : ''); c.addEventListener('pointerdown', e => { e.preventDefault(); audio.ensure(); refitArmed = refitArmed && refitArmed.i === i ? null : { k, i }; hudCache = ''; }); hold.appendChild(c); });
-  $('refit-hint').textContent = refitArmed ? `Tap a station to fit ${GEMS[refitArmed.k].name}` : (v.hold || []).length ? 'Tap a gem in the hold to pick it up' : '';
+  $('refit-hint').textContent = refitArmed ? `Tap a station to fit ${GEMS[refitArmed.k].name}, or jettison it` : (v.hold || []).length ? 'Tap a gem in the hold to pick it up' : '';
+  $('btn-refit-drop').hidden = !refitArmed;
 }
 function show(id) { screens.forEach(s => { $(s).hidden = s !== id; }); if (id === 's-howto' && typeof howto !== 'undefined') howto.reset(); document.body.classList.add('screen-open'); document.body.classList.toggle('screen-refit', id === 's-refit'); MUSIC.duck(running && (id === 's-menu' || id === 's-refit' || id === 's-wait')); }
 function hideScreens() { screens.forEach(s => { $(s).hidden = true; }); document.body.classList.remove('screen-open', 'screen-refit'); MUSIC.duck(false); }
@@ -2043,14 +2046,18 @@ function updateHud(v) {
   renderRefit(v);
   if (armed && !(v.hold || []).includes(armed)) armed = null;
   const hold = $('hold'); hold.classList.toggle('on', !!(v.hold && v.hold.length));
-  hold.querySelectorAll('.gem,.hint').forEach(el => el.remove());
+  hold.querySelectorAll('.gem,.hint,.drop').forEach(el => el.remove());
   (v.hold || []).forEach((k, i) => {
     const el = document.createElement('div'); el.className = 'gem' + (armed === k && v.hold.indexOf(k) === i ? ' armed' : ''); el.style.setProperty('--g', GEMS[k].col); el.title = GEMS[k].name;
     el.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2l8.7 5v10L12 22l-8.7-5V7z"/></svg>';
     el.addEventListener('pointerdown', e => { e.preventDefault(); audio.ensure(); armed = armed === k ? null : k; hudCache = ''; });
     hold.appendChild(el);
   });
-  if (armed) { const h = document.createElement('div'); h.className = 'hint'; h.textContent = `Tap a station to fit ${GEMS[armed].name}`; hold.appendChild(h); }
+  if (armed) {
+    const h = document.createElement('div'); h.className = 'hint'; h.textContent = `Tap a station to fit ${GEMS[armed].name}`; hold.appendChild(h);
+    const x = document.createElement('button'); x.className = 'drop'; x.textContent = '✕'; x.title = 'Jettison'; x.setAttribute('aria-label', 'Jettison this gem');
+    x.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.ensure(); jettison(armed); armed = null; hudCache = ''; }); hold.appendChild(x);
+  }
   $('hud-level').querySelector('.name').textContent = `${v.idx + 1} · ${v.lv.name}`;
   $('hud-ff').textContent = `✦ ${got}/${v.ff.length}`;
   const pips = $('pips'); if (pips.children.length !== LIGHT_MAX) { pips.innerHTML = ''; for (let i = 0; i < LIGHT_MAX; i++) { const d = document.createElement('span'); d.className = 'pip'; pips.appendChild(d); } }
@@ -2202,6 +2209,7 @@ function handleEvents(evs) {
       case 'eat': audio.eat(); spawnParticles(ev.x, ev.y, '#8dff6a', 20, 90, 2.5, .9); break;
       case 'wallhit': audio.hurt(); audio.clank(); spawnParticles(ev.x, ev.y, '#8a7fcf', 14, 120, 2, .6); if (!wallToastShown) { wallToastShown = true; toast('Hitting rock that hard costs a light — ease off near walls', 3000); } break;
       case 'unfit': audio.fit(1); break;
+      case 'drop': audio.pop(false); toast(`${GEMS[ev.k] ? GEMS[ev.k].name : ''} gem jettisoned`, 2000); break;
     }
   });
 }
@@ -2232,6 +2240,7 @@ function onMessage(d) {
     else if (d.t === 'cmd' && d.c === 'st') setStation(1, d.s | 0);
     else if (d.t === 'cmd' && d.c === 'fit' && state) fitGem(state, String(d.k), d.s | 0);
     else if (d.t === 'cmd' && d.c === 'unfit' && state) unfitGem(state, d.s | 0, String(d.k));
+    else if (d.t === 'cmd' && d.c === 'drop' && state) dropGem(state, String(d.k));
     else if (d.t === 'cmd' && d.c === 'refit') openRefit();
     else if (d.t === 'cmd' && d.c === 'refitdone') { if (!$('s-refit').hidden) hideScreens(); }
     else if (d.t === 'cmd' && d.c === 'pause') setPartnerPaused(true);
@@ -2379,6 +2388,7 @@ $('dlg').addEventListener('pointerdown', e => { e.stopPropagation(); dlgAdvance(
 $('btn-again').onclick = () => { if (mode === 'guest') net.send({ t: 'cmd', c: 'again' }); else applyCommand('again'); };
 
 $('btn-refit').onclick = () => { if (mode === 'guest') net.send({ t: 'cmd', c: 'refit' }); else openRefit(); };
+$('btn-refit-drop').onclick = () => { if (!refitArmed) return; const k = refitArmed.k; refitArmed = null; audio.ensure(); jettison(k); hudCache = ''; };
 $('btn-refit-done').onclick = () => { refitArmed = null; if (mode === 'guest') { net.send({ t: 'cmd', c: 'refitdone' }); hideScreens(); } else hideScreens(); };
 document.querySelectorAll('#s-refit .rrow').forEach(row => row.addEventListener('pointerdown', e => { if (!refitArmed) return; e.preventDefault(); const sI = +row.dataset.s, k = refitArmed.k; refitArmed = null; audio.ensure(); if (mode === 'guest') net.send({ t: 'cmd', c: 'fit', k, s: sI }); else if (state) fitGem(state, k, sI); hudCache = ''; }));
 refreshSaveRow();

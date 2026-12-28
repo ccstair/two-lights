@@ -69,6 +69,7 @@
   #hold .gem svg { width: 20px; height: 20px; fill: var(--g); }
   #hold .gem.armed { transform: scale(1.12); animation: pulse .8s ease-in-out infinite alternate; }
   #hold .hint { font-size: 11px; color: var(--text); max-width: 120px; line-height: 1.2; }
+  #hold .drop { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid rgba(255,120,140,.7); background: rgba(255,120,140,.12); color: #ffb0c0; font-size: 14px; display: grid; place-items: center; cursor: pointer; padding: 0; }
   @keyframes pulse { from { box-shadow: 0 0 8px color-mix(in srgb, var(--g) 40%, transparent); } to { box-shadow: 0 0 22px var(--g); } }
   .st .gemdot { position: absolute; left: 8px; top: 8px; width: 10px; height: 10px; border-radius: 50%; display: none; box-shadow: 0 0 8px var(--g); background: var(--g); }
   .st .gemdot.on { display: block; }
@@ -217,7 +218,7 @@
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><circle cx="14" cy="10" r="3.5"/></svg></div><h3>Hold a finger on the cave</h3><p>The ship flies toward it, faster the further away. At a light or the shield, it aims there instead.</p></div>
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3c-2 4-6 6-6 11a6 6 0 0 0 12 0c0-5-4-7-6-11z"/></svg></div><h3>Shadows dim your lantern</h3><p>So does hitting rock hard. Hunters dive where the shield isn't. Magpies steal fireflies: shoot them to get one back.</p></div>
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5.2 4.2L17.5 20 12 16.5 6.5 20l1.7-6.8L3 9l6.6-.4z"/></svg></div><h3>Five caves off every sea</h3><p>Each cave is a puzzle with a heart firefly at the end. Gather them all and the guardian rises. Beat it, then fly into the nest together.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l7 5v10l-7 5-7-5V7z"/></svg></div><h3>Gems go in the hold</h3><p>Tap a gem, then a station. Two of a kind make it stronger. Two kinds make a combo. Refit between seas or from the menu.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l7 5v10l-7 5-7-5V7z"/></svg></div><h3>Gems go in the hold</h3><p>Tap a gem, then a station. Two of a kind make it stronger. Two kinds make a combo. Tap ✕ to jettison one you don't want.</p></div>
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg></div><h3>Apart? Tap the mic</h3><p>Your voice goes phone to phone over the same connection. Nothing is recorded. Tap again to go quiet.</p></div>
     </div>
     <div class="dots" id="howto-dots"></div>
@@ -267,6 +268,7 @@
     <div class="sub" style="margin:4px 0 0;font-size:12px">Hold</div>
     <div id="refit-hold"></div>
     <div id="refit-hint"></div>
+    <button class="btn ghost small" id="btn-refit-drop" hidden>Jettison this gem</button>
     <button class="btn" id="btn-refit-done">Done</button>
   </section>
 
