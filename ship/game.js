@@ -1960,7 +1960,7 @@ function renderRefit(v) {
   (v.hold || []).forEach((k, i) => { const c = chip(k, refitArmed && refitArmed.k === k && refitArmed.i === i ? ' armed' : ''); c.addEventListener('pointerdown', e => { e.preventDefault(); audio.ensure(); refitArmed = refitArmed && refitArmed.i === i ? null : { k, i }; hudCache = ''; }); hold.appendChild(c); });
   $('refit-hint').textContent = refitArmed ? `Tap a station to fit ${GEMS[refitArmed.k].name}` : (v.hold || []).length ? 'Tap a gem in the hold to pick it up' : '';
 }
-function show(id) { screens.forEach(s => { $(s).hidden = s !== id; }); document.body.classList.add('screen-open'); document.body.classList.toggle('screen-refit', id === 's-refit'); MUSIC.duck(running && (id === 's-menu' || id === 's-refit' || id === 's-wait')); }
+function show(id) { screens.forEach(s => { $(s).hidden = s !== id; }); if (id === 's-howto' && typeof howto !== 'undefined') howto.reset(); document.body.classList.add('screen-open'); document.body.classList.toggle('screen-refit', id === 's-refit'); MUSIC.duck(running && (id === 's-menu' || id === 's-refit' || id === 's-wait')); }
 function hideScreens() { screens.forEach(s => { $(s).hidden = true; }); document.body.classList.remove('screen-open', 'screen-refit'); MUSIC.duck(false); }
 const dlg = { q: [], cur: null, shown: 0, t: 0 };
 function dlgSay(id) { if (SCRIPT[id]) dlg.q.push({ id, at: performance.now() }); }
@@ -2301,7 +2301,18 @@ $('btn-host').onclick = () => { audio.ensure(); show('s-host'); net.host(); };
 $('btn-join').onclick = () => { audio.ensure(); show('s-join'); $('join-status').textContent = ''; setTimeout(() => $('join-code').focus(), 50); };
 $('btn-solo').onclick = () => { audio.ensure(); startGame('solo'); show('s-howto'); };
 let copilotTip = false;
-$('btn-howto-go').onclick = () => { audio.ensure(); hideScreens(); if (copilotTip) { copilotTip = false; setTimeout(() => { if (running && mode === 'solo') toast('Your copilot takes whichever station you leave free. Tap one to take it over.', 4200); }, 5200); } };
+// the how-to: a swipeable deck of cards; Next steps through them, the last one (or Skip) starts the game
+const howto = { el: $('howto-cards'), dots: $('howto-dots'), n: 0, i: 0,
+  init() { this.n = this.el.children.length; this.dots.innerHTML = Array.from({ length: this.n }, () => '<i></i>').join(''); this.el.addEventListener('scroll', () => this.sync(), { passive: true }); this.sync(); },
+  index() { const w = this.el.clientWidth || 1; return Math.max(0, Math.min(this.n - 1, Math.round(this.el.scrollLeft / (w + 12)))); },
+  sync() { this.i = this.index(); [...this.dots.children].forEach((d, k) => d.classList.toggle('on', k === this.i)); $('btn-howto-go').textContent = this.i === this.n - 1 ? "Let's go" : 'Next'; },
+  reset() { this.el.scrollTo({ left: 0 }); this.sync(); },
+  next() { if (this.i >= this.n - 1) return false; this.el.scrollTo({ left: (this.i + 1) * (this.el.clientWidth + 12), behavior: 'smooth' }); return true; },
+};
+howto.init();
+function leaveHowto() { audio.ensure(); hideScreens(); if (copilotTip) { copilotTip = false; setTimeout(() => { if (running && mode === 'solo') toast('Your copilot takes whichever station you leave free. Tap one to take it over.', 4200); }, 5200); } }
+$('btn-howto-go').onclick = () => { if (!howto.next()) leaveHowto(); };
+$('btn-howto-skip').onclick = leaveHowto;
 $('btn-host-cancel').onclick = () => { net.leave(); setConn(''); show('s-title'); };
 $('btn-join-cancel').onclick = () => { net.leave(); setConn(''); show('s-title'); };
 $('btn-join-go').onclick = () => {

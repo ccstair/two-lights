@@ -119,6 +119,16 @@
   .st.travel { opacity: .7; }
 
   /* Screens */
+  .cards { display: flex; width: 100%; max-width: 360px; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 4px 0; }
+  .cards::-webkit-scrollbar { display: none; }
+  .card { flex: 0 0 100%; scroll-snap-align: center; background: var(--panel); border: 1px solid rgba(255,255,255,.07); border-radius: 18px; padding: 26px 22px 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; box-sizing: border-box; min-height: 250px; }
+  .card .ic { width: 72px; height: 72px; border-radius: 20px; background: var(--panel2); display: grid; place-items: center; color: var(--gold); }
+  .card .ic svg { width: 40px; height: 40px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .card h3 { margin: 4px 0 0; font-size: 19px; font-weight: 700; }
+  .card p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--muted); }
+  .dots { display: flex; gap: 7px; justify-content: center; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.18); transition: background .2s, transform .2s; }
+  .dots i.on { background: var(--gold); transform: scale(1.3); }
   .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; gap: 14px; text-align: center; background: var(--bg); z-index: 5; overflow-y: auto; }
   .screen.translucent { background: rgba(7,10,24,.88); backdrop-filter: blur(8px); }
   .screen[hidden] { display: none; }
@@ -140,11 +150,6 @@
   .tiny b { color: var(--text); }
   a { color: var(--teal); text-decoration: none; }
   .spacer { height: 8px; }
-  .howto { display: grid; grid-template-columns: 44px 1fr; gap: 10px 12px; align-items: center; text-align: left; max-width: 340px; margin: 4px 0 10px; }
-  .howto .ic { width: 44px; height: 44px; border-radius: 12px; background: var(--panel); display: grid; place-items: center; color: var(--gold); }
-  .howto .ic svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .howto p { margin: 0; font-size: 14px; line-height: 1.35; color: var(--text); }
-  .howto p span { color: var(--muted); }
 </style>
 </head>
 <body>
@@ -207,21 +212,17 @@
   <!-- How to play (shown once per game start) -->
   <section id="s-howto" class="screen translucent" hidden>
     <h2>How it works</h2>
-    <div class="howto">
-      <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5"/></svg></div>
-      <p>Tap a station at the bottom to take it. <span>Only one of you can be at each.</span></p>
-      <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><circle cx="14" cy="10" r="3.5"/></svg></div>
-      <p>Hold a finger on the cave. The ship flies toward it, faster the further away. <span>At a light or the shield, it points there instead.</span></p>
-      <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3c-2 4-6 6-6 11a6 6 0 0 0 12 0c0-5-4-7-6-11z"/></svg></div>
-      <p>Shadows that touch the hull dim your lantern, and so does hitting rock hard. <span>Hunters dive where the shield isn't. Magpies steal fireflies: shoot them to get one back.</span></p>
-      <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5.2 4.2L17.5 20 12 16.5 6.5 20l1.7-6.8L3 9l6.6-.4z"/></svg></div>
-      <p>Each sea is a wide field with five caves off it. Every cave is its own puzzle with a heart firefly at the end. <span>Gather every firefly and the sea's guardian rises. Beat it to open the nest, then fly in together.</span></p>
-      <div class="ic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg></div>
-      <p>Apart? Tap the mic in the top bar to talk through the game. <span>Your voice goes phone to phone over the same connection; nothing is recorded. Tap again to go quiet.</span></p>
-      <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l7 5v10l-7 5-7-5V7z"/></svg></div>
-      <p>Gems go in the hold. Tap one, then a station, to fit it. <span>Metal, Ember and Amoeba each do something different at every station. Two of a kind make it stronger; two different kinds make a combo, and there are nine to find. You can refit between caves.</span></p>
+    <div class="cards" id="howto-cards">
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5"/></svg></div><h3>Tap a station to take it</h3><p>Four stations, two of you. Only one of you can be at each, so trade as the fight turns.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><circle cx="14" cy="10" r="3.5"/></svg></div><h3>Hold a finger on the cave</h3><p>The ship flies toward it, faster the further away. At a light or the shield, it aims there instead.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3c-2 4-6 6-6 11a6 6 0 0 0 12 0c0-5-4-7-6-11z"/></svg></div><h3>Shadows dim your lantern</h3><p>So does hitting rock hard. Hunters dive where the shield isn't. Magpies steal fireflies: shoot them to get one back.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5.2 4.2L17.5 20 12 16.5 6.5 20l1.7-6.8L3 9l6.6-.4z"/></svg></div><h3>Five caves off every sea</h3><p>Each cave is a puzzle with a heart firefly at the end. Gather them all and the guardian rises. Beat it, then fly into the nest together.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l7 5v10l-7 5-7-5V7z"/></svg></div><h3>Gems go in the hold</h3><p>Tap a gem, then a station. Two of a kind make it stronger. Two kinds make a combo. Refit between seas or from the menu.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg></div><h3>Apart? Tap the mic</h3><p>Your voice goes phone to phone over the same connection. Nothing is recorded. Tap again to go quiet.</p></div>
     </div>
-    <button class="btn" id="btn-howto-go">Let's go</button>
+    <div class="dots" id="howto-dots"></div>
+    <button class="btn" id="btn-howto-go">Next</button>
+    <button class="btn ghost small" id="btn-howto-skip">Skip</button>
   </section>
 
   <!-- Host waiting -->
