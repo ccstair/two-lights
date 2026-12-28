@@ -1960,8 +1960,8 @@ function renderRefit(v) {
   (v.hold || []).forEach((k, i) => { const c = chip(k, refitArmed && refitArmed.k === k && refitArmed.i === i ? ' armed' : ''); c.addEventListener('pointerdown', e => { e.preventDefault(); audio.ensure(); refitArmed = refitArmed && refitArmed.i === i ? null : { k, i }; hudCache = ''; }); hold.appendChild(c); });
   $('refit-hint').textContent = refitArmed ? `Tap a station to fit ${GEMS[refitArmed.k].name}` : (v.hold || []).length ? 'Tap a gem in the hold to pick it up' : '';
 }
-function show(id) { screens.forEach(s => { $(s).hidden = s !== id; }); MUSIC.duck(running && (id === 's-menu' || id === 's-refit' || id === 's-wait')); }
-function hideScreens() { screens.forEach(s => { $(s).hidden = true; }); MUSIC.duck(false); }
+function show(id) { screens.forEach(s => { $(s).hidden = s !== id; }); document.body.classList.add('screen-open'); document.body.classList.toggle('screen-refit', id === 's-refit'); MUSIC.duck(running && (id === 's-menu' || id === 's-refit' || id === 's-wait')); }
+function hideScreens() { screens.forEach(s => { $(s).hidden = true; }); document.body.classList.remove('screen-open', 'screen-refit'); MUSIC.duck(false); }
 const dlg = { q: [], cur: null, shown: 0, t: 0 };
 function dlgSay(id) { if (SCRIPT[id]) dlg.q.push({ id, at: performance.now() }); }
 function dlgReset() { dlg.q.length = 0; dlg.cur = null; $('dlg').classList.remove('show'); }
@@ -2054,7 +2054,7 @@ function startGame(asMode) {
   if (mode !== 'guest') {
     const sv = loadSave();
     state = sv ? newState(sv.idx, null, { gems: sv.gems, hold: sv.hold, resume: sv }) : newState(0);
-    if (mode === 'solo') { state.crew[1].st = -1; copilot.reset(); setTimeout(() => toast('Your copilot takes whichever station you leave free. Tap one to take it over.', 4200), 4600); }
+    if (mode === 'solo') { state.crew[1].st = -1; copilot.reset(); copilotTip = true; }
     showIntro(state.idx); if (!sv) writeSave(null); persistSave(true);
   }
   else remote = { snaps: [], lv: null, idx: -1 };
@@ -2251,7 +2251,7 @@ function frame(now) {
   dlgTick(dt);
   let view = null;
   if (mode === 'host' || mode === 'solo') {
-    const paused = (mode === 'host' && (!net.connected || partnerPaused)) || !$('s-menu').hidden || !$('s-refit').hidden;
+    const paused = (mode === 'host' && (!net.connected || partnerPaused)) || !$('s-menu').hidden || !$('s-refit').hidden || !$('s-howto').hidden || !$('s-wait').hidden;
     if (!paused && state && state.phase !== 'end') {
       const inputs = [forced[0] || myInput(), mode === 'solo' ? (forced[1] || copilot.update(state, dt)) : guestInput];
       acc += dt;
@@ -2300,7 +2300,8 @@ document.querySelectorAll('.st').forEach(b => { b.addEventListener('pointerdown'
 $('btn-host').onclick = () => { audio.ensure(); show('s-host'); net.host(); };
 $('btn-join').onclick = () => { audio.ensure(); show('s-join'); $('join-status').textContent = ''; setTimeout(() => $('join-code').focus(), 50); };
 $('btn-solo').onclick = () => { audio.ensure(); startGame('solo'); show('s-howto'); };
-$('btn-howto-go').onclick = () => { audio.ensure(); hideScreens(); };
+let copilotTip = false;
+$('btn-howto-go').onclick = () => { audio.ensure(); hideScreens(); if (copilotTip) { copilotTip = false; setTimeout(() => { if (running && mode === 'solo') toast('Your copilot takes whichever station you leave free. Tap one to take it over.', 4200); }, 5200); } };
 $('btn-host-cancel').onclick = () => { net.leave(); setConn(''); show('s-title'); };
 $('btn-join-cancel').onclick = () => { net.leave(); setConn(''); show('s-title'); };
 $('btn-join-go').onclick = () => {

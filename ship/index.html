@@ -46,10 +46,14 @@
   /* Stage */
   #stage { position: relative; flex: 1; min-height: 0; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  #toast { position: absolute; left: 50%; top: 18px; transform: translateX(-50%) translateY(-8px); background: rgba(7,10,24,.78); border: 1px solid #2b3261;
+  #toast { position: absolute; left: 50%; top: 18px; transition: top .25s, opacity .25s, transform .25s; transform: translateX(-50%) translateY(-8px); background: rgba(7,10,24,.78); border: 1px solid #2b3261;
     color: var(--text); padding: 9px 16px; border-radius: 999px; font-size: 15px; font-weight: 600; opacity: 0; transition: opacity .35s, transform .35s; pointer-events: none; backdrop-filter: blur(6px); white-space: nowrap; }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  #toast { z-index: 9; }
+  #toast { z-index: 9; max-width: calc(100% - 28px); white-space: normal; text-align: center; box-sizing: border-box; }
+  body.screen-open #dlg { opacity: 0; pointer-events: none; }
+  #dlg.show ~ #toast { top: 128px; }
+  #hud button[hidden] { display: none; }
+  body.screen-open:not(.screen-refit) #toast { opacity: 0; }
   #dlg { position: absolute; left: 10px; right: 10px; top: 36px; background: rgba(7,10,24,.88); border: 1px solid rgba(255,255,255,.1); border-radius: 14px; padding: 9px 12px 10px 10px; display: flex; gap: 10px; align-items: flex-start; opacity: 0; transform: translateY(-6px); transition: opacity .25s, transform .25s; pointer-events: none; z-index: 8; font-size: 14px; line-height: 1.35; color: var(--text); }
   #dlg.show { opacity: 1; transform: none; pointer-events: auto; }
   #dlg .who { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 15px; color: #0b0a18; margin-top: 2px; }
@@ -159,9 +163,9 @@
   <div id="stage">
     <canvas id="c"></canvas>
     <div id="intro"><div class="n"></div><div class="t"></div><div class="h"></div></div>
+    <div id="dlg"><div class="who"></div><div><div class="nm"></div><div class="tx"></div></div><div class="more">tap</div></div>
     <div id="toast"></div>
     <audio id="voice-out" autoplay playsinline></audio>
-    <div id="dlg"><div class="who"></div><div><div class="nm"></div><div class="tx"></div></div><div class="more">tap</div></div>
     <canvas id="mini"></canvas>
     <div id="hold"><span class="lbl">Hold</span></div>
   </div>
@@ -212,9 +216,9 @@
       <p>Shadows that touch the hull dim your lantern, and so does hitting rock hard. <span>Hunters dive where the shield isn't. Magpies steal fireflies: shoot them to get one back.</span></p>
       <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5.2 4.2L17.5 20 12 16.5 6.5 20l1.7-6.8L3 9l6.6-.4z"/></svg></div>
       <p>Each sea is a wide field with five caves off it. Every cave is its own puzzle with a heart firefly at the end. <span>Gather every firefly and the sea's guardian rises. Beat it to open the nest, then fly in together.</span></p>
-      <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l7 5v10l-7 5-7-5V7z"/></svg></div>
       <div class="ic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg></div>
       <p>Apart? Tap the mic in the top bar to talk through the game. <span>Your voice goes phone to phone over the same connection; nothing is recorded. Tap again to go quiet.</span></p>
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l7 5v10l-7 5-7-5V7z"/></svg></div>
       <p>Gems go in the hold. Tap one, then a station, to fit it. <span>Metal, Ember and Amoeba each do something different at every station. Two of a kind make it stronger; two different kinds make a combo, and there are nine to find. You can refit between caves.</span></p>
     </div>
     <button class="btn" id="btn-howto-go">Let's go</button>
