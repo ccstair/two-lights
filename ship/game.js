@@ -31,7 +31,7 @@ const COMBOS = {
   barnacle: { name: 'Barnacle', pair: 'metal+mire',  at: 'shield', col: '#b8f0c8', rgb: '184,240,200', desc: 'a spiked amoeba orbits the shield side and bites whatever comes near' },
   gut:      { name: 'Gut',      pair: 'ember+mire',  at: 'shield', col: '#ffc46a', rgb: '255,196,106', desc: 'the amoeba spits every meal back out as a homing fireball' },
   forge:    { name: 'Forge',    pair: 'ember+metal', at: 'shield', col: '#ffb08a', rgb: '255,176,138', desc: 'red-hot spikes: rams burst, blocked bolts drop as slag' },
-  napalm:   { name: 'Napalm',   pair: 'ember+mire',  at: 'helm',   col: '#c8ff5a', rgb: '200,255,90',  desc: 'the slick is harmless until fire touches it, then the whole trail goes up' },
+  phoenix:  { name: 'Phoenix',  pair: 'ember+mire',  at: 'helm',   col: '#ffb46a', rgb: '255,180,106', desc: 'the dash is a fireball, and every shadow it burns through feeds the lantern' },
   caltrops: { name: 'Caltrops', pair: 'metal+mire',  at: 'helm',   col: '#9fe0b0', rgb: '159,224,176', desc: 'sticky chunks latch on to shadows and bleed them' },
   comet:    { name: 'Comet',    pair: 'ember+metal', at: 'helm',   col: '#ffd0a0', rgb: '255,208,160', desc: 'the dash leaves a line of burning shrapnel' },
   net:      { name: 'Net',      pair: 'metal+mire',  at: 'light',  col: '#a8f0d0', rgb: '168,240,208', desc: 'sticky globs web a corridor and hold shadows fast' },
@@ -42,6 +42,21 @@ Object.keys(COMBOS).forEach(k => { GEMS[k] = { name: COMBOS[k].name, col: COMBOS
 const stClass = s => s === 0 ? 'helm' : s === 3 ? 'shield' : 'light';
 function comboFor(s, a, b) { const pair = [a, b].sort().join('+'), at = stClass(s); return Object.keys(COMBOS).find(k => COMBOS[k].pair === pair && COMBOS[k].at === at); }
 const gTier = g => g ? (g.mix ? g.tier - 1 : g.tier) : 0;   // effective strength: pure I–III, combo I–II
+// how each helm drives. resp: how quickly the ship takes up the heading under the finger. top: top speed as a share of
+// SHIP_MAX. drag: how fast it coasts to a stop when the finger lifts. cur: how much currents move it.
+function helmProfile(hg) {
+  const T = gTier(hg), k = hg ? hg.k : '';
+  switch (k) {
+    case 'metal':    return { resp: 1.4 + .2 * T, top: 1.15 + .07 * T, drag: .5, cur: 1 };    // freight: slow to turn, fast once rolling, keeps rolling
+    case 'ember':    return { resp: 5 + .6 * T, top: 1.02 + .03 * T, drag: 2.6, cur: 1 };     // afterburner: snaps to the finger, and dashes
+    case 'mire':     return { resp: 7 + T, top: .86 + .04 * T, drag: 7, cur: .45 };            // grip: turns on a dime, stops dead, shrugs off currents
+    case 'caltrops': return { resp: 2.6 + .3 * T, top: 1.05 + .05 * T, drag: 1.4, cur: .7 };
+    case 'comet':    return { resp: 3.2 + .3 * T, top: 1.12 + .06 * T, drag: 1, cur: 1 };
+    case 'phoenix':  return { resp: 6 + .8 * T, top: .95 + .04 * T, drag: 4, cur: .6 };
+    default:         return { resp: 3.2, top: 1, drag: 1.8, cur: 1 };
+  }
+}
+const HELM_FEEL = { metal: 'heavy: slow to turn, fast once it is rolling, and it keeps rolling. It drops chunks behind', ember: 'snappy, and a flick of the finger dashes', mire: 'turns on a dime and stops dead; currents barely move it. It leaves a slick' };
 const HOLD_MAX = 3, DASH_SPEED = 640, DASH_T = .32;
 const CREW_COLORS = ['#ffb347', '#5fe3d9'];
 const STATIONS = ['Helm', 'Front light', 'Back light', 'Shield'];
@@ -405,15 +420,15 @@ function step(st, inputs, dt) {
     if (cm.st < 0 || cm.travel > 0) return;
     const inp = inputs[i] || { x: 0, y: 0 }, mag = Math.hypot(inp.x, inp.y);
     if (cm.st === 0) {
-      const hg = st.gems[0], hT = gTier(hg), dasher = hg && (hg.k === 'ember' || hg.k === 'comet');
+      const hg = st.gems[0], hT = gTier(hg), dasher = hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix'), P = helmProfile(hg);
       if (mag > .02) {
         helmHeld = true;
-        const top = SHIP_MAX * (dasher ? 1.1 + .08 * hT : 1);
+        const top = SHIP_MAX * P.top;
         const want = Math.min(1, mag) * top, ux = inp.x / mag, uy = inp.y / mag;
-        const k = Math.min(1, dt * SHIP_RESP);
+        const k = Math.min(1, dt * P.resp);
         if (ship.dash <= 0) { ship.vx = lerp(ship.vx, ux * want, k); ship.vy = lerp(ship.vy, uy * want, k); }
         if (dasher && mag > 1.18 && ship.dashCool <= 0 && ship.dash <= 0) {
-          ship.dash = DASH_T; ship.dashCool = 3.6 - .7 * (hT - 1); ship.vx = ux * DASH_SPEED; ship.vy = uy * DASH_SPEED; ship.inv = Math.max(ship.inv, DASH_T + .1);
+          ship.dash = DASH_T; ship.dashCool = (hg.k === 'phoenix' ? 2.4 : 3.6) - .7 * (hT - 1); ship.vx = ux * DASH_SPEED; ship.vy = uy * DASH_SPEED; ship.inv = Math.max(ship.inv, DASH_T + .1);
           st.events.push({ e: 'dash', x: ship.x, y: ship.y });
         }
       }
@@ -450,17 +465,23 @@ function step(st, inputs, dt) {
 
   /* ship motion */
   ship.dash = Math.max(0, ship.dash - dt); ship.dashCool = Math.max(0, ship.dashCool - dt);
-  if (!helmHeld && ship.dash <= 0) { const drag = Math.exp(-1.8 * dt); ship.vx *= drag; ship.vy *= drag; }
+  const HP = helmProfile(st.gems[0]);
+  if (!helmHeld && ship.dash <= 0) { const drag = Math.exp(-HP.drag * dt); ship.vx *= drag; ship.vy *= drag; }
   const sp = Math.hypot(ship.vx, ship.vy);
-  const cap = ship.dash > 0 ? DASH_SPEED : SHIP_MAX * 1.35;
+  const cap = ship.dash > 0 ? DASH_SPEED : SHIP_MAX * Math.max(1.35, HP.top * 1.05);
   if (sp > cap) { ship.vx *= cap / sp; ship.vy *= cap / sp; }
   {
     const hg = st.gems[0], hT = gTier(hg), hk = hg ? hg.k : '';
     if ((hk === 'metal' || hk === 'caltrops') && sp > 60) { ship.chaffT -= dt; if (ship.chaffT <= 0) { ship.chaffT = (hk === 'caltrops' ? .9 : 1.1) / hT; const a = Math.atan2(ship.vy, ship.vx) + Math.PI; st.chunks.push({ id: st.nextId++, x: ship.x + Math.cos(a) * 34, y: ship.y + Math.sin(a) * 34, vx: Math.cos(a + rnd(-.5, .5)) * 40, vy: Math.sin(a + rnd(-.5, .5)) * 40, life: hk === 'caltrops' ? 9 : 6 + 2 * hT, dmg: hk === 'caltrops' ? .5 : hT >= 3 ? 3 : 2, barb: hk === 'caltrops' ? hT : 0 }); if (st.chunks.length > 30) st.chunks.shift(); } }
-    if ((hk === 'mire' || hk === 'napalm') && sp > 40) { ship.slimeT -= dt; if (ship.slimeT <= 0) { ship.slimeT = .16; const nap = hk === 'napalm', L0 = nap ? 3.4 + .8 * hT : 2.2 + .6 * hT; st.slime.push({ id: st.nextId++, x: ship.x - ship.vx * .08, y: ship.y - ship.vy * .08, life: L0, life0: L0, r: 24 + 3 * hT, dps: nap ? 0 : .5 + .4 * hT, nap, ct: hT }); if (st.slime.length > 40) st.slime.shift(); } }
+    if (hk === 'mire' && sp > 40) { ship.slimeT -= dt; if (ship.slimeT <= 0) { ship.slimeT = .16; const nap = false, L0 = 2.2 + .6 * hT; st.slime.push({ id: st.nextId++, x: ship.x - ship.vx * .08, y: ship.y - ship.vy * .08, life: L0, life0: L0, r: 24 + 3 * hT, dps: nap ? 0 : .5 + .4 * hT, nap, ct: hT }); if (st.slime.length > 40) st.slime.shift(); } }
     if (ship.dash > 0) {
-      const dmg = (1.5 + .5 * (hg ? hT : 1)) * dt / DASH_T;
-      st.enemies.forEach(e => { if (e.type !== 'boss' && dist(e.x, e.y, ship.x, ship.y) < SHIP_R + e.r + 14) { damageEnemy(st, e, dmg); e.burn = Math.max(e.burn, 1.5); } });
+      const phoenix = hk === 'phoenix', dmg = (1.5 + .5 * (hg ? hT : 1)) * (phoenix ? 1.7 : 1) * dt / DASH_T;
+      st.enemies.forEach(e => {
+        if (e.type === 'boss' || dist(e.x, e.y, ship.x, ship.y) >= SHIP_R + e.r + (phoenix ? 26 : 14)) return;
+        const was = e.hp > 0; damageEnemy(st, e, dmg); e.burn = Math.max(e.burn, 1.5);
+        // the phoenix eats what it burns: every second kill (every kill at II) relights one lantern
+        if (phoenix && was && e.hp <= 0) { ship.feed = (ship.feed || 0) + 1; if (ship.feed >= 3 - Math.min(2, hT)) { ship.feed = 0; if (ship.light < LIGHT_MAX) { ship.light++; ship.regen = 0; st.events.push({ e: 'feed', x: e.x, y: e.y }); } } }
+      });
       st.events.push({ e: 'trail', x: ship.x, y: ship.y });
       if (hk === 'comet') { ship.chaffT -= dt; if (ship.chaffT <= 0) { ship.chaffT = .06; st.chunks.push({ id: st.nextId++, x: ship.x - ship.vx * .03, y: ship.y - ship.vy * .03, vx: rnd(-30, 30), vy: rnd(-30, 30), life: 2.6 + .6 * hT, dmg: 1.2 + .4 * hT, hot: true }); if (st.chunks.length > 30) st.chunks.shift(); } igniteNear(st, ship.x, ship.y, 20, hT); }
     }
@@ -2023,7 +2044,7 @@ function updateHud(v) {
 let slot = 0;
 try { slot = clamp(parseInt(localStorage.getItem('ls-slot') || '0', 10) || 0, 0, SLOTS - 1); const legacy = localStorage.getItem(SAVE_KEY); if (legacy) { if (!localStorage.getItem(SAVE_KEY + '-0')) localStorage.setItem(SAVE_KEY + '-0', legacy); localStorage.removeItem(SAVE_KEY); } } catch (e) {}
 function slotKey(i) { return `${SAVE_KEY}-${i === undefined ? slot : i}`; }
-function loadSave(i) { try { const d = JSON.parse(localStorage.getItem(slotKey(i)) || 'null'); return d && typeof d.idx === 'number' && d.idx < LEVELS.length ? d : null; } catch (e) { return null; } }
+function loadSave(i) { try { const d = JSON.parse(localStorage.getItem(slotKey(i)) || 'null'); if (d && d.gems) d.gems.forEach(g => { if (g && g.k === 'napalm') g.k = 'phoenix'; }); return d && typeof d.idx === 'number' && d.idx < LEVELS.length ? d : null; } catch (e) { return null; } }
 function writeSave(d, i) { try { if (d) localStorage.setItem(slotKey(i), typeof d === 'string' ? d : JSON.stringify(d)); else localStorage.removeItem(slotKey(i)); } catch (e) {} refreshSaveRow(); }
 function selectSlot(i) { slot = clamp(i, 0, SLOTS - 1); try { localStorage.setItem('ls-slot', String(slot)); } catch (e) {} refreshSaveRow(); }
 function ago(t) { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; }
@@ -2118,12 +2139,13 @@ function handleEvents(evs) {
       case 'lunge': audio.lunge(); spawnParticles(ev.x, ev.y, '#c496ff', 10, 120, 2, .6); break;
       case 'steal': audio.steal(); toast('A magpie took a firefly! Shoot it to get it back', 2800); break;
       case 'regen': audio.regen(); break;
+      case 'feed': audio.regen(); spawnParticles(ev.x, ev.y, '#ffb46a', 16, 110, 2, .9); if (!feedToasted) { feedToasted = true; toast('The Phoenix fed the lantern', 2200); } break;
       case 'toast': toast(ev.m); break;
       case 'gem': audio.gem(); toast(`${GEMS[ev.k].name} gem in the hold — tap it, then a station`, 3000); spawnParticles(ev.x, ev.y, GEMS[ev.k].col, 18, 90, 2, 1); break;
       case 'fit':
         audio.fit(ev.tier); spawnParticles(ev.x, ev.y, GEMS[ev.k].col, 24, 120, 2, 1);
         if (ev.combo) { const c = COMBOS[ev.k], [p1, p2] = c.pair.split('+'); audio.combo(); toast(`${GEMS[p1].name} + ${GEMS[p2].name}: the ${c.name}${ev.tier > 2 ? ' II' : ''} on the ${STATIONS[ev.s].toLowerCase()} — ${c.desc}`, 5200); }
-        else toast(`${GEMS[ev.k].name} ${['', 'I', 'II', 'III'][ev.tier]} fitted to the ${STATIONS[ev.s].toLowerCase()}`, 2600);
+        else toast(`${GEMS[ev.k].name} ${['', 'I', 'II', 'III'][ev.tier]} fitted to the ${STATIONS[ev.s].toLowerCase()}` + (ev.s === 0 && HELM_FEEL[ev.k] ? ' — ' + HELM_FEEL[ev.k] : ''), ev.s === 0 ? 4800 : 2600);
         break;
       case 'ignite': audio.ignite(); spawnParticles(ev.x, ev.y, '#ff9a3c', 10, 90, 2.2, .6); break;
       case 'slag': audio.ignite(); spawnParticles(ev.x, ev.y, '#ff6a30', 10, 80, 2, .6); break;
@@ -2300,7 +2322,7 @@ document.querySelectorAll('.st').forEach(b => { b.addEventListener('pointerdown'
 $('btn-host').onclick = () => { audio.ensure(); show('s-host'); net.host(); };
 $('btn-join').onclick = () => { audio.ensure(); show('s-join'); $('join-status').textContent = ''; setTimeout(() => $('join-code').focus(), 50); };
 $('btn-solo').onclick = () => { audio.ensure(); startGame('solo'); show('s-howto'); };
-let copilotTip = false;
+let copilotTip = false, feedToasted = false;
 // the how-to: a swipeable deck of cards; Next steps through them, the last one (or Skip) starts the game
 const howto = { el: $('howto-cards'), dots: $('howto-dots'), n: 0, i: 0,
   init() { this.n = this.el.children.length; this.dots.innerHTML = Array.from({ length: this.n }, () => '<i></i>').join(''); this.el.addEventListener('scroll', () => this.sync(), { passive: true }); this.sync(); },
