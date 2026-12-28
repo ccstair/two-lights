@@ -137,8 +137,10 @@ function newState(idx, keepCrew, keep) {
 function shieldArc(st) {
   const g = st.gems[3];
   if (!g || g.k !== 'mire') return SHIELD_ARC;
-  return Math.min(SHIELD_ARC * 1.1, SHIELD_ARC * (.38 + .12 * (g.tier - 1)) + st.ship.mass * SHIELD_ARC * .6);
+  const base = Math.min(SHIELD_ARC * 1.1, SHIELD_ARC * (.38 + .12 * (g.tier - 1)) + st.ship.mass * SHIELD_ARC * .6);
+  const pod = st.ship.pod; return base * (1 - .55 * (pod ? pod.len : 0));
 }
+function podReach(st) { const g = st.gems[3]; return g ? 80 + 30 * g.tier + st.ship.mass * 80 : 0; }
 function fitGem(st, k, s) {
   const i = st.hold.indexOf(k); if (i < 0 || s < 0 || s > 3) return false;
   const cur = st.gems[s];
@@ -322,6 +324,32 @@ function step(st, inputs, dt) {
     if (hit) { damageEnemy(st, hit, c.dmg, c.x, c.y); if (c.dmg >= 3) { const a = Math.atan2(hit.y - c.y, hit.x - c.x); hit.vx += Math.cos(a) * 260; hit.vy += Math.sin(a) * 260; hit.stun = Math.max(hit.stun, .5); } st.events.push({ e: 'chunk', x: c.x, y: c.y }); st.chunks.splice(i, 1); }
   }
   for (let i = st.slime.length - 1; i >= 0; i--) { const sl = st.slime[i]; sl.life -= dt; if (sl.life <= 0) st.slime.splice(i, 1); }
+  const eatable = e => sgk === 'mire' && e.mode !== 'hide' && e.hp > 0 && e.eng <= 0 && (e.type === 'wisp' || e.type === 'hunter' || (e.type === 'magpie' && sgt >= 2) || (e.type === 'spitter' && sgt >= 3));
+  // the amoeba hunts: a pseudopod stretches out toward a shadow near the shield and drags it in, thinning the shield meanwhile
+  if (sgk === 'mire') {
+    const pod = ship.pod || (ship.pod = { a: ship.shieldA, len: 0, tid: 0, cool: 0 });
+    pod.cool = Math.max(0, pod.cool - dt);
+    const reach = podReach(st);
+    let tgt = pod.tid ? st.enemies.find(e => e.id === pod.tid) : null;
+    if (tgt && (!eatable(tgt) || dist(tgt.x, tgt.y, ship.x, ship.y) > SHIELD_R + reach + 50)) tgt = null;
+    if (!tgt && pod.cool <= 0 && pod.len < .05) {
+      let bd = 1e9;
+      st.enemies.forEach(e => { if (!eatable(e)) return; const d = dist(e.x, e.y, ship.x, ship.y); if (d > SHIELD_R + reach || d >= bd) return; if (Math.abs(adiff(Math.atan2(e.y - ship.y, e.x - ship.x), ship.shieldA)) > SHIELD_ARC / 2 + .9) return; bd = d; tgt = e; });
+      if (tgt) { pod.tid = tgt.id; pod.a = Math.atan2(tgt.y - ship.y, tgt.x - ship.x); }
+    }
+    if (tgt) {
+      pod.tid = tgt.id;
+      pod.a = lerpAngle(pod.a, Math.atan2(tgt.y - ship.y, tgt.x - ship.x), Math.min(1, dt * 9));
+      pod.len = Math.min(1, pod.len + dt * (2.6 + .5 * sgt));
+      const tipx = ship.x + Math.cos(pod.a) * (SHIELD_R + pod.len * reach), tipy = ship.y + Math.sin(pod.a) * (SHIELD_R + pod.len * reach);
+      if (dist(tipx, tipy, tgt.x, tgt.y) < tgt.r + 14) { tgt.eng = .001; tgt.engA = adiff(pod.a, ship.shieldA); tgt.stun = 1; st.events.push({ e: 'grab', x: tgt.x, y: tgt.y }); pod.tid = 0; pod.hold = tgt.id; pod.cool = .7; }
+    } else {
+      const held = pod.hold ? st.enemies.find(e => e.id === pod.hold && e.eng > 0 && e.eng < 1) : null;
+      if (held) { pod.a = Math.atan2(held.y - ship.y, held.x - ship.x); pod.len = clamp((dist(held.x, held.y, ship.x, ship.y) - SHIELD_R) / Math.max(1, reach), 0, 1); }
+      else { pod.hold = 0; pod.len = Math.max(0, pod.len - dt * 3.5); }
+      pod.tid = 0;
+    }
+  } else ship.pod = null;
   for (let i = st.enemies.length - 1; i >= 0; i--) {
     const e = st.enemies[i], T = ETYPES[e.type];
     if (e.hp <= 0) {
@@ -343,7 +371,7 @@ function step(st, inputs, dt) {
       // being digested by the amoeba shield
       e.eng += dt / (.6 - .12 * (sgt - 1)); e.stun = .2;
       const an = ship.shieldA + e.engA; const px = ship.x + Math.cos(an) * (SHIELD_R + 6), py = ship.y + Math.sin(an) * (SHIELD_R + 6);
-      e.x = lerp(e.x, px, Math.min(1, dt * 10)); e.y = lerp(e.y, py, Math.min(1, dt * 10)); e.vx = e.vy = 0;
+      e.x = lerp(e.x, px, Math.min(1, dt * 6)); e.y = lerp(e.y, py, Math.min(1, dt * 6)); e.vx = e.vy = 0;
       if (e.eng >= 1) { e.hp = 0; ship.mass = Math.min(1, ship.mass + .3); st.events.push({ e: 'eat', x: e.x, y: e.y }); }
       continue;
     }
@@ -440,8 +468,7 @@ function step(st, inputs, dt) {
     if (cd < SHIP_R + e.r) {
       const ax = (e.x - ship.x) / cd, ay = (e.y - ship.y) / cd;
       if (Math.abs(adiff(Math.atan2(ay, ax), ship.shieldA)) < arc / 2) {
-        const canEat = sgk === 'mire' && e.type !== 'boss' && e.type !== 'lurker' && (e.type === 'wisp' || e.type === 'hunter' || (e.type === 'magpie' && sgt >= 2) || (e.type === 'spitter' && sgt >= 3));
-        if (canEat) { e.eng = .001; e.engA = adiff(Math.atan2(ay, ax), ship.shieldA); e.stun = 1; st.events.push({ e: 'grab', x: e.x, y: e.y }); continue; }
+        if (eatable(e)) { e.eng = .001; e.engA = adiff(Math.atan2(ay, ax), ship.shieldA); e.stun = 1; st.events.push({ e: 'grab', x: e.x, y: e.y }); continue; }
         e.x = ship.x + ax * (SHIELD_R + e.r + 4); e.y = ship.y + ay * (SHIELD_R + e.r + 4);
         e.vx = ax * 260; e.vy = ay * 260; e.stun = .7;
         if (e.type !== 'boss') e.hp -= .5;
@@ -548,7 +575,7 @@ function snapshot(st) {
   const s = st.ship;
   return {
     t: 's', idx: st.idx, ph: st.phase, ct: r1(st.completeT), it: r1(st.introT), tm: r2(st.time),
-    sh: [r1(s.x), r1(s.y), r2(s.a), r1(s.vx), r1(s.vy), r2(s.shieldA), r2(s.lan[0].a), r2(s.lan[1].a), s.light, r2(s.inv), r2(s.mass), r2(s.dash), r2(shieldArc(st))],
+    sh: [r1(s.x), r1(s.y), r2(s.a), r1(s.vx), r1(s.vy), r2(s.shieldA), r2(s.lan[0].a), r2(s.lan[1].a), s.light, r2(s.inv), r2(s.mass), r2(s.dash), r2(shieldArc(st)), r2(s.pod ? s.pod.a : 0), r2(s.pod ? s.pod.len : 0), r1(podReach(st))],
     gm: st.gems.map(g => g ? [g.k, g.tier] : 0), hd: st.hold.slice(), gt: st.gemTaken.map(b => b ? 1 : 0).join(''),
     dp: st.drops.map(d => [d.id, r1(d.x), r1(d.y), d.k]), ck: st.chunks.map(c => [c.id, r1(c.x), r1(c.y)]), sl: st.slime.map(z => [z.id, r1(z.x), r1(z.y), r1(z.r), r2(z.life)]),
     cr: st.crew.map(c => [c.st, r2(c.travel)]),
@@ -917,6 +944,17 @@ function render(v, now, dt) {
       for (let i = N; i >= 0; i--) { const a = a0 + (a1 - a0) * i / N, rr = SHIELD_R - thick / 2 + Math.sin(a * 5 - t * 4) * 2; ctx.lineTo(s.x + Math.cos(a) * rr, s.y + Math.sin(a) * rr); }
       ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(220,255,200,.8)'; ctx.lineWidth = 1.5; ctx.stroke();
       for (let i = 0; i < 3; i++) { const a = a0 + (a1 - a0) * ((i + .5) / 3 + Math.sin(t * 1.3 + i) * .08); ctx.fillStyle = 'rgba(30,80,20,.6)'; ctx.beginPath(); ctx.arc(s.x + Math.cos(a) * SHIELD_R, s.y + Math.sin(a) * SHIELD_R, 2.5 + 1.5 * (s.mass || 0), 0, TAU); ctx.fill(); }
+      if (s.podLen > 0.01) {
+        // the pseudopod: a tapering tongue from the shield ring to a bulb at the tip
+        const L = SHIELD_R + s.podLen * (s.reach || 100), pa = s.podA, cx = Math.cos(pa), cy = Math.sin(pa), nx = -cy, ny = cx;
+        const w0 = thick * .9, w1 = 7 + 4 * (s.mass || 0);
+        ctx.globalCompositeOperation = 'lighter'; glow(ctx, s.x + cx * L, s.y + cy * L, 36, '141,255,106', .5); ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = manned ? 'rgba(120,230,90,.85)' : 'rgba(120,230,90,.6)'; ctx.beginPath();
+        const N = 10; for (let i = 0; i <= N; i++) { const u = i / N, r = SHIELD_R - 6 + (L - SHIELD_R + 6) * u, w = lerp(w0, w1, u) + Math.sin(u * 9 + t * 8) * 2; ctx.lineTo(s.x + cx * r + nx * w, s.y + cy * r + ny * w); }
+        for (let i = N; i >= 0; i--) { const u = i / N, r = SHIELD_R - 6 + (L - SHIELD_R + 6) * u, w = lerp(w0, w1, u) + Math.sin(u * 7 - t * 6) * 2; ctx.lineTo(s.x + cx * r - nx * w, s.y + cy * r - ny * w); }
+        ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(220,255,200,.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = 'rgba(200,255,170,.9)'; ctx.beginPath(); ctx.arc(s.x + cx * L, s.y + cy * L, w1 + 3, 0, TAU); ctx.fill();
+      }
     } else {
       const rgb = k === 'metal' ? '214,220,234' : k === 'ember' ? '255,154,60' : '159,243,236';
       ctx.globalCompositeOperation = 'lighter';
@@ -1281,7 +1319,7 @@ function guestView(now) {
   const Ab = byId(A.bl), Ae = byId(A.en), Abb = byId(A.bb);
   return {
     lv: remote.lv, idx: L.idx, phase: L.ph, completeT: L.ct, introT: L.it, time: lerp(A.tm, B.tm, u), shake: L.sk, hurtT: L.ht, nestOpen: !!L.no, bossDead: !!L.bd,
-    ship: { x: lerp(A.sh[0], B.sh[0], u), y: lerp(A.sh[1], B.sh[1], u), a: lerpAngle(A.sh[2], B.sh[2], u), vx: B.sh[3], vy: B.sh[4], shieldA: lerpAngle(A.sh[5], B.sh[5], u), lan: [lerpAngle(A.sh[6], B.sh[6], u), lerpAngle(A.sh[7], B.sh[7], u)], light: L.sh[8], inv: L.sh[9], mass: L.sh[10], dash: L.sh[11], arc: L.sh[12], dashCool: 0 },
+    ship: { x: lerp(A.sh[0], B.sh[0], u), y: lerp(A.sh[1], B.sh[1], u), a: lerpAngle(A.sh[2], B.sh[2], u), vx: B.sh[3], vy: B.sh[4], shieldA: lerpAngle(A.sh[5], B.sh[5], u), lan: [lerpAngle(A.sh[6], B.sh[6], u), lerpAngle(A.sh[7], B.sh[7], u)], light: L.sh[8], inv: L.sh[9], mass: L.sh[10], dash: L.sh[11], arc: L.sh[12], podA: L.sh[13], podLen: L.sh[14], reach: L.sh[15], dashCool: 0 },
     gems: (L.gm || []).map(g => g ? { k: g[0], tier: g[1] } : null), hold: L.hd || [], gemTaken: [...(L.gt || '')].map(c => c === '1'),
     drops: (L.dp || []).map(d => ({ id: d[0], x: d[1], y: d[2], k: d[3] })), chunks: (L.ck || []).map(c => ({ id: c[0], x: c[1], y: c[2] })), slime: (L.sl || []).map(z => ({ id: z[0], x: z[1], y: z[2], r: z[3], life: z[4] })),
     crew: L.cr.map((c, i) => ({ st: c[0], travel: c[1], from: (A.cr[i] && A.cr[i][0] !== c[0]) ? A.cr[i][0] : undefined })),
@@ -1294,7 +1332,7 @@ function guestView(now) {
 }
 function hostView(st) {
   return { lv: st.lv, idx: st.idx, phase: st.phase, completeT: st.completeT, introT: st.introT, time: st.time, shake: st.shake, hurtT: st.hurtT, nestOpen: st.nestOpen, bossDead: st.bossDead,
-    ship: { x: st.ship.x, y: st.ship.y, a: st.ship.a, vx: st.ship.vx, vy: st.ship.vy, shieldA: st.ship.shieldA, lan: [st.ship.lan[0].a, st.ship.lan[1].a], light: st.ship.light, inv: st.ship.inv, mass: st.ship.mass, dash: st.ship.dash, dashCool: st.ship.dashCool, arc: shieldArc(st) },
+    ship: { x: st.ship.x, y: st.ship.y, a: st.ship.a, vx: st.ship.vx, vy: st.ship.vy, shieldA: st.ship.shieldA, lan: [st.ship.lan[0].a, st.ship.lan[1].a], light: st.ship.light, inv: st.ship.inv, mass: st.ship.mass, dash: st.ship.dash, dashCool: st.ship.dashCool, arc: shieldArc(st), podA: st.ship.pod ? st.ship.pod.a : 0, podLen: st.ship.pod ? st.ship.pod.len : 0, reach: podReach(st) },
     crew: st.crew, bullets: st.bullets, blobs: st.blobs, gems: st.gems, hold: st.hold, gemTaken: st.gemTaken, drops: st.drops, chunks: st.chunks, slime: st.slime,
     enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / ETYPES[e.type].hp, flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, eng: e.eng, slow: e.slow > 0, burn: e.burn > 0, r: e.r, vx: e.vx, vy: e.vy })),
     ff: st.ff, cps: st.cps, beacon: st.beacon, doorOpen: st.doorOpen };
