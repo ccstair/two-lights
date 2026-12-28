@@ -75,15 +75,15 @@
   .st .gemdot.on { display: block; }
   .st .gemdot::after { content: attr(data-t); position: absolute; left: 12px; top: -4px; font-size: 10px; color: var(--g); font-weight: 700; }
   .st.fit { border-style: dashed; border-color: var(--text); }
-  #slots { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 10px; width: 100%; max-width: 320px; }
-  #slots .slot { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 12px; border: 2px solid #2b3261; background: var(--panel); color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: left; }
-  #slots .slot.sel { border-color: var(--gold, #ffd27a); color: var(--text); background: rgba(255,210,122,.1); }
-  #slots .slot .n { width: 18px; height: 18px; border-radius: 50%; background: #2b3261; display: grid; place-items: center; font-size: 11px; flex: none; }
-  #slots .slot.sel .n { background: var(--gold, #ffd27a); color: #0b1020; }
-  #slots .slot .d { flex: 1; min-width: 0; }
-  #slots .slot small { display: block; font-weight: 400; font-size: 11px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #slots .slot .x { flex: none; font-size: 11px; font-weight: 600; color: var(--muted); padding: 4px 7px; border-radius: 8px; border: 1px solid #2b3261; background: transparent; cursor: pointer; }
-  #slots .slot .x.sure { color: #ff9ac0; border-color: #ff9ac0; }
+  .slots { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 10px; width: 100%; max-width: 320px; }
+  .slots .slot { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 12px; border: 2px solid #2b3261; background: var(--panel); color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: left; }
+  .slots .slot.sel { border-color: var(--gold, #ffd27a); color: var(--text); background: rgba(255,210,122,.1); }
+  .slots .slot .n { width: 18px; height: 18px; border-radius: 50%; background: #2b3261; display: grid; place-items: center; font-size: 11px; flex: none; }
+  .slots .slot.sel .n { background: var(--gold, #ffd27a); color: #0b1020; }
+  .slots .slot .d { flex: 1; min-width: 0; }
+  .slots .slot small { display: block; font-weight: 400; font-size: 11px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slots .slot .x { flex: none; font-size: 11px; font-weight: 600; color: var(--muted); padding: 4px 7px; border-radius: 8px; border: 1px solid #2b3261; background: transparent; cursor: pointer; }
+  .slots .slot .x.sure { color: #ff9ac0; border-color: #ff9ac0; }
   #s-refit .rrow { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 340px; padding: 8px 10px; border-radius: 12px; border: 2px solid #2b3261; background: var(--panel); cursor: pointer; text-align: left; }
   #s-refit .rrow.fit { border-color: var(--gold, #ffd27a); animation: pulse .8s ease-in-out infinite alternate; }
   #s-refit .rname { width: 78px; flex: none; font-size: 13px; font-weight: 600; color: var(--text); }
@@ -151,6 +151,44 @@
   .tiny b { color: var(--text); }
   a { color: var(--teal); text-decoration: none; }
   .spacer { height: 8px; }
+
+  /* TV: the big screen */
+  body.tv { cursor: none; }
+  body.tv #hud { height: 64px; font-size: 22px; padding: 0 20px; }
+  body.tv .pip { width: 15px; height: 15px; }
+  body.tv #hud button, body.tv #stations, body.tv #btn-wait-leave, body.tv #btn-end-leave, body.tv #btn-again, body.tv #btn-refit-done, body.tv #btn-refit-drop, body.tv #refit-hint { display: none !important; }
+  body.tv #hold { pointer-events: none; transform: scale(1.5); transform-origin: left bottom; left: 20px; bottom: 20px; }
+  body.tv #mini { right: 20px; bottom: 20px; }
+  body.tv #dlg { left: 50%; right: auto; width: min(900px, 80%); top: 24px; font-size: 24px; padding: 16px 22px; transform: translate(-50%, -6px); }
+  body.tv #dlg.show { transform: translate(-50%, 0); }
+  body.tv #dlg .who { width: 48px; height: 48px; font-size: 22px; }
+  body.tv #dlg .nm { font-size: 14px; }
+  body.tv #dlg .more { display: none; }
+  body.tv #dlg.show ~ #toast { top: 150px; }
+  body.tv #toast { font-size: 24px; padding: 14px 26px; }
+  body.tv #intro .n { font-size: 20px; } body.tv #intro .t { font-size: 64px; } body.tv #intro .h { font-size: 26px; }
+  body.tv .screen h2 { font-size: 44px; } body.tv .sub { font-size: 22px; max-width: 760px; } body.tv .status { font-size: 20px; max-width: 760px; } body.tv .tiny { font-size: 18px; max-width: 520px; }
+  body.tv #s-refit .rrow { max-width: 720px; padding: 14px 18px; } body.tv #s-refit .rname { width: 160px; font-size: 22px; } body.tv .chip { font-size: 18px; padding: 8px 14px; } body.tv #refit-hold { max-width: 720px; }
+  body.tv .code { font-size: 96px; letter-spacing: 24px; padding: 18px 20px 18px 44px; }
+  body.tv .btn { font-size: 26px; padding: 22px 40px; }
+  body.tv .btn:focus-visible { outline: 3px solid var(--teal); outline-offset: 4px; }
+  .tvwrap { display: flex; gap: 72px; align-items: center; justify-content: center; }
+  .tvcol { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .tvkicker { font-size: 20px; letter-spacing: 5px; text-transform: uppercase; color: var(--gold); }
+  .tvurl { font-size: 22px; color: var(--muted); } .tvurl b { color: var(--text); }
+  .tvplayers { display: flex; gap: 16px; margin-top: 10px; }
+  .tvp { display: flex; align-items: center; gap: 12px; padding: 14px 22px; border-radius: 16px; background: var(--panel); border: 2px solid #2b3261; font-size: 22px; color: var(--muted); min-width: 280px; }
+  .tvp i { width: 14px; height: 14px; border-radius: 50%; background: #2b3261; }
+  .tvp b { color: var(--text); } .tvp span { margin-left: auto; font-size: 18px; }
+  #tvp0.on { border-color: #ffb347; } #tvp0.on i { background: #ffb347; box-shadow: 0 0 10px #ffb347; }
+  #tvp1.on { border-color: #5fe3d9; } #tvp1.on i { background: #5fe3d9; box-shadow: 0 0 10px #5fe3d9; }
+  .tvsave { font-size: 20px; color: var(--text); margin-top: 6px; }
+  #tv-qr { width: 300px; height: 300px; background: #fff; padding: 16px; border-radius: 18px; box-sizing: content-box; }
+  #tv-qr svg { width: 100%; height: 100%; display: block; }
+
+  /* the controller */
+  body.ctrl #mini, body.ctrl #dlg, body.ctrl #btn-voice, body.ctrl #btn-sound { display: none !important; }
+  .badge { font-size: 12px; letter-spacing: 3px; text-transform: uppercase; font-weight: 700; color: var(--c, var(--gold)); border: 1.5px solid var(--c, var(--gold)); padding: 6px 14px; border-radius: 999px; }
 </style>
 </head>
 <body>
@@ -203,11 +241,50 @@
     </svg>
     <h1>Lantern Ship</h1>
     <p class="sub">Two of you, one small ship, a dark cave full of shadows. Trade stations, keep the lantern lit, bring the fireflies home.</p>
-    <div id="slots"></div>
+    <div id="slots" class="slots"></div>
     <button class="btn" id="btn-host">Start a game</button>
     <button class="btn teal" id="btn-join">Join with a code</button>
     <button class="btn ghost" id="btn-solo">Practice alone</button>
     <p class="tiny">One of you starts and reads out the 4-letter code; the other joins with it. Phones connect to each other directly. Also at this address: <a href="../">Two Lights</a>.</p>
+    <p class="tiny">Got a TV with a browser? Open <b>ccstair.github.io/two-lights/ship/tv</b> on it and both phones become controllers.</p>
+  </section>
+
+  <!-- TV: one press wakes the sound, then the lobby -->
+  <section id="s-tv-start" class="screen" hidden>
+    <svg class="logo" viewBox="0 0 170 120" aria-hidden="true"><circle cx="85" cy="58" r="56" fill="url(#g1)"/><path d="M40 66 Q85 100 130 66 L118 50 L52 50 Z" fill="#2b2550" stroke="#8a7fcf" stroke-width="2.5" stroke-linejoin="round"/><path d="M85 50 V28" stroke="#8a7fcf" stroke-width="2.5"/><circle cx="85" cy="30" r="9" fill="#ffd27a"/><circle cx="82" cy="27" r="3" fill="#fff6dc"/><circle cx="64" cy="60" r="6" fill="#ffb347"/><circle cx="106" cy="60" r="6" fill="#5fe3d9"/></svg>
+    <h1>Lantern Ship</h1>
+    <p class="sub">On the big screen. Your phones are the controllers.</p>
+    <button class="btn" id="btn-tv-begin">Begin</button>
+    <p class="tiny">One press, so the TV may play sound.</p>
+  </section>
+  <section id="s-tv" class="screen" hidden>
+    <div class="tvwrap">
+      <div class="tvcol">
+        <div class="tvkicker">Join from your phones</div>
+        <div class="code" id="tv-code">····</div>
+        <div class="tvurl">Open <b id="tv-url">…</b> and tap <b>Join with a code</b></div>
+        <div class="tvplayers">
+          <div class="tvp" id="tvp0"><i></i><b>Player 1</b><span>waiting…</span></div>
+          <div class="tvp" id="tvp1"><i></i><b>Player 2</b><span>waiting…</span></div>
+        </div>
+        <div class="tvsave" id="tv-save"></div>
+        <div class="status" id="tv-hint"></div>
+        <div class="status" id="tv-status"></div>
+      </div>
+      <div class="tvcol"><div id="tv-qr"></div><div class="tiny">Scan with a phone camera</div></div>
+    </div>
+  </section>
+
+  <!-- A phone that joined a TV -->
+  <section id="s-ctrl" class="screen" hidden>
+    <div class="badge" id="ctrl-badge">Player 1</div>
+    <h2>You’re aboard</h2>
+    <p class="sub">This phone is your controller. Keep your eyes on the TV.</p>
+    <div class="sub" style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase">Journey</div>
+    <div id="ctrl-slots" class="slots"></div>
+    <div class="status" id="ctrl-partner"></div>
+    <button class="btn" id="btn-ctrl-start">Set sail</button>
+    <button class="btn ghost small" id="btn-ctrl-leave">Leave</button>
   </section>
 
   <!-- How to play (shown once per game start) -->
@@ -215,7 +292,7 @@
     <h2>How it works</h2>
     <div class="cards" id="howto-cards">
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5"/></svg></div><h3>Tap a station to take it</h3><p>Four stations, two of you. Only one of you can be at each, so trade as the fight turns.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><circle cx="14" cy="10" r="3.5"/></svg></div><h3>Hold a finger on the cave</h3><p>The ship flies toward it, faster the further away. At a light or the shield, it aims there instead.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><circle cx="14" cy="10" r="3.5"/></svg></div><h3>Hold a finger down</h3><p>The ship flies toward it, faster the further from the ship (or from the pad’s centre, on a TV controller). At a light or the shield, it aims there instead.</p></div>
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3c-2 4-6 6-6 11a6 6 0 0 0 12 0c0-5-4-7-6-11z"/></svg></div><h3>Shadows dim your lantern</h3><p>So does hitting rock hard. Hunters dive where the shield isn't. Magpies steal fireflies: shoot them to get one back.</p></div>
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5.2 4.2L17.5 20 12 16.5 6.5 20l1.7-6.8L3 9l6.6-.4z"/></svg></div><h3>Five caves off every sea</h3><p>Each cave is a puzzle with a heart firefly at the end. Gather them all and the guardian rises. Beat it, then fly into the nest together.</p></div>
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l7 5v10l-7 5-7-5V7z"/></svg></div><h3>Gems go in the hold</h3><p>Tap a gem, then a station. Two of a kind make it stronger. Two kinds make a combo. Tap ✕ to jettison one you don't want.</p></div>
@@ -289,6 +366,7 @@
   </section>
 </div>
 <script src="peerjs.min.js"></script>
+<script src="qrcode.js"></script>
 <script src="levels.js"></script>
 <script src="music.js"></script>
 <script src="game.js"></script>

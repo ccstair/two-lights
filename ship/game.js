@@ -1026,7 +1026,7 @@ function snapshot(st) {
   const s = st.ship;
   return {
     t: 's', idx: st.idx, ph: st.phase, ct: r1(st.completeT), it: r1(st.introT), tm: r2(st.time),
-    sh: [r1(s.x), r1(s.y), r2(s.a), r1(s.vx), r1(s.vy), r2(s.shieldA), r2(s.lan[0].a), r2(s.lan[1].a), s.light, r2(s.inv), r2(s.mass), r2(s.dash), r2(shieldArc(st)), r2(s.pod ? s.pod.a : 0), r2(s.pod ? s.pod.len : 0), r1(podReach(st)), r1(s.drone ? s.drone.x : 0), r1(s.drone ? s.drone.y : 0), r1(s.drone ? s.drone.z : 0)],
+    sh: [r1(s.x), r1(s.y), r2(s.a), r1(s.vx), r1(s.vy), r2(s.shieldA), r2(s.lan[0].a), r2(s.lan[1].a), s.light, r2(s.inv), r2(s.mass), r2(s.dash), r2(shieldArc(st)), r2(s.pod ? s.pod.a : 0), r2(s.pod ? s.pod.len : 0), r1(podReach(st)), r1(s.drone ? s.drone.x : 0), r1(s.drone ? s.drone.y : 0), r1(s.drone ? s.drone.z : 0), r2(s.dashCool)],
     gm: st.gems.map(g => g ? [g.k, g.tier, g.mix || 0] : 0), hd: st.hold.slice(), gt: st.gemTaken.map(b => b ? 1 : 0).join(''),
     dp: st.drops.map(d => [d.id, r1(d.x), r1(d.y), d.k]), ck: st.chunks.map(c => [c.id, r1(c.x), r1(c.y), c.hot ? 1 : c.barb ? 2 : 0]), sl: st.slime.map(z => [z.id, r1(z.x), r1(z.y), r1(z.r), r2(z.life / z.life0), z.hot ? 2 : z.lit ? 3 : z.nap ? 1 : 0]),
     wb: st.webs.map(w => [w.id, r1(w.x), r1(w.y), r2(w.life / w.life0)]), tc: st.torches.map(z => [z.id, r1(z.x), r1(z.y), r2(z.life / z.life0)]),
@@ -1038,7 +1038,7 @@ function snapshot(st) {
     ff: st.ff.map(f => [r1(f.x), r1(f.y), f.st]),
     cp: st.cps.map(b => b ? 1 : 0).join(''), bc: st.beacon.map(r2), dr: DOOR_GROUPS.map(g => st.doorOpen[g] ? 1 : 0), dm: st.dim ? 1 : 0,
     no: st.nestOpen ? 1 : 0, bd: st.bossDead ? 1 : 0,
-    sk: r2(st.shake), ht: r2(st.hurtT), pz: !$('s-menu').hidden ? 1 : !$('s-refit').hidden ? 2 : 0,
+    sk: r2(st.shake), ht: r2(st.hurtT), pz: !$('s-refit').hidden ? 2 : mode === 'tv' ? (!net.has(0) ? 4 : ctl.paused.some(Boolean) ? 1 : [0, 1].some(k => net.has(k) && !ctl.ready[k]) ? 3 : 0) : !$('s-menu').hidden ? 1 : 0,
     ev: st.events.splice(0),
   };
 }
@@ -1203,9 +1203,9 @@ const copilot = {
 
 /* ------------------------------------------------------------------ audio */
 const audio = {
-  ctx: null, muted: false,
+  ctx: null, muted: false, quiet: false,
   init() { try { this.muted = localStorage.getItem('ls-muted') === '1'; MUSIC.setEnabled(localStorage.getItem('ls-music') !== '0'); } catch (e) {} this.updateBtn(); },
-  ensure() { if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { this.ctx = new AC(); MUSIC.init(this.ctx); MUSIC.setMute(this.muted); } } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); },
+  ensure() { if (this.quiet) return; if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { this.ctx = new AC(); MUSIC.init(this.ctx); MUSIC.setMute(this.muted); } } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); },
   toggle() { this.muted = !this.muted; try { localStorage.setItem('ls-muted', this.muted ? '1' : '0'); } catch (e) {} this.updateBtn(); MUSIC.setMute(this.muted); if (!this.muted) { this.ensure(); this.tone(660, .15, 'sine', .05); } },
   toggleMusic() { MUSIC.setEnabled(!MUSIC.enabled); try { localStorage.setItem('ls-music', MUSIC.enabled ? '1' : '0'); } catch (e) {} this.updateBtn(); if (MUSIC.enabled) this.ensure(); },
   updateBtn() { $('btn-sound').textContent = this.muted ? '🔇' : '🔊'; $('btn-music').textContent = MUSIC.enabled ? 'Music: on' : 'Music: off'; },
@@ -1277,7 +1277,8 @@ const particles = [];
 function resize() {
   const rect = $('stage').getBoundingClientRect();
   cssW = Math.max(1, rect.width); cssH = Math.max(1, rect.height);
-  dpr = Math.min(2, window.devicePixelRatio || 1);
+  dpr = TV ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  pad.x = cssW / 2; pad.y = cssH * .56; pad.r = Math.round(Math.min(cssW * .33, cssH * .24));
   canvas.width = dark.width = Math.round(cssW * dpr); canvas.height = dark.height = Math.round(cssH * dpr);
   scale = Math.min(cssW / VIEW_W, cssH / (VIEW_W * 1.3));
 }
@@ -1488,7 +1489,7 @@ function drawShip(g, v, t) {
 
 let miniStatic = null, miniKey = '', dashPrime = 0;   // dashPrime: how close the helm finger is to a ready dash, for the burner
 function drawMini(v) {
-  const lv = v.lv, px = Math.min(150 / lv.cols, 110 / lv.rows), w = Math.ceil(lv.cols * px), h = Math.ceil(lv.rows * px);
+  const lv = v.lv, M = TV ? 2.2 : 1, px = Math.min(150 * M / lv.cols, 110 * M / lv.rows), w = Math.ceil(lv.cols * px), h = Math.ceil(lv.rows * px);
   if (mini.width !== w * 2 || mini.height !== h * 2) { mini.width = w * 2; mini.height = h * 2; mini.style.width = w + 'px'; mini.style.height = h + 'px'; }
   const key = lv.idx + ':' + w + ':' + DOOR_GROUPS.map(g => v.doorOpen[g] ? 1 : 0).join('');
   if (key !== miniKey) {
@@ -1515,6 +1516,7 @@ function drawMini(v) {
 function render(v, now, dt) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#070a18'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (mode === 'ctrl') { renderCtrl(v && v.lv ? v : null, now, dt); return; }
   if (!v || !v.lv) return;
   const lv = v.lv, s = v.ship, t = v.time;
   const tx = s.x + s.vx * .35, ty = s.y + s.vy * .35;
@@ -1839,9 +1841,90 @@ function render(v, now, dt) {
   drawMini(v);
 }
 
+/* ------------------------------------------------------------------ the controller: what a phone shows while the TV runs the sea */
+const ST_HINT = ['Hold anywhere on the pad to steer. Further out is faster.', 'Hold on the pad to aim the beam.', 'Hold on the pad to aim the beam.', 'Hold on the pad to turn the shield.'];
+const CTRL_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif';
+function gemLabel(g) { return g ? (g.mix ? `${GEMS[g.k].name}${g.tier > 2 ? ' II' : ''}` : `${GEMS[g.k].name} ${['', 'I', 'II', 'III'][g.tier]}`) : ''; }
+function wrapText(g, text, x, y, maxW, lh) { let line = ''; for (const w of text.split(' ')) { const test = line ? line + ' ' + w : w; if (line && g.measureText(test).width > maxW) { g.fillText(line, x, y); y += lh; line = w; } else line = test; } if (line) g.fillText(line, x, y); }
+function renderCtrl(v, now, dt) {
+  const t = now / 1000, R = pad.r, px = pad.x, py = pad.y;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const bg = ctx.createLinearGradient(0, 0, 0, cssH); bg.addColorStop(0, '#0a0d24'); bg.addColorStop(1, '#070a18'); ctx.fillStyle = bg; ctx.fillRect(0, 0, cssW, cssH);
+  drawStars(ctx, t * 6, t * 2.5, .12, 220, 5, 1.1, .45);
+  const myCol = CREW_COLORS[me], myRgb = me ? '95,227,217' : '255,179,71';
+  if (!v) { ctx.fillStyle = '#9aa1c4'; ctx.font = `500 15px ${CTRL_FONT}`; ctx.textAlign = 'center'; ctx.fillText('Waiting for the TV…', px, py); ctx.textAlign = 'left'; return; }
+  const s = v.ship, meC = v.crew[me], st = meC ? meC.st : -1, walking = !!(meC && meC.travel > 0), g = st >= 0 ? v.gems[st] : null;
+  const accent = g ? GEMS[g.k].col : myCol, aRgb = g ? GEMS[g.k].rgb : myRgb;
+  // a wash of red when the lantern takes a hit
+  if (v.hurtT > 0) { ctx.fillStyle = `rgba(255,96,120,${.28 * clamp(v.hurtT / .5, 0, 1)})`; ctx.fillRect(0, 0, cssW, cssH); }
+  // who you are, where you are
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = myCol; ctx.font = `700 11px ${CTRL_FONT}`; try { ctx.letterSpacing = '3px'; } catch (e) {} ctx.fillText(`PLAYER ${me + 1}`, 18, 30); try { ctx.letterSpacing = '0px'; } catch (e) {}
+  ctx.fillStyle = '#f3ecd8'; ctx.font = `700 30px ${CTRL_FONT}`; ctx.fillText(st >= 0 ? STATIONS[st] : 'Between stations', 18, 64);
+  ctx.fillStyle = '#9aa1c4'; ctx.font = `500 14px ${CTRL_FONT}`;
+  wrapText(ctx, (g ? gemLabel(g) + ' · ' : '') + (st >= 0 ? ST_HINT[st] : 'Tap a station below to take it.'), 18, 88, cssW - 36, 19);
+  // the pad
+  ctx.globalCompositeOperation = 'lighter'; glow(ctx, px, py, R * 1.7, aRgb, .09 + .03 * Math.sin(t * 1.4)); ctx.globalCompositeOperation = 'source-over';
+  const disc = ctx.createRadialGradient(px, py - R * .3, R * .1, px, py, R); disc.addColorStop(0, 'rgba(32,38,74,.96)'); disc.addColorStop(1, 'rgba(12,16,40,.96)');
+  ctx.fillStyle = disc; ctx.beginPath(); ctx.arc(px, py, R, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.09)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px, py, R, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.setLineDash([2, 6]); ctx.beginPath(); ctx.arc(px, py, R * .5, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1.2;
+  for (let k = 0; k < 36; k++) { const a = k / 36 * TAU, L = k % 9 === 0 ? 9 : 4; ctx.beginPath(); ctx.moveTo(px + Math.cos(a) * (R - 3), py + Math.sin(a) * (R - 3)); ctx.lineTo(px + Math.cos(a) * (R - 3 - L), py + Math.sin(a) * (R - 3 - L)); ctx.stroke(); }
+  // what the ship is actually doing, fed back from the sea
+  if (walking) { ctx.fillStyle = 'rgba(243,236,216,.7)'; ctx.font = `600 14px ${CTRL_FONT}`; ctx.textAlign = 'center'; ctx.fillText('walking over…', px, py + 5); ctx.textAlign = 'left'; }
+  else if (st === 0) {
+    ctx.save(); ctx.translate(px, py); ctx.rotate(s.a);
+    const sp = clamp(Math.hypot(s.vx, s.vy) / SHIP_MAX, 0, 1.4);
+    ctx.strokeStyle = `rgba(${aRgb},.45)`; ctx.lineWidth = 2; ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(R * .7, 0); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = `rgba(${aRgb},.95)`; ctx.beginPath(); ctx.moveTo(R * .7 + 7, 0); ctx.lineTo(R * .7 - 5, -5.5); ctx.lineTo(R * .7 - 5, 5.5); ctx.closePath(); ctx.fill();
+    if (sp > .02) { ctx.fillStyle = `rgba(${aRgb},.85)`; ctx.beginPath(); ctx.moveTo(-12, -4); ctx.lineTo(-20 - 28 * sp, 0); ctx.lineTo(-12, 4); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = '#211d40'; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 0, 13, 9, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(2, 0, 3, 0, TAU); ctx.fill();
+    ctx.restore();
+  } else if (st === 1 || st === 2) {
+    ctx.save(); ctx.translate(px, py); ctx.rotate(s.lan[st - 1]);
+    const beam = ctx.createLinearGradient(0, 0, R * .9, 0); beam.addColorStop(0, `rgba(${aRgb},.5)`); beam.addColorStop(1, `rgba(${aRgb},0)`);
+    ctx.fillStyle = beam; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R * .9, -.24, .24); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = `rgba(${aRgb},.95)`; ctx.beginPath(); ctx.arc(0, 0, 7, 0, TAU); ctx.fill();
+    ctx.restore();
+  } else if (st === 3) {
+    ctx.strokeStyle = `rgba(${aRgb},.9)`; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(px, py, R * .86, s.shieldA - s.arc / 2, s.shieldA + s.arc / 2); ctx.stroke(); ctx.lineCap = 'butt';
+    ctx.fillStyle = '#211d40'; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(px, py, 13, 9, s.a, 0, TAU); ctx.fill(); ctx.stroke();
+  }
+  // the dash ring, for a dashing helm gem
+  const hg = v.gems[0];
+  if (st === 0 && !walking && hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix')) {
+    const G = GEMS[hg.k], DR = 10 + R * 1.18, ready = s.dashCool <= 0;
+    const mag = touch.active ? clamp((dist(px, py, touch.x, touch.y) - 10) / R, 0, 1.3) : 0, near = clamp((mag - .75) / .43, 0, 1);
+    const total = dashCooldown(hg), frac = ready ? 1 : clamp(1 - s.dashCool / total, 0, 1);
+    ctx.strokeStyle = `rgba(${G.rgb},${ready ? .35 + .55 * near : .2})`; ctx.lineWidth = ready ? 2 + 2.5 * near : 1.5; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.arc(px, py, DR, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    if (!ready) { ctx.strokeStyle = `rgba(${G.rgb},.85)`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py, DR, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke(); }
+    else if (near > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, px, py, DR + 12, G.rgb, .14 * near); ctx.globalCompositeOperation = 'source-over'; }
+    ctx.fillStyle = `rgba(${G.rgb},.9)`; ctx.font = `600 12px ${CTRL_FONT}`; ctx.textAlign = 'center';
+    ctx.fillText(!ready ? 'dash in ' + s.dashCool.toFixed(1) : hg.k === 'phoenix' ? 'fling past the ring to blaze' : 'fling past the ring to dash', px, py + DR + 22); ctx.textAlign = 'left';
+  }
+  // the finger
+  if (touch.active && !walking && st >= 0) {
+    const mag = clamp((dist(px, py, touch.x, touch.y) - 10) / R, 0, 1.3);
+    ctx.strokeStyle = `rgba(${aRgb},.35)`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 7]); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(touch.x, touch.y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalCompositeOperation = 'lighter'; glow(ctx, touch.x, touch.y, 44, aRgb, .22); ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = `rgba(${aRgb},.95)`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(touch.x, touch.y, st === 0 ? 16 : 12, 0, TAU); ctx.stroke();
+    ctx.fillStyle = `rgba(${aRgb},${st === 0 ? .7 : .9})`; ctx.beginPath(); ctx.arc(touch.x, touch.y, st === 0 ? 3 + Math.min(1, mag) * 10 : 4, 0, TAU); ctx.fill();
+  }
+}
+
 /* ------------------------------------------------------------------ input */
 const touch = { active: false, id: null, x: 0, y: 0 }; const keys = {};
 let mode = null, me = 0;
+// TV mode: ?tv=1 makes this page the big screen. It runs the sea; up to two phones join as controllers (mode 'ctrl')
+const TV = new URLSearchParams(location.search).get('tv') === '1';
+const pad = { x: 0, y: 0, r: 120 };                        // the controller's pad: centre, and the radius that means full speed
+const ctl = { in: [null, null], ready: [false, false], paused: [false, false], holdKey: null, hold: false };   // the TV's view of its two controllers
+const ZERO = { x: 0, y: 0 };
+let ctrlMe = 0, ctrlLobby = null, ctrlClear = -1;
+const isRemote = () => mode === 'guest' || mode === 'ctrl';
+function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
 canvas.addEventListener('pointerdown', e => {
   if (!mode) return; audio.ensure();
   if (touch.active) return;
@@ -1861,8 +1944,9 @@ window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 function myInput() {
   let x = 0, y = 0;
   if (touch.active) {
-    const dx = touch.x - shipScreen.x, dy = touch.y - shipScreen.y, d = Math.hypot(dx, dy);
-    if (d > 6) { const mag = clamp((d - 24) / 170, 0.08, 1.3); x = dx / d * mag; y = dy / d * mag; }
+    const c = mode === 'ctrl', ox = c ? pad.x : shipScreen.x, oy = c ? pad.y : shipScreen.y, dz = c ? 10 : 24, unit = c ? pad.r : 170;
+    const dx = touch.x - ox, dy = touch.y - oy, d = Math.hypot(dx, dy);
+    if (d > 6) { const mag = clamp((d - dz) / unit, 0.08, 1.3); x = dx / d * mag; y = dy / d * mag; }
   }
   if (keys['a'] || keys['arrowleft']) x -= 1; if (keys['d'] || keys['arrowright']) x += 1; if (keys['w'] || keys['arrowup']) y -= 1; if (keys['s'] || keys['arrowdown']) y += 1;
   let m = Math.hypot(x, y); if (m > 1 && !touch.active) { x /= m; y /= m; m = 1; if (keys['shift']) { x *= 1.3; y *= 1.3; } }
@@ -1874,20 +1958,35 @@ window.__ls = { setInput(i, x, y) { forced[i] = x === null ? null : { x, y }; },
 
 /* ------------------------------------------------------------------ networking */
 const net = {
-  peer: null, conn: null, code: null, role: null, wantReconnect: false, retryT: null,
-  status(s, isErr) { const el = this.role === 'host' ? $('host-status') : $('join-status'); if (el) { el.textContent = s; el.classList.toggle('err', !!isErr); } },
+  peer: null, conn: null, conns: [null, null], code: null, role: null, wantReconnect: false, retryT: null,
+  status(s, isErr) { const el = this.role === 'host' ? $('host-status') : this.role === 'tv' ? $('tv-status') : $('join-status'); if (el) { el.textContent = s; el.classList.toggle('err', !!isErr); } },
   genCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let s = ''; for (let i = 0; i < 4; i++) s += A[Math.floor(Math.random() * A.length)]; return s; },
-  host() {
-    this.role = 'host'; this.code = this.genCode(); this.wantReconnect = true;
-    $('host-code').textContent = this.code; $('wait-code').textContent = this.code;
+  host(asTv) {
+    this.role = asTv ? 'tv' : 'host'; this.code = this.genCode(); this.wantReconnect = true;
+    $('host-code').textContent = this.code; $('wait-code').textContent = this.code; $('tv-code').textContent = this.code;
     this.status('Connecting to the matchmaking service…'); this.destroyPeer();
     const p = this.peer = new Peer(PEER_PREFIX + this.code, { debug: 1 });
-    p.on('open', () => { if (this.peer !== p) return; this.status('Waiting for your partner…'); setConn('warn'); voice.reconnected(); });
-    p.on('connection', c => { if (this.peer !== p) return; if (this.conn && this.conn.open) { c.close(); return; } this.attach(c); });
-    p.on('call', mc => { if (this.peer === p) voice.incoming(mc); });
+    p.on('open', () => { if (this.peer !== p) return; this.status(asTv ? '' : 'Waiting for your partner…'); setConn('warn'); voice.reconnected(); if (asTv) tvLobbyRender(); });
+    p.on('connection', c => {
+      if (this.peer !== p) return;
+      if (this.role === 'tv') { const i = this.conns.findIndex(x => !x); if (i < 0) { c.close(); return; } this.attachCtrl(c, i); return; }
+      if (this.conn && this.conn.open) { c.close(); return; } this.attach(c);
+    });
+    p.on('call', mc => { if (this.peer === p && this.role !== 'tv') voice.incoming(mc); });
     p.on('disconnected', () => { if (this.peer === p && this.wantReconnect) setTimeout(() => { try { if (this.peer === p && !p.destroyed) p.reconnect(); } catch (e) {} }, 800); });
-    p.on('error', err => { if (this.peer !== p) return; if (err.type === 'unavailable-id') { this.host(); return; } this.status(friendlyError(err), true); setConn('warn'); });
+    p.on('error', err => { if (this.peer !== p) return; if (err.type === 'unavailable-id') { this.host(asTv); return; } this.status(friendlyError(err), true); setConn('warn'); });
   },
+  // the TV: up to two phones, each the controller for one player
+  attachCtrl(c, i) {
+    this.conns[i] = c;
+    c.on('open', () => { if (this.conns[i] !== c) return; setConn('ok'); onCtrlConnected(i); });
+    c.on('data', d => { if (this.conns[i] === c) onMessage(d, i); });
+    const gone = () => { if (this.conns[i] !== c) return; this.conns[i] = null; if (!this.connected) setConn('warn'); onCtrlDisconnected(i); };
+    c.on('close', gone); c.on('error', gone);
+    setTimeout(() => { if (this.conns[i] === c && !c.open) { try { c.close(); } catch (e) {} this.conns[i] = null; } }, 10000);   // a phone that never finished connecting frees its seat
+  },
+  has(i) { const c = this.conns[i]; return !!(c && c.open); },
+  sendTo(i, msg) { const c = this.conns[i]; if (c && c.open) { try { c.send(msg); } catch (e) {} } },
   join(code) {
     this.role = 'guest'; this.code = code; this.wantReconnect = true; $('wait-code').textContent = code;
     this.status('Connecting to the matchmaking service…'); this.destroyPeer();
@@ -1910,9 +2009,9 @@ const net = {
     c.on('close', () => { if (this.conn !== c) return; this.conn = null; setConn('warn'); onDisconnected(); if (this.role === 'guest') this.scheduleDial(1200); });
     c.on('error', () => { if (this.conn !== c) return; setConn('warn'); if (this.role === 'guest') this.scheduleDial(2000); });
   },
-  send(msg) { const c = this.conn; if (c && c.open) { try { c.send(msg); } catch (e) {} } },
-  get connected() { return !!(this.conn && this.conn.open); },
-  destroyPeer() { clearTimeout(this.retryT); if (this.peer) { try { this.peer.destroy(); } catch (e) {} } this.peer = null; this.conn = null; },
+  send(msg) { if (this.role === 'tv') { this.conns.forEach(c => { if (c && c.open) { try { c.send(msg); } catch (e) {} } }); return; } const c = this.conn; if (c && c.open) { try { c.send(msg); } catch (e) {} } },
+  get connected() { return this.role === 'tv' ? this.conns.some(c => c && c.open) : !!(this.conn && this.conn.open); },
+  destroyPeer() { clearTimeout(this.retryT); if (this.peer) { try { this.peer.destroy(); } catch (e) {} } this.peer = null; this.conn = null; this.conns = [null, null]; },
   leave() { this.wantReconnect = false; voice.stop(true); this.destroyPeer(); this.role = null; },
 };
 /* ------------------------------------------------------------------ voice: talk over the same connection as the game */
@@ -1987,9 +2086,9 @@ document.addEventListener('visibilitychange', () => {
 /* ------------------------------------------------------------------ game flow */
 let state = null, remote = null, running = false, partnerPaused = false, guestInput = { x: 0, y: 0 }, armed = null, lastSaveJson = '', saveT = 0;
 let lastFrame = 0, acc = 0, lastSnapSent = 0, lastInputSent = 0, lastInput = null, toastT = null, introShownFor = -1;
-const screens = ['s-title', 's-howto', 's-host', 's-join', 's-menu', 's-wait', 's-end', 's-refit'];
+const screens = ['s-title', 's-howto', 's-host', 's-join', 's-menu', 's-wait', 's-end', 's-refit', 's-tv-start', 's-tv', 's-ctrl'];
 let refitArmed = null;
-function jettison(k) { if (mode === 'guest') net.send({ t: 'cmd', c: 'drop', k }); else if (state) dropGem(state, k); }
+function jettison(k) { if (isRemote()) net.send({ t: 'cmd', c: 'drop', k }); else if (state) dropGem(state, k); }
 function openRefit() { refitArmed = null; show('s-refit'); hudCache = ''; }
 function renderRefit(v) {
   if ($('s-refit').hidden || !v) return;
@@ -1999,7 +2098,7 @@ function renderRefit(v) {
     box.innerHTML = ''; row.classList.toggle('fit', !!refitArmed);
     what.textContent = g ? (g.mix ? `${GEMS[g.k].name}${g.tier > 2 ? ' II' : ''}` : `${GEMS[g.k].name} ${['', 'I', 'II', 'III'][g.tier]}`) : '';
     if (!g) { const e = document.createElement('span'); e.className = 'empty'; e.textContent = 'nothing fitted'; box.appendChild(e); }
-    else { const kinds = g.mix ? Object.keys(g.mix).flatMap(k => Array(g.mix[k]).fill(k)) : Array(g.tier).fill(g.k); kinds.forEach(k => { const c = chip(k); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.ensure(); refitArmed = null; if (mode === 'guest') net.send({ t: 'cmd', c: 'unfit', k, s: sI }); else if (state) unfitGem(state, sI, k); hudCache = ''; }); box.appendChild(c); }); }
+    else { const kinds = g.mix ? Object.keys(g.mix).flatMap(k => Array(g.mix[k]).fill(k)) : Array(g.tier).fill(g.k); kinds.forEach(k => { const c = chip(k); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.ensure(); refitArmed = null; if (isRemote()) net.send({ t: 'cmd', c: 'unfit', k, s: sI }); else if (state) unfitGem(state, sI, k); hudCache = ''; }); box.appendChild(c); }); }
   });
   const hold = $('refit-hold'); hold.innerHTML = '';
   if (!(v.hold || []).length) { const e = document.createElement('span'); e.className = 'empty'; e.style.cssText = 'font-size:11px;color:var(--muted)'; e.textContent = 'empty'; hold.appendChild(e); }
@@ -2007,8 +2106,9 @@ function renderRefit(v) {
   $('refit-hint').textContent = refitArmed ? `Tap a station to fit ${GEMS[refitArmed.k].name}, or jettison it` : (v.hold || []).length ? 'Tap a gem in the hold to pick it up' : '';
   $('btn-refit-drop').hidden = !refitArmed;
 }
-function show(id) { screens.forEach(s => { $(s).hidden = s !== id; }); if (id === 's-howto' && typeof howto !== 'undefined') howto.reset(); document.body.classList.add('screen-open'); document.body.classList.toggle('screen-refit', id === 's-refit'); MUSIC.duck(running && (id === 's-menu' || id === 's-refit' || id === 's-wait')); }
-function hideScreens() { screens.forEach(s => { $(s).hidden = true; }); document.body.classList.remove('screen-open', 'screen-refit'); MUSIC.duck(false); }
+function howtoClosed() { if (mode === 'ctrl') net.send({ t: 'cmd', c: 'ready' }); }
+function show(id) { const wasHowto = !$('s-howto').hidden; screens.forEach(s => { $(s).hidden = s !== id; }); if (wasHowto && id !== 's-howto') howtoClosed(); if (id === 's-howto' && typeof howto !== 'undefined') howto.reset(); document.body.classList.add('screen-open'); document.body.classList.toggle('screen-refit', id === 's-refit'); MUSIC.duck(running && (id === 's-menu' || id === 's-refit' || id === 's-wait')); }
+function hideScreens() { const wasHowto = !$('s-howto').hidden; screens.forEach(s => { $(s).hidden = true; }); if (wasHowto) howtoClosed(); document.body.classList.remove('screen-open', 'screen-refit'); MUSIC.duck(false); }
 const dlg = { q: [], cur: null, shown: 0, t: 0 };
 function dlgSay(id) { if (SCRIPT[id]) dlg.q.push({ id, at: performance.now() }); }
 function dlgReset() { dlg.q.length = 0; dlg.cur = null; $('dlg').classList.remove('show'); }
@@ -2099,13 +2199,14 @@ function refreshSaveRow() {
   }
 }
 function startGame(asMode) {
-  mode = asMode; me = asMode === 'guest' ? 1 : 0; applyCrewColors();
-  hideScreens(); $('hud').hidden = false; $('stations').classList.add('on'); mini.classList.add('on'); $('btn-voice').hidden = mode === 'solo'; voice.updateBtn();
+  mode = asMode; me = asMode === 'guest' ? 1 : asMode === 'ctrl' ? ctrlMe : 0; applyCrewColors();
+  document.body.classList.toggle('ctrl', mode === 'ctrl');
+  hideScreens(); $('hud').hidden = false; $('stations').classList.add('on'); mini.classList.toggle('on', mode !== 'ctrl'); $('btn-voice').hidden = mode === 'solo' || mode === 'tv' || mode === 'ctrl'; voice.updateBtn();
   particles.length = 0; cam.init = false; hudCache = ''; introShownFor = -1; armed = null; lastSaveJson = ''; saveT = 0;
-  if (mode !== 'guest') {
+  if (!isRemote()) {
     const sv = loadSave();
     state = sv ? newState(sv.idx, null, { gems: sv.gems, hold: sv.hold, resume: sv }) : newState(0);
-    if (mode === 'solo') { state.crew[1].st = -1; copilot.reset(); copilotTip = true; }
+    if (mode === 'solo' || (mode === 'tv' && !net.has(1))) { state.crew[1].st = -1; copilot.reset(); copilotTip = mode === 'solo'; }
     showIntro(state.idx); if (!sv) writeSave(null); persistSave(true);
   }
   else remote = { snaps: [], lv: null, idx: -1 };
@@ -2118,16 +2219,87 @@ function loadLevel(idx) {
   if (idx >= LEVELS.length) { state.phase = 'end'; show('s-end'); writeSave(null); if (mode === 'host') net.send({ t: 'save', d: null }); return; }
   const crew = state.crew.map(c => ({ st: c.st, travel: 0 }));
   state = newState(idx, crew, { gems: state.gems, hold: state.hold }); cam.init = false; showIntro(idx); copilot.reset(); dlgReset(); state.events.push({ e: 'level', idx }); armed = null; persistSave(true);
-  if (idx > 0 && (state.gems.some(Boolean) || state.hold.length)) setTimeout(() => { if (running && state && state.idx === idx && $('s-menu').hidden) openRefit(); }, 1200);
+  if (idx > 0 && (state.gems.some(Boolean) || state.hold.length)) setTimeout(() => { if (running && state && state.idx === idx && $('s-menu').hidden && $('s-howto').hidden && $('s-wait').hidden) openRefit(); }, 1200);
+}
+function teardown() {
+  running = false; mode = null; state = null; remote = null; partnerPaused = false; touch.active = false; armed = null;
+  $('hud').hidden = true; $('stations').classList.remove('on'); mini.classList.remove('on'); $('hold').classList.remove('on'); $('intro').classList.remove('show'); $('toast').classList.remove('show');
+  document.body.classList.remove('ctrl');
 }
 function endGame() {
-  running = false; mode = null; state = null; remote = null; partnerPaused = false; touch.active = false;
-  net.leave(); setConn('');
-  $('hud').hidden = true; $('stations').classList.remove('on'); mini.classList.remove('on'); $('hold').classList.remove('on'); $('intro').classList.remove('show'); $('toast').classList.remove('show');
-  armed = null; refreshSaveRow();
+  if (net.role === 'tv') { tvLobby(); return; }
+  teardown(); net.leave(); setConn(''); refreshSaveRow();
+  if (audio.quiet) { audio.quiet = false; audio.init(); MUSIC.setMute(audio.muted); }
   if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
   show('s-title');
 }
+
+/* ------------------------------------------------------------------ TV: the big screen runs the sea, the phones steer */
+function tvBegin() {
+  if (net.role === 'tv') return;
+  audio.ensure(); try { const el = document.documentElement; if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); } catch (e) {}
+  show('s-tv'); net.host(true);
+}
+function joinLink() { return location.origin + location.pathname.replace(/[^/]*$/, '') + '?join=' + net.code; }
+function tvLobbyRender() {
+  if (net.role !== 'tv') return;
+  const code = net.code || '····'; $('tv-code').textContent = code;
+  const link = joinLink(); $('tv-url').textContent = link.replace(/^https?:\/\//, '').replace(/\?.*$/, '');
+  if ($('tv-qr').dataset.code !== code && typeof qrcode === 'function') { try { const q = qrcode(0, 'M'); q.addData(link); q.make(); $('tv-qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); $('tv-qr').dataset.code = code; } catch (e) {} }
+  [0, 1].forEach(i => { const el = $('tvp' + i); el.classList.toggle('on', net.has(i)); el.querySelector('span').textContent = net.has(i) ? 'aboard ✦' : 'waiting…'; });
+  const sv = loadSave(); $('tv-save').textContent = sv ? `Continuing from Sea ${sv.idx + 1} · ${LEVELS[sv.idx].name}` : 'A new journey, from the Shallows';
+  $('tv-hint').textContent = !net.has(0) ? 'Scan the code with a phone camera, or open the address and tap Join with a code.' : net.has(1) ? 'Both aboard. Tap Set sail on a phone.' : 'One aboard. Set sail with a copilot, or wait for the second phone.';
+}
+function lobbyMsg() { return { t: 'lobby', slot, players: [net.has(0), net.has(1)], slots: Array.from({ length: SLOTS }, (_, i) => { const sv = loadSave(i); return sv ? { idx: sv.idx, ff: (sv.ff || []).filter(Boolean).length, gems: (sv.gems || []).filter(Boolean).length + (sv.hold || []).length, when: sv.when || 0 } : null; }) }; }
+function sendLobby() { if (net.role === 'tv' && !running) net.send(lobbyMsg()); }
+function tvStart() { if (running || !net.has(0)) return; ctl.in = [null, null]; ctl.ready = [false, false]; ctl.paused = [false, false]; ctl.holdKey = null; startGame('tv'); net.send({ t: 'go' }); }
+function tvLobby() { teardown(); ctl.holdKey = null; ctl.hold = false; refreshSaveRow(); show('s-tv'); tvLobbyRender(); net.send(lobbyMsg()); }
+function onCtrlConnected(i) {
+  net.sendTo(i, { t: 'hello', v: 2, tv: true, p: i, go: running });
+  if (running) { ctl.ready[i] = true; ctl.paused[i] = false; ctl.in[i] = null; if (i === 1) toast('Player 2 is aboard', 2200); }
+  else { tvLobbyRender(); sendLobby(); }
+}
+function onCtrlDisconnected(i) {
+  ctl.in[i] = null; ctl.ready[i] = false; ctl.paused[i] = false;
+  if (running) { if (i === 1) { copilot.reset(); toast('Player 2 left. The copilot has their station', 2600); } }
+  else { tvLobbyRender(); sendLobby(); }
+}
+// what the TV is waiting on, if anything: shown on the big screen, and the sea holds still meanwhile
+function tvSync() {
+  let title = '', sub = '', code = false;
+  if (state && state.phase === 'end') { ctl.hold = false; return; }
+  if (!net.has(0)) { title = 'Player 1\u2019s light flickered\u2026'; sub = 'Open Lantern Ship on a phone and join with the code'; code = true; }
+  else {
+    const reading = [0, 1].filter(i => net.has(i) && !ctl.ready[i]), paused = [0, 1].filter(i => net.has(i) && ctl.paused[i]);
+    if (reading.length) { title = 'Reading how to play\u2026'; sub = `Waiting for ${reading.map(i => 'Player ' + (i + 1)).join(' and ')}`; }
+    else if (paused.length) { title = 'Paused'; sub = `Player ${paused[0] + 1} opened the menu`; }
+  }
+  ctl.hold = !!title;
+  const key = title + '|' + sub; if (key === ctl.holdKey) return; ctl.holdKey = key;
+  if (title) { $('wait-title').textContent = title; $('wait-sub').textContent = sub; $('wait-code').style.display = code ? '' : 'none'; show('s-wait'); }
+  else if (!$('s-wait').hidden) hideScreens();
+}
+// the phone side: a controller for one player
+function ctrlHello(d) {
+  ctrlMe = d.p | 0; audio.quiet = true; audio.muted = true; MUSIC.setMute(true);
+  if (running) { if (mode === 'ctrl') { me = ctrlMe; applyCrewColors(); hudCache = ''; } return; }
+  me = ctrlMe; applyCrewColors(); document.body.classList.add('ctrl');
+  if (d.go) { startGame('ctrl'); show('s-howto'); } else show('s-ctrl');
+}
+function ctrlLobbyRender(d) {
+  if (!d) return; ctrlLobby = d;
+  $('ctrl-badge').textContent = `Player ${me + 1}`; $('ctrl-badge').style.setProperty('--c', CREW_COLORS[me]);
+  const other = 1 - me; $('ctrl-partner').textContent = d.players[other] ? `Player ${other + 1} is aboard ✦` : `Player ${other + 1} hasn\u2019t joined yet. They can scan the TV, or join with the code.`;
+  $('btn-ctrl-start').textContent = d.players[0] && d.players[1] ? 'Set sail together' : 'Set sail with a copilot';
+  const box = $('ctrl-slots'); box.innerHTML = '';
+  d.slots.forEach((sv, i) => {
+    const el = document.createElement('div'); el.className = 'slot' + (i === d.slot ? ' sel' : '');
+    el.innerHTML = `<span class="n">${i + 1}</span><div class="d">${sv ? `Sea ${sv.idx + 1} · ${LEVELS[sv.idx].name}` : 'New journey'}<small>${sv ? `${sv.ff ? `${sv.ff} firefl${sv.ff === 1 ? 'y' : 'ies'} · ` : ''}${sv.gems ? `${sv.gems} gem${sv.gems === 1 ? '' : 's'} · ` : ''}${sv.when ? ago(sv.when) : 'saved'}` : 'empty slot — starts at the Shallows'}</small></div>${sv ? `<button class="x${ctrlClear === i ? ' sure' : ''}" data-i="${i}">${ctrlClear === i ? 'Sure?' : 'Clear'}</button>` : ''}`;
+    el.addEventListener('click', e => { const x = e.target.closest('.x'); if (x) { e.stopPropagation(); if (ctrlClear === i) { ctrlClear = -1; net.send({ t: 'cmd', c: 'clear', i }); } else { ctrlClear = i; ctrlLobbyRender(ctrlLobby); } return; } ctrlClear = -1; net.send({ t: 'cmd', c: 'slot', i }); });
+    box.appendChild(el);
+  });
+}
+function ctrlToLobby(d) { teardown(); document.body.classList.add('ctrl'); show('s-ctrl'); ctrlLobbyRender(d); }
 function setStation(i, s) {
   if (!state) return;
   const cm = state.crew[i]; if (!cm || cm.st === s || s < 0 || s > 3) return;
@@ -2136,11 +2308,13 @@ function setStation(i, s) {
 }
 function requestStation(s) {
   if (!running) return; audio.ensure();
-  if (armed) { const k = armed; armed = null; hudCache = ''; if (mode === 'guest') net.send({ t: 'cmd', c: 'fit', k, s }); else fitGem(state, k, s); return; }
-  if (mode === 'guest') net.send({ t: 'cmd', c: 'st', s }); else { if (mode === 'solo' && state && state.crew[1].st === s) { state.crew[1].st = -1; copilot.think = .6; } setStation(me, s); }
+  if (armed) { const k = armed; armed = null; hudCache = ''; if (isRemote()) net.send({ t: 'cmd', c: 'fit', k, s }); else fitGem(state, k, s); return; }
+  if (isRemote()) net.send({ t: 'cmd', c: 'st', s }); else { if ((mode === 'solo' || (mode === 'tv' && !net.has(1))) && state && state.crew[1].st === s) { state.crew[1].st = -1; copilot.think = .6; } setStation(me, s); }
 }
 
+const BUZZ = { hurt: [60, 40, 60], wallhit: 50, dash: 18, firefly: 12, heart: [20, 30, 20], gem: 25, fit: 20, boss: [40, 60, 40, 60, 80], nest: [20, 40, 20], complete: [30, 30, 30, 30, 80] };
 function handleEvents(evs) {
+  if (mode === 'ctrl') evs.forEach(ev => { const b = BUZZ[ev.e]; if (b) buzz(b); });
   evs.forEach(ev => {
     switch (ev.e) {
       case 'shoot': audio.shoot(); break;
@@ -2213,16 +2387,17 @@ function handleEvents(evs) {
     }
   });
 }
-function setPartnerPaused(on) {
+function setPartnerPaused(on, why) {
   partnerPaused = on; if (!running) return;
-  if (on) { $('wait-title').textContent = 'Your partner paused the game'; $('wait-sub').textContent = 'It carries on as soon as they tap Keep playing.'; $('wait-code').style.display = 'none'; show('s-wait'); }
+  // why: 3 = the other player is still reading how to play, 4 = the TV is waiting for Player 1 to come back
+  if (on) { $('wait-title').textContent = why === 4 ? 'Player 1\u2019s light flickered\u2026' : why === 3 ? 'Waiting for your partner\u2026' : 'Your partner paused the game'; $('wait-sub').textContent = why === 4 ? 'The TV is waiting for them to join again with its code.' : why === 3 ? 'They are still reading how to play.' : 'It carries on as soon as they tap Keep playing.'; $('wait-code').style.display = 'none'; show('s-wait'); }
   else if (!$('s-wait').hidden && net.connected) hideScreens();
 }
 function onConnected() {
   voice.reconnected();
   partnerPaused = false;
-  if (!running) { startGame(net.role === 'host' ? 'host' : 'guest'); show('s-howto'); }
-  else hideScreens();
+  if (net.role === 'host') { if (!running) { startGame('host'); show('s-howto'); } else hideScreens(); }
+  else if (running) hideScreens();   // a guest or controller that found its way back; a fresh guest starts when the other side says hello
   net.send({ t: 'hello', v: 2 });
 }
 function onDisconnected() {
@@ -2232,25 +2407,37 @@ function onDisconnected() {
   $('wait-code').style.display = net.role === 'host' ? '' : 'none';
   show('s-wait');
 }
-function onMessage(d) {
+function onMessage(d, i) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'voice') { voice.partnerOn = !!d.on; voice.updateBtn(); toast(d.on ? 'Your partner’s mic is on' : 'Your partner’s mic is off', 1800); if (!d.on && voice.on) setTimeout(() => { if (voice.on && net.connected) voice.place(); }, 400); return; }
-  if (net.role === 'host') {
-    if (d.t === 'in') guestInput = { x: clamp(+d.x || 0, -1.3, 1.3), y: clamp(+d.y || 0, -1.3, 1.3) };
-    else if (d.t === 'cmd' && d.c === 'st') setStation(1, d.s | 0);
-    else if (d.t === 'cmd' && d.c === 'fit' && state) fitGem(state, String(d.k), d.s | 0);
-    else if (d.t === 'cmd' && d.c === 'unfit' && state) unfitGem(state, d.s | 0, String(d.k));
-    else if (d.t === 'cmd' && d.c === 'drop' && state) dropGem(state, String(d.k));
-    else if (d.t === 'cmd' && d.c === 'refit') openRefit();
-    else if (d.t === 'cmd' && d.c === 'refitdone') { if (!$('s-refit').hidden) hideScreens(); }
-    else if (d.t === 'cmd' && d.c === 'pause') setPartnerPaused(true);
-    else if (d.t === 'cmd' && d.c === 'resume') setPartnerPaused(false);
-    else if (d.t === 'cmd' && state) applyCommand(d.c);
-  } else if (d.t === 'save') { writeSave(d.d); }
+  if (net.role === 'host' || net.role === 'tv') {
+    const tv = net.role === 'tv', who = tv ? (i | 0) : 1;
+    if (d.t === 'in') { const v = { x: clamp(+d.x || 0, -1.3, 1.3), y: clamp(+d.y || 0, -1.3, 1.3) }; if (tv) ctl.in[who] = v; else guestInput = v; }
+    else if (d.t !== 'cmd') return;
+    else if (d.c === 'st') { const s = d.s | 0; if (tv && state && !net.has(1) && state.crew[1].st === s) { state.crew[1].st = -1; copilot.think = .6; } setStation(who, s); }
+    else if (d.c === 'fit' && state) fitGem(state, String(d.k), d.s | 0);
+    else if (d.c === 'unfit' && state) unfitGem(state, d.s | 0, String(d.k));
+    else if (d.c === 'drop' && state) dropGem(state, String(d.k));
+    else if (d.c === 'refit') { if (running) openRefit(); }
+    else if (d.c === 'refitdone') { if (!$('s-refit').hidden) hideScreens(); }
+    else if (d.c === 'pause') { if (tv) ctl.paused[who] = true; else setPartnerPaused(true); }
+    else if (d.c === 'resume') { if (tv) ctl.paused[who] = false; else setPartnerPaused(false); }
+    else if (d.c === 'ready') ctl.ready[who] = true;
+    else if (tv && d.c === 'start') tvStart();
+    else if (tv && d.c === 'slot' && !running) { selectSlot(d.i | 0); tvLobbyRender(); sendLobby(); }
+    else if (tv && d.c === 'clear' && !running) { writeSave(null, d.i | 0); tvLobbyRender(); sendLobby(); }
+    else if (tv && d.c === 'lobby') { if (running) tvLobby(); }
+    else if (tv && d.c === 'music') audio.toggleMusic();
+    else if (tv && d.c === 'sound') audio.toggle();
+    else if (state) applyCommand(d.c);
+  } else if (d.t === 'hello') { if (d.tv) ctrlHello(d); else if (!running) { startGame('guest'); show('s-howto'); } }
+  else if (d.t === 'lobby') { if (running) ctrlToLobby(d); else ctrlLobbyRender(d); }
+  else if (d.t === 'go') { if (!running) { startGame('ctrl'); show('s-howto'); } }
+  else if (d.t === 'save') { writeSave(d.d); }
   else if (d.t === 's' && remote) {
     { const pz = d.pz | 0;
-      if (pz === 2) { if ($('s-refit').hidden && $('s-menu').hidden) openRefit(); }
-      else { if (!$('s-refit').hidden) hideScreens(); if (!!pz !== partnerPaused && $('s-menu').hidden) setPartnerPaused(!!pz); } }
+      if (pz === 2) { if ($('s-refit').hidden && $('s-menu').hidden && $('s-howto').hidden) openRefit(); }
+      else { if (!$('s-refit').hidden) hideScreens(); if (!!pz !== partnerPaused && $('s-menu').hidden && $('s-howto').hidden) setPartnerPaused(!!pz, pz); } }
     remote.snaps.push({ t: performance.now(), s: d }); if (remote.snaps.length > 6) remote.snaps.shift();
     if (d.idx !== remote.idx) { remote.idx = d.idx; remote.lv = parseLevel(d.idx); cam.init = false; showIntro(d.idx); }
     if (d.ev && d.ev.length) handleEvents(d.ev);
@@ -2275,7 +2462,7 @@ function guestView(now) {
   const Ab = byId(A.bl), Ae = byId(A.en), Abb = byId(A.bb);
   return {
     lv: remote.lv, idx: L.idx, phase: L.ph, completeT: L.ct, introT: L.it, time: lerp(A.tm, B.tm, u), shake: L.sk, hurtT: L.ht, nestOpen: !!L.no, bossDead: !!L.bd,
-    ship: { x: lerp(A.sh[0], B.sh[0], u), y: lerp(A.sh[1], B.sh[1], u), a: lerpAngle(A.sh[2], B.sh[2], u), vx: B.sh[3], vy: B.sh[4], shieldA: lerpAngle(A.sh[5], B.sh[5], u), lan: [lerpAngle(A.sh[6], B.sh[6], u), lerpAngle(A.sh[7], B.sh[7], u)], light: L.sh[8], inv: L.sh[9], mass: L.sh[10], dash: L.sh[11], arc: L.sh[12], podA: L.sh[13], podLen: L.sh[14], reach: L.sh[15], dashCool: 0, drone: L.sh[18] > 0 ? { x: lerp(A.sh[16] || L.sh[16], L.sh[16], u), y: lerp(A.sh[17] || L.sh[17], L.sh[17], u), z: L.sh[18] } : null },
+    ship: { x: lerp(A.sh[0], B.sh[0], u), y: lerp(A.sh[1], B.sh[1], u), a: lerpAngle(A.sh[2], B.sh[2], u), vx: B.sh[3], vy: B.sh[4], shieldA: lerpAngle(A.sh[5], B.sh[5], u), lan: [lerpAngle(A.sh[6], B.sh[6], u), lerpAngle(A.sh[7], B.sh[7], u)], light: L.sh[8], inv: L.sh[9], mass: L.sh[10], dash: L.sh[11], arc: L.sh[12], podA: L.sh[13], podLen: L.sh[14], reach: L.sh[15], dashCool: L.sh[19] || 0, drone: L.sh[18] > 0 ? { x: lerp(A.sh[16] || L.sh[16], L.sh[16], u), y: lerp(A.sh[17] || L.sh[17], L.sh[17], u), z: L.sh[18] } : null },
     gems: (L.gm || []).map(g => g ? { k: g[0], tier: g[1], mix: g[2] || undefined } : null), hold: L.hd || [], gemTaken: [...(L.gt || '')].map(c => c === '1'),
     drops: (L.dp || []).map(d => ({ id: d[0], x: d[1], y: d[2], k: d[3] })), chunks: (L.ck || []).map(c => ({ id: c[0], x: c[1], y: c[2], hot: c[3] === 1, barb: c[3] === 2 })), slime: (L.sl || []).map(z => ({ id: z[0], x: z[1], y: z[2], r: z[3], life: z[4], nap: z[5] === 1, hot: z[5] === 2, lit: z[5] === 3 })),
     webs: (L.wb || []).map(w => ({ id: w[0], x: w[1], y: w[2], life: w[3] })), torches: (L.tc || []).map(z => ({ id: z[0], x: z[1], y: z[2], life: z[3] })),
@@ -2304,23 +2491,25 @@ function frame(now) {
   const dt = Math.min(.1, (now - lastFrame) / 1000); lastFrame = now;
   dlgTick(dt);
   let view = null;
-  if (mode === 'host' || mode === 'solo') {
-    const paused = (mode === 'host' && (!net.connected || partnerPaused)) || !$('s-menu').hidden || !$('s-refit').hidden || !$('s-howto').hidden || !$('s-wait').hidden;
+  if (mode === 'host' || mode === 'solo' || mode === 'tv') {
+    if (mode === 'tv') tvSync();
+    const paused = (mode === 'host' && (!net.connected || partnerPaused)) || (mode === 'tv' && ctl.hold) || !$('s-menu').hidden || !$('s-refit').hidden || !$('s-howto').hidden || !$('s-wait').hidden;
     if (!paused && state && state.phase !== 'end') {
-      const inputs = [forced[0] || myInput(), mode === 'solo' ? (forced[1] || copilot.update(state, dt)) : guestInput];
+      const inputs = mode === 'tv' ? [forced[0] || ctl.in[0] || ZERO, net.has(1) ? (ctl.in[1] || ZERO) : (forced[1] || copilot.update(state, dt))]
+        : [forced[0] || myInput(), mode === 'solo' ? (forced[1] || copilot.update(state, dt)) : guestInput];
       acc += dt;
       while (acc >= 1 / 60) {
         acc -= 1 / 60;
         if (step(state, inputs, 1 / 60) === 'next') { loadLevel(state.idx + 1); if (state.phase === 'end') break; }
       }
     }
-    if (state && state.events.length) { handleEvents(state.events); if (mode === 'solo') state.events.length = 0; }   // also while paused: refit toasts and sounds
+    if (state && state.events.length) { handleEvents(state.events); if (mode === 'solo' || (mode === 'tv' && !net.connected)) state.events.length = 0; }   // also while paused: refit toasts and sounds
     view = state ? hostView(state) : null;
     if (view) updateHud(view);
     saveT += dt; if (saveT > 2) { saveT = 0; persistSave(false); }
-    if (mode === 'host' && net.connected && now - lastSnapSent >= SNAP_MS) { lastSnapSent = now; net.send(snapshot(state)); }
-  } else if (mode === 'guest') {
-    const inp = forced[1] || myInput();
+    if ((mode === 'host' || mode === 'tv') && net.connected && now - lastSnapSent >= SNAP_MS) { lastSnapSent = now; net.send(snapshot(state)); }
+  } else if (isRemote()) {
+    const inp = forced[me] || myInput();
     if (now - lastInputSent >= INPUT_MS && (!lastInput || inp.x !== lastInput.x || inp.y !== lastInput.y || now - lastInputSent > 400)) {
       lastInputSent = now; lastInput = inp; net.send({ t: 'in', x: Math.round(inp.x * 100) / 100, y: Math.round(inp.y * 100) / 100 });
     }
@@ -2377,20 +2566,31 @@ $('btn-join-go').onclick = () => {
 $('join-code').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-join-go').click(); });
 $('join-code').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); });
 $('btn-sound').onclick = () => audio.toggle();
-$('btn-music').onclick = () => audio.toggleMusic();
+$('btn-music').onclick = () => { if (mode === 'ctrl') { net.send({ t: 'cmd', c: 'music' }); toast('Music switched on the TV', 1600); } else audio.toggleMusic(); };
 $('btn-voice').onclick = () => voice.toggle();
-$('btn-menu').onclick = () => { if (!running) return; show('s-menu'); if (mode === 'guest') net.send({ t: 'cmd', c: 'pause' }); };
-$('btn-resume').onclick = () => { hideScreens(); if (mode === 'guest') net.send({ t: 'cmd', c: 'resume' }); };
-$('btn-restart').onclick = () => { hideScreens(); if (mode === 'guest') { net.send({ t: 'cmd', c: 'restart' }); net.send({ t: 'cmd', c: 'resume' }); } else applyCommand('restart'); };
-$('btn-skip').onclick = () => { hideScreens(); if (mode === 'guest') { net.send({ t: 'cmd', c: 'skip' }); net.send({ t: 'cmd', c: 'resume' }); } else applyCommand('skip'); };
-$('btn-leave').onclick = endGame; $('btn-wait-leave').onclick = endGame; $('btn-end-leave').onclick = endGame;
+$('btn-menu').onclick = () => { if (!running) return; show('s-menu'); if (isRemote()) net.send({ t: 'cmd', c: 'pause' }); };
+$('btn-resume').onclick = () => { hideScreens(); if (isRemote()) net.send({ t: 'cmd', c: 'resume' }); };
+$('btn-restart').onclick = () => { hideScreens(); if (isRemote()) { net.send({ t: 'cmd', c: 'restart' }); net.send({ t: 'cmd', c: 'resume' }); } else applyCommand('restart'); };
+$('btn-skip').onclick = () => { hideScreens(); if (isRemote()) { net.send({ t: 'cmd', c: 'skip' }); net.send({ t: 'cmd', c: 'resume' }); } else applyCommand('skip'); };
+$('btn-leave').onclick = endGame; $('btn-wait-leave').onclick = endGame; $('btn-end-leave').onclick = () => { if (mode === 'ctrl') net.send({ t: 'cmd', c: 'lobby' }); else endGame(); };
+$('btn-tv-begin').onclick = tvBegin;
+$('btn-ctrl-start').onclick = () => { audio.ensure(); net.send({ t: 'cmd', c: 'start' }); };
+$('btn-ctrl-leave').onclick = endGame;
 $('dlg').addEventListener('pointerdown', e => { e.stopPropagation(); dlgAdvance(); });
-$('btn-again').onclick = () => { if (mode === 'guest') net.send({ t: 'cmd', c: 'again' }); else applyCommand('again'); };
+$('btn-again').onclick = () => { if (isRemote()) net.send({ t: 'cmd', c: 'again' }); else applyCommand('again'); };
 
-$('btn-refit').onclick = () => { if (mode === 'guest') net.send({ t: 'cmd', c: 'refit' }); else openRefit(); };
+$('btn-refit').onclick = () => { if (isRemote()) { hideScreens(); net.send({ t: 'cmd', c: 'resume' }); net.send({ t: 'cmd', c: 'refit' }); } else openRefit(); };   // the refit opens here when the sim says so
 $('btn-refit-drop').onclick = () => { if (!refitArmed) return; const k = refitArmed.k; refitArmed = null; audio.ensure(); jettison(k); hudCache = ''; };
-$('btn-refit-done').onclick = () => { refitArmed = null; if (mode === 'guest') { net.send({ t: 'cmd', c: 'refitdone' }); hideScreens(); } else hideScreens(); };
-document.querySelectorAll('#s-refit .rrow').forEach(row => row.addEventListener('pointerdown', e => { if (!refitArmed) return; e.preventDefault(); const sI = +row.dataset.s, k = refitArmed.k; refitArmed = null; audio.ensure(); if (mode === 'guest') net.send({ t: 'cmd', c: 'fit', k, s: sI }); else if (state) fitGem(state, k, sI); hudCache = ''; }));
+$('btn-refit-done').onclick = () => { refitArmed = null; if (isRemote()) { net.send({ t: 'cmd', c: 'refitdone' }); hideScreens(); } else hideScreens(); };
+document.querySelectorAll('#s-refit .rrow').forEach(row => row.addEventListener('pointerdown', e => { if (!refitArmed) return; e.preventDefault(); const sI = +row.dataset.s, k = refitArmed.k; refitArmed = null; audio.ensure(); if (isRemote()) net.send({ t: 'cmd', c: 'fit', k, s: sI }); else if (state) fitGem(state, k, sI); hudCache = ''; }));
 refreshSaveRow();
 resize(); render(null, 0, 0);
+if (TV) {
+  document.body.classList.add('tv'); show('s-tv-start'); setTimeout(() => $('btn-tv-begin').focus(), 50);
+  window.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !$('s-tv-start').hidden) tvBegin(); });
+} else {
+  // a phone that scanned the TV's code lands here with ?join=ABCD
+  const jc = (new URLSearchParams(location.search).get('join') || '').toUpperCase().replace(/[^A-Z]/g, '');
+  if (jc.length === 4) { $('join-code').value = jc; show('s-join'); $('join-status').textContent = ''; net.join(jc); }
+}
 })();
