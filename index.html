@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Two Lights">
+<meta name="theme-color" content="#0b1020">
+<title>Two Lights</title>
+<meta name="claude:search" content="Two Lights is a tiny two-player cooperative game for two phones. Each player controls a glowing light tethered to the other by a thread; together you light lanterns, hold doors open for each other, and sweep shadows away with a taut thread across eight short levels. Dark cozy night-light look. Like a pocket-sized Lovers in a Dangerous Spacetime or Unravel Two.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1020'/%3E%3Cpath d='M20 38 Q32 48 44 30' stroke='%23c9c2ff' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='38' r='9' fill='%23ffb347'/%3E%3Ccircle cx='44' cy='30' r='9' fill='%235fe3d9'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #141a33;
+    --panel2: #1c2344;
+    --text: #f3ecd8;
+    --muted: #9aa1c4;
+    --amber: #ffb347;
+    --teal: #5fe3d9;
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
+    overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; }
+  body { position: fixed; inset: 0; overflow: hidden; }
+  #app { position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: var(--sat); padding-bottom: var(--sab); }
+
+  /* HUD */
+  #hud { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    height: 44px; padding: 0 10px; font-size: 15px; color: var(--muted); flex: none; }
+  #hud[hidden] { display: none; }
+  #hud .name { color: var(--text); font-weight: 600; }
+  #hud-right { display: flex; align-items: center; gap: 4px; }
+  #hud button { background: none; border: 0; color: var(--text); font-size: 18px; width: 40px; height: 40px;
+    border-radius: 10px; display: grid; place-items: center; cursor: pointer; }
+  #hud button:active { background: var(--panel2); }
+  #conn-dot { width: 9px; height: 9px; border-radius: 50%; background: #666; margin-right: 6px; box-shadow: 0 0 0 0 transparent; transition: background .3s; }
+  #conn-dot.ok { background: #6be39a; box-shadow: 0 0 8px #6be39a88; }
+  #conn-dot.warn { background: var(--amber); animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
+
+  /* Stage */
+  #stage { position: relative; flex: 1; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: 92%;
+    background: rgba(11,16,32,.82); border: 1px solid #2b3261; color: var(--text); padding: 10px 14px;
+    border-radius: 14px; font-size: 14px; line-height: 1.35; text-align: center; opacity: 0; transition: opacity .5s;
+    pointer-events: none; backdrop-filter: blur(6px); }
+  #hint.show { opacity: 1; }
+
+  /* Screens */
+  .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px; gap: 14px; text-align: center; background: var(--bg); z-index: 5; }
+  .screen.translucent { background: rgba(11,16,32,.88); backdrop-filter: blur(8px); }
+  .screen[hidden] { display: none; }
+  h1 { font-size: 40px; margin: 6px 0 0; letter-spacing: .5px; font-weight: 700; }
+  h2 { font-size: 24px; margin: 0; }
+  .sub { color: var(--muted); font-size: 15px; margin: 0 0 10px; max-width: 320px; line-height: 1.4; }
+  .btn { appearance: none; border: 0; border-radius: 16px; padding: 16px 22px; font-size: 18px; font-weight: 600;
+    color: #0b1020; background: var(--amber); min-width: 240px; cursor: pointer; }
+  .btn.teal { background: var(--teal); }
+  .btn.ghost { background: var(--panel2); color: var(--text); }
+  .btn.small { padding: 12px 18px; font-size: 16px; min-width: 0; }
+  .btn:active { transform: scale(.98); filter: brightness(1.08); }
+  .btn:disabled { opacity: .5; }
+  .code { font-size: 54px; letter-spacing: 14px; padding-left: 14px; font-weight: 800; color: var(--text);
+    background: var(--panel); border-radius: 18px; padding: 14px 10px 14px 28px; margin: 6px 0; }
+  .status { color: var(--muted); font-size: 15px; min-height: 22px; }
+  .status.err { color: #ff8b8b; }
+  input.codein { width: 240px; text-align: center; font-size: 40px; letter-spacing: 12px; padding: 12px 0 12px 12px;
+    border-radius: 16px; border: 2px solid #2b3261; background: var(--panel); color: var(--text); text-transform: uppercase;
+    font-weight: 700; outline: none; }
+  input.codein:focus { border-color: var(--teal); }
+  .logo { width: 150px; height: 110px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .tiny { font-size: 13px; color: var(--muted); max-width: 320px; line-height: 1.45; }
+  .tiny b { color: var(--text); }
+  a { color: var(--teal); }
+  .spacer { height: 8px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud" hidden>
+    <div id="hud-level"><span class="name">Two Lights</span></div>
+    <div id="hud-lanterns">✦ 0/0</div>
+    <div id="hud-right">
+      <span id="conn-dot" title="connection"></span>
+      <button id="btn-sound" aria-label="Sound">🔊</button>
+      <button id="btn-menu" aria-label="Menu">☰</button>
+    </div>
+  </header>
+
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="hint"></div>
+  </div>
+
+  <!-- Title -->
+  <section id="s-title" class="screen">
+    <svg class="logo" viewBox="0 0 150 110" aria-hidden="true">
+      <defs>
+        <radialGradient id="ga"><stop offset="0" stop-color="#ffb347" stop-opacity=".9"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+        <radialGradient id="gb"><stop offset="0" stop-color="#5fe3d9" stop-opacity=".9"/><stop offset="1" stop-color="#5fe3d9" stop-opacity="0"/></radialGradient>
+        <linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#5fe3d9"/></linearGradient>
+      </defs>
+      <circle cx="40" cy="70" r="36" fill="url(#ga)"/>
+      <circle cx="110" cy="45" r="36" fill="url(#gb)"/>
+      <path d="M40 70 Q75 92 110 45" stroke="url(#gl)" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="40" cy="70" r="12" fill="#ffb347"/><circle cx="36" cy="66" r="4" fill="#fff6dc"/>
+      <circle cx="110" cy="45" r="12" fill="#5fe3d9"/><circle cx="106" cy="41" r="4" fill="#eafffd"/>
+    </svg>
+    <h1>Two Lights</h1>
+    <p class="sub">A tiny co-op game for two phones. Light the lanterns together; the thread between you is the trick.</p>
+    <button class="btn" id="btn-host">Start a game</button>
+    <button class="btn teal" id="btn-join">Join with a code</button>
+    <button class="btn ghost" id="btn-solo">Practice on one phone</button>
+    <p class="tiny">One of you starts a game and reads out the 4-letter code; the other joins with it. Phones connect to each other directly.</p>
+  </section>
+
+  <!-- Host waiting -->
+  <section id="s-host" class="screen" hidden>
+    <h2>Your code</h2>
+    <div class="code" id="host-code">····</div>
+    <p class="sub">Tell your partner to tap <b>Join with a code</b> and type this in.</p>
+    <div class="status" id="host-status">Setting up…</div>
+    <button class="btn ghost small" id="btn-host-cancel">Cancel</button>
+  </section>
+
+  <!-- Join -->
+  <section id="s-join" class="screen" hidden>
+    <h2>Join a game</h2>
+    <p class="sub">Type the 4-letter code on your partner's screen.</p>
+    <input class="codein" id="join-code" maxlength="4" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" placeholder="ABCD">
+    <button class="btn teal" id="btn-join-go">Join</button>
+    <div class="status" id="join-status"></div>
+    <button class="btn ghost small" id="btn-join-cancel">Back</button>
+  </section>
+
+  <!-- Menu -->
+  <section id="s-menu" class="screen translucent" hidden>
+    <h2>Paused</h2>
+    <button class="btn" id="btn-resume">Keep playing</button>
+    <button class="btn ghost" id="btn-restart">Restart this level</button>
+    <button class="btn ghost" id="btn-skip">Skip this level</button>
+    <div class="spacer"></div>
+    <button class="btn ghost small" id="btn-leave">Leave game</button>
+  </section>
+
+  <!-- Waiting for partner -->
+  <section id="s-wait" class="screen translucent" hidden>
+    <h2 id="wait-title">Waiting for your partner…</h2>
+    <p class="sub" id="wait-sub">The game pauses until you are both here.</p>
+    <div class="code" id="wait-code" style="font-size:36px"></div>
+    <button class="btn ghost small" id="btn-wait-leave">Leave game</button>
+  </section>
+
+  <!-- End -->
+  <section id="s-end" class="screen translucent" hidden>
+    <h2>Every lantern is lit ✦</h2>
+    <p class="sub">You did that together. Thanks for playing.</p>
+    <button class="btn" id="btn-again">Play again from the start</button>
+    <button class="btn ghost small" id="btn-end-leave">Back to title</button>
+  </section>
+</div>
+<script src="peerjs.min.js"></script>
+<script src="levels.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
