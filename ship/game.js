@@ -160,10 +160,10 @@ function newState(idx, keepCrew, keep) {
 function shieldArc(st) {
   const g = st.gems[3];
   if (!g || g.k !== 'mire') return SHIELD_ARC;
-  const base = Math.min(SHIELD_ARC * 1.1, SHIELD_ARC * (.38 + .12 * (g.tier - 1)) + st.ship.mass * SHIELD_ARC * .6);
+  const base = Math.min(SHIELD_ARC * 1.1, SHIELD_ARC * (.38 + .12 * (g.tier - 1)) + st.ship.mass * SHIELD_ARC * .45);
   const pod = st.ship.pod; return base * (1 - .55 * (pod ? pod.len : 0));
 }
-function podReach(st) { const g = st.gems[3]; return g ? 80 + 30 * g.tier + st.ship.mass * 80 : 0; }
+function podReach(st) { const g = st.gems[3]; return g ? 80 + 30 * g.tier + st.ship.mass * 50 : 0; }
 function fitGem(st, k, s) {
   const i = st.hold.indexOf(k); if (i < 0 || s < 0 || s > 3) return false;
   const cur = st.gems[s];
@@ -357,7 +357,7 @@ function step(st, inputs, dt) {
   const hunters = st.enemies.filter(e => e.type === 'hunter');
   const followers = st.ff.filter(f => f.st === 1);
   const sg = st.gems[3], sgk = sg ? sg.k : '', sgt = sg ? sg.tier : 0, arc = shieldArc(st);
-  ship.mass = Math.max(0, ship.mass - dt * .045);
+  ship.mass = Math.max(0, ship.mass - dt * .03);
   const shipSpeed = Math.hypot(ship.vx, ship.vy);
   // metal chunks and slime
   for (let i = st.chunks.length - 1; i >= 0; i--) {
@@ -372,12 +372,12 @@ function step(st, inputs, dt) {
   if (sgk === 'mire') {
     const pod = ship.pod || (ship.pod = { a: ship.shieldA, len: 0, tid: 0, cool: 0 });
     pod.cool = Math.max(0, pod.cool - dt);
-    const reach = podReach(st);
+    const reach = podReach(st), baseArc = Math.min(SHIELD_ARC * 1.1, SHIELD_ARC * (.38 + .12 * (sgt - 1)) + ship.mass * SHIELD_ARC * .45);
     let tgt = pod.tid ? st.enemies.find(e => e.id === pod.tid) : null;
-    if (tgt && (!eatable(tgt) || dist(tgt.x, tgt.y, ship.x, ship.y) > SHIELD_R + reach + 50)) tgt = null;
+    if (tgt && (!eatable(tgt) || dist(tgt.x, tgt.y, ship.x, ship.y) > SHIELD_R + reach + 50 || Math.abs(adiff(Math.atan2(tgt.y - ship.y, tgt.x - ship.x), ship.shieldA)) > baseArc / 2 + .3)) tgt = null;
     if (!tgt && pod.cool <= 0 && pod.len < .05) {
       let bd = 1e9;
-      st.enemies.forEach(e => { if (!eatable(e)) return; const d = dist(e.x, e.y, ship.x, ship.y); if (d > SHIELD_R + reach || d >= bd) return; if (Math.abs(adiff(Math.atan2(e.y - ship.y, e.x - ship.x), ship.shieldA)) > SHIELD_ARC / 2 + .9) return; bd = d; tgt = e; });
+      st.enemies.forEach(e => { if (!eatable(e)) return; const d = dist(e.x, e.y, ship.x, ship.y); if (d > SHIELD_R + reach || d >= bd) return; if (Math.abs(adiff(Math.atan2(e.y - ship.y, e.x - ship.x), ship.shieldA)) > baseArc / 2 + .12) return; bd = d; tgt = e; });
       if (tgt) { pod.tid = tgt.id; pod.a = Math.atan2(tgt.y - ship.y, tgt.x - ship.x); }
     }
     if (tgt) {
@@ -416,7 +416,7 @@ function step(st, inputs, dt) {
       e.eng += dt / (.6 - .12 * (sgt - 1)); e.stun = .2;
       const an = ship.shieldA + e.engA; const px = ship.x + Math.cos(an) * (SHIELD_R + 6), py = ship.y + Math.sin(an) * (SHIELD_R + 6);
       e.x = lerp(e.x, px, Math.min(1, dt * 6)); e.y = lerp(e.y, py, Math.min(1, dt * 6)); e.vx = e.vy = 0;
-      if (e.eng >= 1) { e.hp = 0; ship.mass = Math.min(1, ship.mass + .3); st.events.push({ e: 'eat', x: e.x, y: e.y }); }
+      if (e.eng >= 1) { e.hp = 0; ship.mass = Math.min(1, ship.mass + .14); st.events.push({ e: 'eat', x: e.x, y: e.y }); }
       continue;
     }
     if (e.slow > 0) speed *= .45;
@@ -1260,7 +1260,7 @@ function render(v, now, dt) {
     const a0 = s.shieldA - arc / 2, a1 = s.shieldA + arc / 2;
     if (k === 'mire') {
       // the amoeba: a wobbling blob hugging the shield arc, fatter with mass
-      const thick = 14 + 16 * (s.mass || 0) + 3 * gm.tier;
+      const thick = 14 + 10 * (s.mass || 0) + 3 * gm.tier;
       ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(141,255,106,${manned ? .35 : .2})`; ctx.lineWidth = thick + 10; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(s.x, s.y, SHIELD_R, a0, a1); ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = manned ? 'rgba(120,230,90,.85)' : 'rgba(120,230,90,.55)'; ctx.beginPath();
       const N = 22; for (let i = 0; i <= N; i++) { const a = a0 + (a1 - a0) * i / N, rr = SHIELD_R + thick / 2 + Math.sin(a * 7 + t * 6) * 3 * (1 + s.mass); ctx.lineTo(s.x + Math.cos(a) * rr, s.y + Math.sin(a) * rr); }
