@@ -1180,10 +1180,11 @@ const copilot = {
 /* ------------------------------------------------------------------ audio */
 const audio = {
   ctx: null, muted: false,
-  init() { try { this.muted = localStorage.getItem('ls-muted') === '1'; } catch (e) {} this.updateBtn(); },
-  ensure() { if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); },
-  toggle() { this.muted = !this.muted; try { localStorage.setItem('ls-muted', this.muted ? '1' : '0'); } catch (e) {} this.updateBtn(); if (!this.muted) { this.ensure(); this.tone(660, .15, 'sine', .05); } },
-  updateBtn() { $('btn-sound').textContent = this.muted ? '🔇' : '🔊'; },
+  init() { try { this.muted = localStorage.getItem('ls-muted') === '1'; MUSIC.setEnabled(localStorage.getItem('ls-music') !== '0'); } catch (e) {} this.updateBtn(); },
+  ensure() { if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { this.ctx = new AC(); MUSIC.init(this.ctx); MUSIC.setMute(this.muted); } } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); },
+  toggle() { this.muted = !this.muted; try { localStorage.setItem('ls-muted', this.muted ? '1' : '0'); } catch (e) {} this.updateBtn(); MUSIC.setMute(this.muted); if (!this.muted) { this.ensure(); this.tone(660, .15, 'sine', .05); } },
+  toggleMusic() { MUSIC.setEnabled(!MUSIC.enabled); try { localStorage.setItem('ls-music', MUSIC.enabled ? '1' : '0'); } catch (e) {} this.updateBtn(); if (MUSIC.enabled) this.ensure(); },
+  updateBtn() { $('btn-sound').textContent = this.muted ? '🔇' : '🔊'; $('btn-music').textContent = MUSIC.enabled ? 'Music: on' : 'Music: off'; },
   tone(freq, dur, type = 'sine', gain = .08, when = 0, slide) {
     if (this.muted || !this.ctx) return;
     const c = this.ctx, t = c.currentTime + when, o = c.createOscillator(), g = c.createGain();
@@ -1824,7 +1825,7 @@ function myInput() {
   return { x, y };
 }
 const forced = [null, null];
-window.__ls = { setInput(i, x, y) { forced[i] = x === null ? null : { x, y }; }, get state() { return state; }, get mode() { return mode; }, station(i, s) { setStation(i, s); }, fit(k, s) { return state && fitGem(state, k, s); }, touch, shipScreen, get save() { return loadSave(); }, get voice() { return voice; }, get net() { return net; } };
+window.__ls = { setInput(i, x, y) { forced[i] = x === null ? null : { x, y }; }, get state() { return state; }, get mode() { return mode; }, station(i, s) { setStation(i, s); }, fit(k, s) { return state && fitGem(state, k, s); }, touch, shipScreen, get save() { return loadSave(); }, get voice() { return voice; }, get net() { return net; }, get audio() { return audio; } };
 
 /* ------------------------------------------------------------------ networking */
 const net = {
@@ -1959,8 +1960,8 @@ function renderRefit(v) {
   (v.hold || []).forEach((k, i) => { const c = chip(k, refitArmed && refitArmed.k === k && refitArmed.i === i ? ' armed' : ''); c.addEventListener('pointerdown', e => { e.preventDefault(); audio.ensure(); refitArmed = refitArmed && refitArmed.i === i ? null : { k, i }; hudCache = ''; }); hold.appendChild(c); });
   $('refit-hint').textContent = refitArmed ? `Tap a station to fit ${GEMS[refitArmed.k].name}` : (v.hold || []).length ? 'Tap a gem in the hold to pick it up' : '';
 }
-function show(id) { screens.forEach(s => { $(s).hidden = s !== id; }); }
-function hideScreens() { screens.forEach(s => { $(s).hidden = true; }); }
+function show(id) { screens.forEach(s => { $(s).hidden = s !== id; }); MUSIC.duck(running && (id === 's-menu' || id === 's-refit' || id === 's-wait')); }
+function hideScreens() { screens.forEach(s => { $(s).hidden = true; }); MUSIC.duck(false); }
 const dlg = { q: [], cur: null, shown: 0, t: 0 };
 function dlgSay(id) { if (SCRIPT[id]) dlg.q.push({ id, at: performance.now() }); }
 function dlgReset() { dlg.q.length = 0; dlg.cur = null; $('dlg').classList.remove('show'); }
@@ -2102,11 +2103,11 @@ function handleEvents(evs) {
       case 'beacon': audio.beacon(); toast('Beacon charged'); spawnParticles(ev.x, ev.y, '#ffd27a', 30, 130, 2.2, 1.3); break;
       case 'door': audio.door(); toast(`Door ${ev.g.toUpperCase()} is open — check the map`, 3200); break;
       case 'nest': audio.nest(); toast('The nest is open. Fly home!', 3000); break;
-      case 'dark': audio.dark(); toast('The lantern went dark… back to the last crystal', 3200); break;
+      case 'dark': audio.dark(); MUSIC.stinger('dark'); toast('The lantern went dark… back to the last crystal', 3200); break;
       case 'complete': audio.complete(); break;
       case 'wave': audio.wave(); if (ev.type === 'b') toast('Hunters! They dive where the shield isn’t', 2600); else if (ev.type === 'm') toast('Magpies — guard the fireflies', 2600); break;
-      case 'boss': audio.boss(); toast((BOSS_DEF[ev.variant] || BOSS_DEF.dark).name.replace(/^the /, 'The ') + ' rises', 3000); break;
-      case 'bossdead': if (ev.variant !== 'mother' && ev.variant !== 'dark2') toast((BOSS_DEF[ev.variant] || BOSS_DEF.dark).name.replace(/^the /, 'The ') + ' is gone ✦', 3000); else audio.boss(); break;
+      case 'boss': audio.boss(); MUSIC.stinger('boss'); toast((BOSS_DEF[ev.variant] || BOSS_DEF.dark).name.replace(/^the /, 'The ') + ' rises', 3000); break;
+      case 'bossdead': if (ev.variant === 'mother') MUSIC.stinger('theft'); if (ev.variant === 'dark2') MUSIC.stinger('victory'); if (ev.variant !== 'mother' && ev.variant !== 'dark2') toast((BOSS_DEF[ev.variant] || BOSS_DEF.dark).name.replace(/^the /, 'The ') + ' is gone ✦', 3000); else audio.boss(); break;
       case 'bossflee': audio.boss(); toast('It flees… and your light comes back', 3200); break;
       case 'theftblow': audio.dark(); break;
       case 'maw': audio.spit(); break;
@@ -2272,6 +2273,25 @@ function frame(now) {
     view = guestView(now); if (view) updateHud(view);
   }
   render(view, now, dt);
+  updateMusic(view, now);
+}
+// what the soundtrack should be doing: a fight is any two shadows close to the ship; it winds down a few seconds after they go
+let musicT = 0, musicQuietSince = 0, musicMood = 'calm';
+function updateMusic(v, now) {
+  if (now - musicT < 250) return; musicT = now;
+  let m = 'calm';
+  if (v && running) {
+    if (v.phase === 'victory') m = 'victory';
+    else if (v.phase === 'theft') m = 'theft';
+    else if (v.enemies.some(e => e.type === 'boss' && e.mode !== 'flee')) m = 'boss';
+    else {
+      let near = 0; for (const e of v.enemies) if (!STATIC[e.type] && e.mode !== 'hide' && e.type !== 'mine' && dist(e.x, e.y, v.ship.x, v.ship.y) < 700) near++;
+      if (near >= 2) { m = 'combat'; musicQuietSince = now; }
+      else m = (musicMood === 'combat' && now - musicQuietSince < 4000) ? 'combat' : 'explore';
+    }
+    MUSIC.setWorld(v.idx, !!v.dim);
+  } else MUSIC.setWorld(0, false);
+  if (m !== musicMood) { musicMood = m; MUSIC.setMood(m); }
 }
 
 /* ------------------------------------------------------------------ UI wiring */
@@ -2291,6 +2311,7 @@ $('btn-join-go').onclick = () => {
 $('join-code').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-join-go').click(); });
 $('join-code').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); });
 $('btn-sound').onclick = () => audio.toggle();
+$('btn-music').onclick = () => audio.toggleMusic();
 $('btn-voice').onclick = () => voice.toggle();
 $('btn-menu').onclick = () => { if (!running) return; show('s-menu'); if (mode === 'guest') net.send({ t: 'cmd', c: 'pause' }); };
 $('btn-resume').onclick = () => { hideScreens(); if (mode === 'guest') net.send({ t: 'cmd', c: 'resume' }); };
