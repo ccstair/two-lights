@@ -291,7 +291,7 @@ function step(st, inputs, dt) {
   {
     const hg = st.gems[0];
     if (hg && hg.k === 'metal' && sp > 60) { ship.chaffT -= dt; if (ship.chaffT <= 0) { ship.chaffT = 1.1 / hg.tier; const a = Math.atan2(ship.vy, ship.vx) + Math.PI; st.chunks.push({ id: st.nextId++, x: ship.x + Math.cos(a) * 34, y: ship.y + Math.sin(a) * 34, vx: Math.cos(a + rnd(-.5, .5)) * 40, vy: Math.sin(a + rnd(-.5, .5)) * 40, life: 6 + 2 * hg.tier, dmg: hg.tier >= 3 ? 3 : 2 }); if (st.chunks.length > 30) st.chunks.shift(); } }
-    if (hg && hg.k === 'mire' && sp > 40) { ship.slimeT -= dt; if (ship.slimeT <= 0) { ship.slimeT = .16; st.slime.push({ id: st.nextId++, x: ship.x - ship.vx * .08, y: ship.y - ship.vy * .08, life: 3.5 + 1.2 * hg.tier, r: 24 + 3 * hg.tier, dps: .5 + .4 * hg.tier }); if (st.slime.length > 70) st.slime.shift(); } }
+    if (hg && hg.k === 'mire' && sp > 40) { ship.slimeT -= dt; if (ship.slimeT <= 0) { ship.slimeT = .16; const L0 = 2.2 + .6 * hg.tier; st.slime.push({ id: st.nextId++, x: ship.x - ship.vx * .08, y: ship.y - ship.vy * .08, life: L0, life0: L0, r: 24 + 3 * hg.tier, dps: .5 + .4 * hg.tier }); if (st.slime.length > 40) st.slime.shift(); } }
     if (ship.dash > 0) {
       const hg2 = st.gems[0], dmg = (1.5 + .5 * (hg2 ? hg2.tier : 1)) * dt / DASH_T;
       st.enemies.forEach(e => { if (e.type !== 'boss' && dist(e.x, e.y, ship.x, ship.y) < SHIP_R + e.r + 14) { damageEnemy(st, e, dmg); e.burn = Math.max(e.burn, 1.5); } });
@@ -408,7 +408,7 @@ function step(st, inputs, dt) {
     e.flash = Math.max(0, e.flash - dt); e.stun = Math.max(0, e.stun - dt); e.t += dt; e.wob += dt; e.mouth = Math.max(0, e.mouth - dt);
     e.slow = Math.max(0, e.slow - dt); e.burn = Math.max(0, e.burn - dt);
     if (e.burn > 0 && e.mode !== 'hide') { e.hp -= dt * .9; if (Math.random() < dt * 6) st.events.push({ e: 'ember', x: e.x, y: e.y }); }
-    if (e.mode !== 'hide' && e.type !== 'boss') for (const sl of st.slime) { if (dist(sl.x, sl.y, e.x, e.y) < sl.r + e.r * .5) { e.hp -= sl.dps * dt; e.slow = Math.max(e.slow, .2); break; } }
+    if (e.mode !== 'hide' && e.type !== 'boss') for (const sl of st.slime) { const f = sl.life / sl.life0; if (dist(sl.x, sl.y, e.x, e.y) < sl.r * (.5 + .5 * f) + e.r * .5) { e.hp -= sl.dps * f * dt; e.slow = Math.max(e.slow, .2); break; } }
     const dx = ship.x - e.x, dy = ship.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
     let tx = 0, ty = 0, speed = T.speed, lock = false;
     if (e.eng > 0) {
@@ -695,7 +695,7 @@ function snapshot(st) {
     t: 's', idx: st.idx, ph: st.phase, ct: r1(st.completeT), it: r1(st.introT), tm: r2(st.time),
     sh: [r1(s.x), r1(s.y), r2(s.a), r1(s.vx), r1(s.vy), r2(s.shieldA), r2(s.lan[0].a), r2(s.lan[1].a), s.light, r2(s.inv), r2(s.mass), r2(s.dash), r2(shieldArc(st)), r2(s.pod ? s.pod.a : 0), r2(s.pod ? s.pod.len : 0), r1(podReach(st))],
     gm: st.gems.map(g => g ? [g.k, g.tier] : 0), hd: st.hold.slice(), gt: st.gemTaken.map(b => b ? 1 : 0).join(''),
-    dp: st.drops.map(d => [d.id, r1(d.x), r1(d.y), d.k]), ck: st.chunks.map(c => [c.id, r1(c.x), r1(c.y)]), sl: st.slime.map(z => [z.id, r1(z.x), r1(z.y), r1(z.r), r2(z.life)]),
+    dp: st.drops.map(d => [d.id, r1(d.x), r1(d.y), d.k]), ck: st.chunks.map(c => [c.id, r1(c.x), r1(c.y)]), sl: st.slime.map(z => [z.id, r1(z.x), r1(z.y), r1(z.r), r2(z.life / z.life0)]),
     cr: st.crew.map(c => [c.st, r2(c.travel)]),
     bl: st.bullets.map(b => [b.id, r1(b.x), r1(b.y), r2(b.a), b.k || '']),
     bb: st.blobs.map(b => [b.id, r1(b.x), r1(b.y), b.ref ? 1 : 0, b.goo ? 1 : 0]),
@@ -1228,8 +1228,8 @@ function render(v, now, dt) {
     }
   });
   (v.slime || []).forEach(z => {
-    const a = Math.min(1, z.life / 1.2);
-    ctx.globalAlpha = a * .55; ctx.fillStyle = '#5ad94a'; blobPath(ctx, z.x, z.y, z.r, t * .3, z.id, 4); ctx.fill();
+    const a = clamp(z.life, 0, 1), rr = z.r * (.5 + .5 * a);
+    ctx.globalAlpha = a * .55; ctx.fillStyle = '#5ad94a'; blobPath(ctx, z.x, z.y, rr, t * .3, z.id, 4); ctx.fill();
     ctx.globalAlpha = a * .25; ctx.fillStyle = '#c6ffb0'; ctx.beginPath(); ctx.arc(z.x - z.r * .3, z.y - z.r * .3, z.r * .3, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
   });
   lv.gems.forEach((gm, i) => { if (!v.gemTaken || !v.gemTaken[i]) drawGem(ctx, gm.x, gm.y, gm.k, t, true); });
@@ -1672,7 +1672,7 @@ function guestView(now) {
 function hostView(st) {
   return { lv: st.lv, idx: st.idx, phase: st.phase, completeT: st.completeT, introT: st.introT, time: st.time, shake: st.shake, hurtT: st.hurtT, nestOpen: st.nestOpen, bossDead: st.bossDead,
     ship: { x: st.ship.x, y: st.ship.y, a: st.ship.a, vx: st.ship.vx, vy: st.ship.vy, shieldA: st.ship.shieldA, lan: [st.ship.lan[0].a, st.ship.lan[1].a], light: st.ship.light, inv: st.ship.inv, mass: st.ship.mass, dash: st.ship.dash, dashCool: st.ship.dashCool, arc: shieldArc(st), podA: st.ship.pod ? st.ship.pod.a : 0, podLen: st.ship.pod ? st.ship.pod.len : 0, reach: podReach(st) },
-    crew: st.crew, bullets: st.bullets, blobs: st.blobs, gems: st.gems, hold: st.hold, gemTaken: st.gemTaken, drops: st.drops, chunks: st.chunks, slime: st.slime,
+    crew: st.crew, bullets: st.bullets, blobs: st.blobs, gems: st.gems, hold: st.hold, gemTaken: st.gemTaken, drops: st.drops, chunks: st.chunks, slime: st.slime.map(z => ({ id: z.id, x: z.x, y: z.y, r: z.r, life: z.life / z.life0 })),
     enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / ETYPES[e.type].hp, flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, eng: e.eng, slow: e.slow > 0, burn: e.burn > 0, face: e.face, v: e.v || 0, crack: e.crack > 0, exposed: e.exposed > 0, r: e.r, vx: e.vx, vy: e.vy })),
     cages: st.cages.map(c => ({ open: c.open, hpf: c.hp / 6 })), moss: st.moss.map(t => t <= 0),
     ff: st.ff, cps: st.cps, beacon: st.beacon, doorOpen: st.doorOpen };
