@@ -35,6 +35,9 @@
   #hud-right { display: flex; align-items: center; gap: 2px; }
   #hud button { background: none; border: 0; color: var(--text); font-size: 18px; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; cursor: pointer; }
   #hud button:active { background: var(--panel2); }
+  #btn-voice { opacity: .55; position: relative; }
+  #btn-voice.on { opacity: 1; background: rgba(107,227,154,.14); box-shadow: inset 0 0 0 1.5px #6be39a; }
+  #btn-voice.hear::after { content: ''; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--partner, #5fe3d9); box-shadow: 0 0 6px var(--partner, #5fe3d9); }
   #conn-dot { width: 9px; height: 9px; border-radius: 50%; background: #666; margin-right: 6px; transition: background .3s; }
   #conn-dot.ok { background: #6be39a; box-shadow: 0 0 8px #6be39a88; }
   #conn-dot.warn { background: var(--amber); animation: blink 1s infinite; }
@@ -147,6 +150,7 @@
     <div id="hud-mid"><span id="hud-ff">✦ 0/0</span><span id="pips"></span></div>
     <div id="hud-right">
       <span id="conn-dot"></span>
+      <button id="btn-voice" aria-label="Share microphone" hidden>🎤</button>
       <button id="btn-sound" aria-label="Sound">🔊</button>
       <button id="btn-menu" aria-label="Menu">☰</button>
     </div>
@@ -156,6 +160,7 @@
     <canvas id="c"></canvas>
     <div id="intro"><div class="n"></div><div class="t"></div><div class="h"></div></div>
     <div id="toast"></div>
+    <audio id="voice-out" autoplay playsinline></audio>
     <div id="dlg"><div class="who"></div><div><div class="nm"></div><div class="tx"></div></div><div class="more">tap</div></div>
     <canvas id="mini"></canvas>
     <div id="hold"><span class="lbl">Hold</span></div>
@@ -208,6 +213,8 @@
       <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5.2 4.2L17.5 20 12 16.5 6.5 20l1.7-6.8L3 9l6.6-.4z"/></svg></div>
       <p>Each sea is a wide field with five caves off it. Every cave is its own puzzle with a heart firefly at the end. <span>Gather every firefly and the sea's guardian rises. Beat it to open the nest, then fly in together.</span></p>
       <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l7 5v10l-7 5-7-5V7z"/></svg></div>
+      <div class="ic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg></div>
+      <p>Apart? Tap the mic in the top bar to talk through the game. <span>Your voice goes phone to phone over the same connection; nothing is recorded. Tap again to go quiet.</span></p>
       <p>Gems go in the hold. Tap one, then a station, to fit it. <span>Metal, Ember and Amoeba each do something different at every station. Two of a kind make it stronger; two different kinds make a combo, and there are nine to find. You can refit between caves.</span></p>
     </div>
     <button class="btn" id="btn-howto-go">Let's go</button>

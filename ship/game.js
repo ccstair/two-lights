@@ -1824,7 +1824,7 @@ function myInput() {
   return { x, y };
 }
 const forced = [null, null];
-window.__ls = { setInput(i, x, y) { forced[i] = x === null ? null : { x, y }; }, get state() { return state; }, get mode() { return mode; }, station(i, s) { setStation(i, s); }, fit(k, s) { return state && fitGem(state, k, s); }, touch, shipScreen, get save() { return loadSave(); } };
+window.__ls = { setInput(i, x, y) { forced[i] = x === null ? null : { x, y }; }, get state() { return state; }, get mode() { return mode; }, station(i, s) { setStation(i, s); }, fit(k, s) { return state && fitGem(state, k, s); }, touch, shipScreen, get save() { return loadSave(); }, get voice() { return voice; }, get net() { return net; } };
 
 /* ------------------------------------------------------------------ networking */
 const net = {
@@ -1836,8 +1836,9 @@ const net = {
     $('host-code').textContent = this.code; $('wait-code').textContent = this.code;
     this.status('Connecting to the matchmaking service…'); this.destroyPeer();
     const p = this.peer = new Peer(PEER_PREFIX + this.code, { debug: 1 });
-    p.on('open', () => { if (this.peer !== p) return; this.status('Waiting for your partner…'); setConn('warn'); });
+    p.on('open', () => { if (this.peer !== p) return; this.status('Waiting for your partner…'); setConn('warn'); voice.reconnected(); });
     p.on('connection', c => { if (this.peer !== p) return; if (this.conn && this.conn.open) { c.close(); return; } this.attach(c); });
+    p.on('call', mc => { if (this.peer === p) voice.incoming(mc); });
     p.on('disconnected', () => { if (this.peer === p && this.wantReconnect) setTimeout(() => { try { if (this.peer === p && !p.destroyed) p.reconnect(); } catch (e) {} }, 800); });
     p.on('error', err => { if (this.peer !== p) return; if (err.type === 'unavailable-id') { this.host(); return; } this.status(friendlyError(err), true); setConn('warn'); });
   },
@@ -1845,7 +1846,8 @@ const net = {
     this.role = 'guest'; this.code = code; this.wantReconnect = true; $('wait-code').textContent = code;
     this.status('Connecting to the matchmaking service…'); this.destroyPeer();
     const p = this.peer = new Peer({ debug: 1 });
-    p.on('open', () => { if (this.peer === p) this.dial(); });
+    p.on('open', () => { if (this.peer === p) { this.dial(); voice.reconnected(); } });
+    p.on('call', mc => { if (this.peer === p) voice.incoming(mc); });
     p.on('disconnected', () => { if (this.peer === p && this.wantReconnect) setTimeout(() => { try { if (this.peer === p && !p.destroyed) p.reconnect(); } catch (e) {} }, 800); });
     p.on('error', err => {
       if (this.peer !== p) return;
@@ -1865,7 +1867,61 @@ const net = {
   send(msg) { const c = this.conn; if (c && c.open) { try { c.send(msg); } catch (e) {} } },
   get connected() { return !!(this.conn && this.conn.open); },
   destroyPeer() { clearTimeout(this.retryT); if (this.peer) { try { this.peer.destroy(); } catch (e) {} } this.peer = null; this.conn = null; },
-  leave() { this.wantReconnect = false; this.destroyPeer(); this.role = null; },
+  leave() { this.wantReconnect = false; voice.stop(true); this.destroyPeer(); this.role = null; },
+};
+/* ------------------------------------------------------------------ voice: talk over the same connection as the game */
+// Tap the mic to share it. The microphone travels over the WebRTC session PeerJS already made, phone to phone, so nothing
+// is stored or relayed by a server. Either of you can turn yours on or off at any time; you hear your partner whenever theirs is on.
+const voice = {
+  stream: null, call: null, on: false, partnerOn: false, remoteStream: null,
+  async toggle() {
+    if (this.on) { this.stop(); toast('Your mic is off', 1600); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('This browser cannot share the microphone', 2600); return; }
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+    } catch (e) { toast(e && e.name === 'NotAllowedError' ? 'Microphone permission was refused' : 'Could not open the microphone', 2800); return; }
+    this.on = true; this.updateBtn(); net.send({ t: 'voice', on: true });
+    toast(net.connected ? 'Your mic is on' : 'Your mic is on. You can talk once you are connected', 2000);
+    if (net.connected) this.place();
+  },
+  // the caller: send our stream; the other side answers with theirs if it has one
+  place(retry = 0) {
+    if (!this.on || !net.conn || !this.stream) return;
+    const p = net.peer; if (!p || p.destroyed) return;
+    // a call needs the matchmaking service for its handshake; if that link dropped, bring it back and try again shortly
+    if (p.disconnected || !p.open) { try { p.reconnect(); } catch (e) {} if (retry < 8) setTimeout(() => this.place(retry + 1), 1500); return; }
+    this.closeCall();
+    let mc = null; try { mc = p.call(net.conn.peer, this.stream); } catch (e) {}
+    if (!mc) { if (retry < 8) setTimeout(() => this.place(retry + 1), 1500); return; }
+    this.attach(mc);
+  },
+  incoming(mc) {
+    this.closeCall();
+    try { mc.answer(this.stream || undefined); } catch (e) { return; }
+    this.attach(mc);
+  },
+  attach(mc) {
+    this.call = mc;
+    mc.on('stream', s => { if (this.call !== mc) return; this.remoteStream = s; const a = $('voice-out'); a.srcObject = s; a.muted = false; this.play(); this.updateBtn(); });
+    mc.on('close', () => { if (this.call === mc) { this.call = null; this.remoteStream = null; this.updateBtn(); } });
+    mc.on('error', () => { if (this.call === mc) { this.call = null; this.remoteStream = null; this.updateBtn(); } });
+  },
+  // browsers may refuse to start audio without a tap; if so, start it on the next one
+  play() { const a = $('voice-out'); a.play().catch(() => { const go = () => { a.play().catch(() => {}); }; document.addEventListener('pointerdown', go, { once: true }); }); },
+  closeCall() { if (this.call) { try { this.call.close(); } catch (e) {} this.call = null; } this.remoteStream = null; const a = $('voice-out'); if (a.srcObject) a.srcObject = null; },
+  // after a reconnect, whoever has a mic on calls again (the host first, the guest a moment later if nobody did)
+  reconnected() {
+    if (!this.on) return;
+    setTimeout(() => { if (this.on && net.connected && (net.role === 'host' || !this.call)) this.place(); }, net.role === 'host' ? 300 : 1800);
+  },
+  stop(quiet) {
+    if (this.stream) { this.stream.getTracks().forEach(t => t.stop()); this.stream = null; }
+    const was = this.on; this.on = false; this.closeCall();
+    if (was && !quiet) net.send({ t: 'voice', on: false });
+    if (quiet) this.partnerOn = false;
+    this.updateBtn();
+  },
+  updateBtn() { const b = $('btn-voice'); b.classList.toggle('on', this.on); b.classList.toggle('hear', !!this.remoteStream && this.partnerOn); b.textContent = this.on ? '🎙️' : '🎤'; b.setAttribute('aria-label', this.on ? 'Mic on. Tap to turn off' : 'Share microphone'); },
 };
 function friendlyError(err) {
   switch (err.type) {
@@ -1992,7 +2048,7 @@ function refreshSaveRow() {
 }
 function startGame(asMode) {
   mode = asMode; me = asMode === 'guest' ? 1 : 0; applyCrewColors();
-  hideScreens(); $('hud').hidden = false; $('stations').classList.add('on'); mini.classList.add('on');
+  hideScreens(); $('hud').hidden = false; $('stations').classList.add('on'); mini.classList.add('on'); $('btn-voice').hidden = mode === 'solo'; voice.updateBtn();
   particles.length = 0; cam.init = false; hudCache = ''; introShownFor = -1; armed = null; lastSaveJson = ''; saveT = 0;
   if (mode !== 'guest') {
     const sv = loadSave();
@@ -2109,6 +2165,7 @@ function setPartnerPaused(on) {
   else if (!$('s-wait').hidden && net.connected) hideScreens();
 }
 function onConnected() {
+  voice.reconnected();
   partnerPaused = false;
   if (!running) { startGame(net.role === 'host' ? 'host' : 'guest'); show('s-howto'); }
   else hideScreens();
@@ -2123,6 +2180,7 @@ function onDisconnected() {
 }
 function onMessage(d) {
   if (!d || typeof d !== 'object') return;
+  if (d.t === 'voice') { voice.partnerOn = !!d.on; voice.updateBtn(); toast(d.on ? 'Your partner’s mic is on' : 'Your partner’s mic is off', 1800); if (!d.on && voice.on) setTimeout(() => { if (voice.on && net.connected) voice.place(); }, 400); return; }
   if (net.role === 'host') {
     if (d.t === 'in') guestInput = { x: clamp(+d.x || 0, -1.3, 1.3), y: clamp(+d.y || 0, -1.3, 1.3) };
     else if (d.t === 'cmd' && d.c === 'st') setStation(1, d.s | 0);
@@ -2233,6 +2291,7 @@ $('btn-join-go').onclick = () => {
 $('join-code').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-join-go').click(); });
 $('join-code').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); });
 $('btn-sound').onclick = () => audio.toggle();
+$('btn-voice').onclick = () => voice.toggle();
 $('btn-menu').onclick = () => { if (!running) return; show('s-menu'); if (mode === 'guest') net.send({ t: 'cmd', c: 'pause' }); };
 $('btn-resume').onclick = () => { hideScreens(); if (mode === 'guest') net.send({ t: 'cmd', c: 'resume' }); };
 $('btn-restart').onclick = () => { hideScreens(); if (mode === 'guest') { net.send({ t: 'cmd', c: 'restart' }); net.send({ t: 'cmd', c: 'resume' }); } else applyCommand('restart'); };
