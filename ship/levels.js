@@ -1,14 +1,17 @@
-// Lantern Ship — cave maps. 18 columns x 40 rows, each cell 64 world units. The ship flies bottom to top.
+// Lantern Ship — cave maps. Each cell is 64 world units. The ship flies bottom to top.
 // Legend:
 //   #  rock           .  open sky
-//   S  start          N  nest (the exit; both of you fly the ship into it)
+//   S  start          N  nest (the exit; fly the ship into it together)
 //   f  firefly        c  checkpoint crystal
-//   w  wisp wave      b  bat wave        p  spitter wave (with wisps)
+//   w  wisp wave      b  hunter pack      p  spitter wave      m  magpie wave
+//   L  lurker (hides in the dark, lunges when you come close)
 //   B  the Big Dark (boss)
+//   u v t  beacons: charge one by shooting it with lantern light
+//   U V T  sealed doors: a door opens when every beacon of its letter is charged
 window.LEVELS = [
   {
     name: 'The Shallows',
-    hint: 'Gather every firefly, then fly into the nest at the top.',
+    hint: 'Hold a finger away from the ship to fly toward it. Gather every firefly, then fly into the nest at the top.',
     map: [
       '##################',
       '##################',
@@ -53,8 +56,8 @@ window.LEVELS = [
     ],
   },
   {
-    name: 'Bat Hollow',
-    hint: 'Bats swoop. Keep a light on them, and the shield where they come from.',
+    name: "Hunters' Hollow",
+    hint: 'Hunters circle and dive at the side your shield is not covering. Something lurks in the dark corners.',
     map: [
       '##################',
       '##################',
@@ -72,7 +75,7 @@ window.LEVELS = [
       '#####..c...#######',
       '####......########',
       '####.....#########',
-      '###..f...#########',
+      '###..f.L.#########',
       '###.....##########',
       '####....##########',
       '#####....#########',
@@ -80,7 +83,7 @@ window.LEVELS = [
       '#######......#####',
       '########......####',
       '########...f...###',
-      '#########......###',
+      '#########....L.###',
       '#########.....####',
       '########.....#####',
       '#######.....######',
@@ -100,7 +103,7 @@ window.LEVELS = [
   },
   {
     name: 'Spitter Falls',
-    hint: 'Spitters lob dark blobs from a distance. The shield pops them.',
+    hint: 'Spitters lob blobs where you are heading and sidle round your shield. Magpies steal fireflies: shoot them down to get one back.',
     map: [
       '##################',
       '##################',
@@ -114,7 +117,7 @@ window.LEVELS = [
       '#####.......######',
       '####....c....#####',
       '####.........#####',
-      '#####.......######',
+      '#####...m...######',
       '######.....#######',
       '######..p..#######',
       '#####.......######',
@@ -145,6 +148,52 @@ window.LEVELS = [
     ],
   },
   {
+    name: 'The Hollow',
+    hint: 'A wide cavern. Sealed doors open when their beacons are charged with lantern light. Watch the map in the corner.',
+    map: [
+      '##############################',
+      '##############################',
+      '############NNNN##############',
+      '###########......#############',
+      '###########.TTTT.#############',
+      '######.................#######',
+      '####.....f.........f.....#####',
+      '###......................#####',
+      '###..u.......###......u...####',
+      '###..........###..........####',
+      '####.........###......L...####',
+      '#######.................######',
+      '#......#####.......#####.....#',
+      '#..f...#...#.......#...#..f..#',
+      '#......#...#...b...#...#.....#',
+      '#..v...U...#.......#...V..t..#',
+      '#......U.......L.......V.....#',
+      '#..f...U...............V..f..#',
+      '#......#####.......#####.....#',
+      '########................######',
+      '####......m.........p....#####',
+      '###.......................####',
+      '###.....###.........###...####',
+      '###.....###....L....###...####',
+      '###.....###.........###...####',
+      '###.......................####',
+      '###..u...............f....####',
+      '####.........b............####',
+      '#####....................#####',
+      '######..................######',
+      '#######........c.......#######',
+      '########..............########',
+      '#########....w.......#########',
+      '##########..........##########',
+      '##########..........##########',
+      '###########........###########',
+      '###########...S....###########',
+      '############......############',
+      '#############....#############',
+      '##############################',
+    ],
+  },
+  {
     name: 'The Long Dark',
     hint: 'A long one. Crystals remember how far you got.',
     map: [
@@ -157,13 +206,13 @@ window.LEVELS = [
       '#######..b...#####',
       '########.....#####',
       '########....######',
-      '#######.....######',
+      '#######..L..######',
       '######..c...######',
       '#####......#######',
       '####..p...########',
       '####......########',
       '###..f....########',
-      '###.......########',
+      '###...m...########',
       '####.......#######',
       '#####.......######',
       '######..w....#####',
@@ -171,7 +220,7 @@ window.LEVELS = [
       '#######..c...#####',
       '########.....#####',
       '########....f.####',
-      '#########.....####',
+      '#########..L..####',
       '#########....#####',
       '########.....#####',
       '#######..b..######',
@@ -212,13 +261,13 @@ window.LEVELS = [
       '####..........####',
       '####....p.....####',
       '#####........#####',
-      '######......######',
+      '######...L..######',
       '#######....f######',
       '#######.....######',
       '######..b...######',
       '#####......#######',
       '####..f....#######',
-      '####.......#######',
+      '####...m...#######',
       '#####..c...#######',
       '######.....#######',
       '######.....#######',

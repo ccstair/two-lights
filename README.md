@@ -4,7 +4,9 @@ Two tiny real-time co-op games for two phones, hosted at the same address. **Two
 
 ## Lantern Ship
 
-Two of you crew one small lantern ship through five dark caves, in the spirit of Lovers in a Dangerous Spacetime. There are four stations but only two of you: **Helm** (steer), **Front light** and **Back light** (lantern turrets that each cover half the ship), and **Shield** (a turnable arc that blocks shadows and their blobs). Tap a station to take it; drag anywhere on the cave to work it. Shadows that touch the hull dim your lantern; go fully dark and you restart at the last crystal. Gather every firefly to open the nest, then fly in together. The last cave has a boss.
+Two of you crew one small lantern ship through six dark caves, in the spirit of Lovers in a Dangerous Spacetime. There are four stations but only two of you: **Helm** (steer), **Front light** and **Back light** (lantern turrets that each cover half the ship), and **Shield** (a turnable arc that blocks shadows and their blobs). Tap a station to take it. Hold a finger on the cave: at the helm the ship flies toward your finger, faster the further it is from the ship; at a light or the shield, it points there. Shadows that touch the hull dim your lantern; go fully dark and you restart at the last crystal. Gather every firefly to open the nest, then fly in together.
+
+Enemies: wisps drift at you; **hunters** work as a pack, circling to whichever side your shield is not covering before diving; **spitters** keep their distance on your open side and lead their shots; **magpies** sneak in from your open side to steal a following firefly and flee with it (shoot them down to drop it); **lurkers** hide in the dark and lunge when you come close; and the **Big Dark** waits in the last cave. Cave 4, The Hollow, is a wide cavern with sealed doors: charge the beacons with lantern light to open them, and use the minimap in the corner.
 
 Files are in `ship/`: `index.html`, `game.js`, `levels.js` (caves as ASCII maps with a legend at the top), `peerjs.min.js`.
 

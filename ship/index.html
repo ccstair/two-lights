@@ -46,6 +46,8 @@
   #toast { position: absolute; left: 50%; top: 18px; transform: translateX(-50%) translateY(-8px); background: rgba(7,10,24,.78); border: 1px solid #2b3261;
     color: var(--text); padding: 9px 16px; border-radius: 999px; font-size: 15px; font-weight: 600; opacity: 0; transition: opacity .35s, transform .35s; pointer-events: none; backdrop-filter: blur(6px); white-space: nowrap; }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #mini { position: absolute; left: auto; bottom: auto; right: 10px; top: 10px; width: 54px; height: 120px; border-radius: 8px; background: rgba(7,10,24,.55); border: 1px solid rgba(255,255,255,.08); opacity: .9; pointer-events: none; display: none; }
+  #mini.on { display: block; }
   #intro { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); text-align: center; opacity: 0; transition: opacity .6s; pointer-events: none; width: 88%; }
   #intro.show { opacity: 1; }
   #intro .n { color: var(--gold); font-size: 13px; letter-spacing: 3px; text-transform: uppercase; }
@@ -110,6 +112,7 @@
     <canvas id="c"></canvas>
     <div id="intro"><div class="n"></div><div class="t"></div><div class="h"></div></div>
     <div id="toast"></div>
+    <canvas id="mini"></canvas>
   </div>
 
   <nav id="stations">
@@ -152,9 +155,9 @@
       <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5"/></svg></div>
       <p>Tap a station at the bottom to take it. <span>Only one of you can be at each.</span></p>
       <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><circle cx="14" cy="10" r="3.5"/></svg></div>
-      <p>Drag anywhere on the cave to work your station. <span>Helm steers, lights aim and fire, shield turns.</span></p>
+      <p>Hold a finger on the cave. The ship flies toward it, faster the further away. <span>At a light or the shield, it points there instead.</span></p>
       <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3c-2 4-6 6-6 11a6 6 0 0 0 12 0c0-5-4-7-6-11z"/></svg></div>
-      <p>Shadows that touch the hull dim your lantern. <span>Go dark and you restart at the last crystal.</span></p>
+      <p>Shadows that touch the hull dim your lantern. <span>Hunters dive where the shield isn't. Magpies steal fireflies: shoot them to get one back.</span></p>
       <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5.2 4.2L17.5 20 12 16.5 6.5 20l1.7-6.8L3 9l6.6-.4z"/></svg></div>
       <p>Gather every firefly to open the nest. <span>Fly in together to finish.</span></p>
     </div>
