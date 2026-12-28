@@ -12,7 +12,11 @@ Combos: two different colours in one station make a combo, and a third gem of ei
 
 Practice alone comes with a copilot: it takes whichever station you leave free, switches by what is happening (a light when shadows are near, the shield when shots or dives are coming, the helm otherwise), steers along a path through the cave, and shoots beacons. It is deliberately only medium competent. Tap its station to take it over; it moves to another.
 
-Saved games: the host phone saves progress (cave, gems, lit crystals, fireflies) every couple of seconds in the browser, and sends the same save to the guest. The title screen offers Continue or New game whenever a save exists.
+Saved games: three slots. The title screen lists them; tap one to pick it (an empty slot starts at cave 1, a used one continues where it left off) and Clear wipes it. The host phone saves progress (cave, gems, lit crystals, fireflies) every couple of seconds to the chosen slot and sends the same save to the guest, which stores it in its own chosen slot.
+
+Rock hurts: scraping a wall is free, but hitting one hard costs a light, and a dash into a wall always does.
+
+Refitting: at the start of every cave after the first, and from the pause menu at any time, the Refit screen lets either of you take gems out of stations and fit them elsewhere. The game pauses while it is open.
 
 Eight caves. Besides the open cavern of The Hollow there is The Warren, a honeycomb of tunnels with wall-crawling barnacles and a timed door that only stays open while its beacon is lit (one of you shoots, the other flies), and Undertow, where currents push the ship along and a siphon guards the nest. Caves also hold caged fireflies (shoot the cage open, then fight its guards) and glow moss that restores a light.
 

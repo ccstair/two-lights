@@ -46,6 +46,7 @@
   #toast { position: absolute; left: 50%; top: 18px; transform: translateX(-50%) translateY(-8px); background: rgba(7,10,24,.78); border: 1px solid #2b3261;
     color: var(--text); padding: 9px 16px; border-radius: 999px; font-size: 15px; font-weight: 600; opacity: 0; transition: opacity .35s, transform .35s; pointer-events: none; backdrop-filter: blur(6px); white-space: nowrap; }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast { z-index: 9; }
   #mini { position: absolute; left: auto; bottom: auto; right: 10px; top: 10px; width: 54px; height: 120px; border-radius: 8px; background: rgba(7,10,24,.55); border: 1px solid rgba(255,255,255,.08); opacity: .9; pointer-events: none; display: none; }
   #mini.on { display: block; }
   #hold { position: absolute; left: 10px; bottom: 10px; display: none; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 14px; background: rgba(7,10,24,.6); border: 1px solid rgba(255,255,255,.08); }
@@ -60,6 +61,26 @@
   .st .gemdot.on { display: block; }
   .st .gemdot::after { content: attr(data-t); position: absolute; left: 12px; top: -4px; font-size: 10px; color: var(--g); font-weight: 700; }
   .st.fit { border-style: dashed; border-color: var(--text); }
+  #slots { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 10px; width: 100%; max-width: 320px; }
+  #slots .slot { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 12px; border: 2px solid #2b3261; background: var(--panel); color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: left; }
+  #slots .slot.sel { border-color: var(--gold, #ffd27a); color: var(--text); background: rgba(255,210,122,.1); }
+  #slots .slot .n { width: 18px; height: 18px; border-radius: 50%; background: #2b3261; display: grid; place-items: center; font-size: 11px; flex: none; }
+  #slots .slot.sel .n { background: var(--gold, #ffd27a); color: #0b1020; }
+  #slots .slot .d { flex: 1; min-width: 0; }
+  #slots .slot small { display: block; font-weight: 400; font-size: 11px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #slots .slot .x { flex: none; font-size: 11px; font-weight: 600; color: var(--muted); padding: 4px 7px; border-radius: 8px; border: 1px solid #2b3261; background: transparent; cursor: pointer; }
+  #slots .slot .x.sure { color: #ff9ac0; border-color: #ff9ac0; }
+  #s-refit .rrow { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 340px; padding: 8px 10px; border-radius: 12px; border: 2px solid #2b3261; background: var(--panel); cursor: pointer; text-align: left; }
+  #s-refit .rrow.fit { border-color: var(--gold, #ffd27a); animation: pulse .8s ease-in-out infinite alternate; }
+  #s-refit .rname { width: 78px; flex: none; font-size: 13px; font-weight: 600; color: var(--text); }
+  #s-refit .rname small { display: block; font-weight: 400; font-size: 10px; color: var(--muted); }
+  #s-refit .rchips { flex: 1; display: flex; flex-wrap: wrap; gap: 5px; min-height: 26px; align-items: center; }
+  #s-refit .rchips .empty { font-size: 11px; color: var(--muted); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 9px; border: 2px solid var(--g); background: color-mix(in srgb, var(--g) 18%, var(--panel)); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; user-select: none; }
+  .chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--g); box-shadow: 0 0 6px var(--g); }
+  .chip.armed { transform: scale(1.08); animation: pulse .8s ease-in-out infinite alternate; }
+  #refit-hold { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 30px; align-items: center; max-width: 340px; }
+  #refit-hint { font-size: 12px; color: var(--muted); min-height: 16px; }
   #save-row { display: none; gap: 8px; margin: 2px 0 10px; width: 100%; max-width: 320px; }
   #save-row.on { display: flex; }
   #save-row button { flex: 1; padding: 10px 8px; border-radius: 12px; border: 2px solid #2b3261; background: var(--panel); color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
@@ -160,7 +181,7 @@
     </svg>
     <h1>Lantern Ship</h1>
     <p class="sub">Two of you, one small ship, a dark cave full of shadows. Trade stations, keep the lantern lit, bring the fireflies home.</p>
-    <div id="save-row"><button id="btn-continue" class="sel">Continue<small id="save-desc"></small></button><button id="btn-fresh">New game<small>start from cave 1</small></button></div>
+    <div id="slots"></div>
     <button class="btn" id="btn-host">Start a game</button>
     <button class="btn teal" id="btn-join">Join with a code</button>
     <button class="btn ghost" id="btn-solo">Practice alone</button>
@@ -176,11 +197,11 @@
       <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><circle cx="14" cy="10" r="3.5"/></svg></div>
       <p>Hold a finger on the cave. The ship flies toward it, faster the further away. <span>At a light or the shield, it points there instead.</span></p>
       <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3c-2 4-6 6-6 11a6 6 0 0 0 12 0c0-5-4-7-6-11z"/></svg></div>
-      <p>Shadows that touch the hull dim your lantern. <span>Hunters dive where the shield isn't. Magpies steal fireflies: shoot them to get one back.</span></p>
+      <p>Shadows that touch the hull dim your lantern, and so does hitting rock hard. <span>Hunters dive where the shield isn't. Magpies steal fireflies: shoot them to get one back.</span></p>
       <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5.2 4.2L17.5 20 12 16.5 6.5 20l1.7-6.8L3 9l6.6-.4z"/></svg></div>
       <p>Gather every firefly to open the nest. <span>Fly in together to finish.</span></p>
       <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l7 5v10l-7 5-7-5V7z"/></svg></div>
-      <p>Gems go in the hold. Tap one, then a station, to fit it. <span>Metal, Ember and Amoeba each do something different at every station. Two of a kind make it stronger; two different kinds make a combo, and there are nine to find.</span></p>
+      <p>Gems go in the hold. Tap one, then a station, to fit it. <span>Metal, Ember and Amoeba each do something different at every station. Two of a kind make it stronger; two different kinds make a combo, and there are nine to find. You can refit between caves.</span></p>
     </div>
     <button class="btn" id="btn-howto-go">Let's go</button>
   </section>
@@ -208,10 +229,25 @@
   <section id="s-menu" class="screen translucent" hidden>
     <h2>Paused</h2>
     <button class="btn" id="btn-resume">Keep playing</button>
+    <button class="btn ghost" id="btn-refit">Refit gems</button>
     <button class="btn ghost" id="btn-restart">Restart this cave</button>
     <button class="btn ghost" id="btn-skip">Skip this cave</button>
     <div class="spacer"></div>
     <button class="btn ghost small" id="btn-leave">Leave game</button>
+  </section>
+
+  <!-- Refit (between caves, or from the menu) -->
+  <section id="s-refit" class="screen translucent" hidden>
+    <h2>Refit the ship</h2>
+    <p class="sub" style="margin:0">Tap a gem on a station to take it out. Tap a gem in the hold, then a station, to fit it.</p>
+    <div class="rrow" data-s="0"><div class="rname">Helm<small></small></div><div class="rchips"></div></div>
+    <div class="rrow" data-s="1"><div class="rname">Front light<small></small></div><div class="rchips"></div></div>
+    <div class="rrow" data-s="2"><div class="rname">Back light<small></small></div><div class="rchips"></div></div>
+    <div class="rrow" data-s="3"><div class="rname">Shield<small></small></div><div class="rchips"></div></div>
+    <div class="sub" style="margin:4px 0 0;font-size:12px">Hold</div>
+    <div id="refit-hold"></div>
+    <div id="refit-hint"></div>
+    <button class="btn" id="btn-refit-done">Done</button>
   </section>
 
   <!-- Waiting for partner -->

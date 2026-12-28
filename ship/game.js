@@ -13,7 +13,7 @@ const LIGHT_MAX = 5, REGEN_EVERY = 14, INVUL = 1.4;
 const FF_PICK_R = 85, CP_R = 95, WAVE_R = 230, BEACON_R = 24, BEACON_HIT = 0.07;
 const SNAP_MS = 50, INPUT_MS = 33;
 const PEER_PREFIX = 'lantern-ship-v3-';
-const SAVE_KEY = 'ls-save-v1';
+const SAVE_KEY = 'ls-save-v1', SLOTS = 3, WALL_HURT = 195;
 const GEMS = { metal: { name: 'Metal', col: '#d6dcea', rgb: '214,220,234' }, ember: { name: 'Ember', col: '#ff9a3c', rgb: '255,154,60' }, mire: { name: 'Amoeba', col: '#8dff6a', rgb: '141,255,106' } };
 const GEM_CH = { M: 'metal', E: 'ember', A: 'mire' };
 const GEM_KINDS = ['metal', 'ember', 'mire'];
@@ -212,6 +212,17 @@ function fitGem(st, k, s) {
   st.events.push({ e: 'fit', k: next.k, s, tier: next.tier, combo: !!next.mix, x: st.ship.x, y: st.ship.y });
   return true;
 }
+function unfitGem(st, s, k) {
+  const g = st.gems[s]; if (!g || s < 0 || s > 3) return false;
+  if (st.hold.length >= HOLD_MAX) { st.events.push({ e: 'toast', m: 'The hold is full — fit something first' }); return false; }
+  if (!g.mix) { if (g.k !== k) return false; g.tier--; if (g.tier <= 0) st.gems[s] = null; }
+  else {
+    if (!g.mix[k]) return false; g.mix[k]--; g.tier--;
+    if (g.mix[k] <= 0) { const other = Object.keys(g.mix).find(z => z !== k); st.gems[s] = { k: other, tier: g.mix[other] }; }
+  }
+  st.hold.push(k); if (s === 3) st.ship.mass = 0;
+  st.events.push({ e: 'unfit', k, s }); return true;
+}
 function igniteSlime(st, sl, ct) { if (!sl.nap || sl.lit) return; sl.lit = true; sl.life = sl.life0 = 1.5 + .2 * (ct || 1); sl.dps = 4 + 2 * (ct || 1); sl.spread = .09; sl.r = sl.r * 1.3; st.events.push({ e: 'ignite', x: sl.x, y: sl.y }); }
 function igniteNear(st, x, y, extra, ct) { for (const sl of st.slime) if (sl.nap && !sl.lit && dist(sl.x, sl.y, x, y) < sl.r + (extra || 0)) igniteSlime(st, sl, ct); }
 function damageEnemy(st, e, dmg, x, y) {
@@ -273,9 +284,9 @@ function burst(st, x, y, R, dmg, except) {
   st.enemies.forEach(e => { if (e !== except && e.mode !== 'hide' && dist(e.x, e.y, x, y) < R + e.r) { damageEnemy(st, e, dmg, e.x, e.y); e.burn = Math.max(e.burn, .8); } });
   st.events.push({ e: 'burst', x, y, r: R });
 }
-function hurtShip(st, ax, ay, knock) {
+function hurtShip(st, ax, ay, knock, force) {
   const ship = st.ship;
-  if (ship.inv > 0) return;
+  if (ship.inv > 0 && !force) return;
   ship.light--; ship.inv = INVUL; ship.regen = 0; st.shake = .6; st.hurtT = .5; st.events.push({ e: 'hurt' });
   ship.vx += ax * -knock; ship.vy += ay * -knock;
 }
@@ -364,7 +375,15 @@ function step(st, inputs, dt) {
     if (e.type === 'siphon' && e.mode === 'open') { const d = dist(e.x, e.y, ship.x, ship.y); if (d < 600 && d > 1) { ship.vx += (e.x - ship.x) / d * 330 * dt; ship.vy += (e.y - ship.y) / d * 330 * dt; } }
   });
   const hit = collide(st, ship, SHIP_R);
-  if (hit) { const dot = ship.vx * hit.nx + ship.vy * hit.ny; if (dot < 0) { ship.vx -= 1.4 * dot * hit.nx; ship.vy -= 1.4 * dot * hit.ny; if (-dot > 120) { st.events.push({ e: 'bump' }); st.shake = Math.max(st.shake, .25); } } }
+  if (hit) {
+    const dot = ship.vx * hit.nx + ship.vy * hit.ny;
+    if (dot < 0) {
+      ship.vx -= 1.4 * dot * hit.nx; ship.vy -= 1.4 * dot * hit.ny;
+      // rock does not forgive: a hard hit costs a light, a dash into a wall always does
+      if (-dot > WALL_HURT || (ship.dash > 0 && -dot > 140)) { const dashing = ship.dash > 0; ship.dash = 0; if (ship.inv <= 0 || dashing) { hurtShip(st, hit.nx, hit.ny, 0, dashing); st.events.push({ e: 'wallhit', x: ship.x - hit.nx * SHIP_R, y: ship.y - hit.ny * SHIP_R }); } st.shake = Math.max(st.shake, .5); }
+      else if (-dot > 120) { st.events.push({ e: 'bump' }); st.shake = Math.max(st.shake, .25); }
+    }
+  }
   if (sp > 25) ship.a = lerpAngle(ship.a, Math.atan2(ship.vy, ship.vx), Math.min(1, dt * 5));
   ship.regen += dt;
   if (ship.regen > REGEN_EVERY && ship.light < LIGHT_MAX) { ship.light++; ship.regen = 0; st.events.push({ e: 'regen' }); }
@@ -839,7 +858,7 @@ function snapshot(st) {
     ff: st.ff.map(f => [r1(f.x), r1(f.y), f.st]),
     cp: st.cps.map(b => b ? 1 : 0).join(''), bc: st.beacon.map(r2), dr: ['u', 'v', 't', 'o'].map(g => st.doorOpen[g] ? 1 : 0),
     no: st.nestOpen ? 1 : 0, bd: st.bossDead ? 1 : 0,
-    sk: r2(st.shake), ht: r2(st.hurtT), pz: $('s-menu').hidden ? 0 : 1,
+    sk: r2(st.shake), ht: r2(st.hurtT), pz: !$('s-menu').hidden ? 1 : !$('s-refit').hidden ? 2 : 0,
     ev: st.events.splice(0),
   };
 }
@@ -1676,9 +1695,26 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ------------------------------------------------------------------ game flow */
-let state = null, remote = null, running = false, partnerPaused = false, guestInput = { x: 0, y: 0 }, armed = null, resumeChoice = 'continue', lastSaveJson = '', saveT = 0;
+let state = null, remote = null, running = false, partnerPaused = false, guestInput = { x: 0, y: 0 }, armed = null, lastSaveJson = '', saveT = 0;
 let lastFrame = 0, acc = 0, lastSnapSent = 0, lastInputSent = 0, lastInput = null, toastT = null, introShownFor = -1;
-const screens = ['s-title', 's-howto', 's-host', 's-join', 's-menu', 's-wait', 's-end'];
+const screens = ['s-title', 's-howto', 's-host', 's-join', 's-menu', 's-wait', 's-end', 's-refit'];
+let refitArmed = null;
+function openRefit() { refitArmed = null; show('s-refit'); hudCache = ''; }
+function renderRefit(v) {
+  if ($('s-refit').hidden || !v) return;
+  const chip = (k, cls) => { const el = document.createElement('span'); el.className = 'chip' + (cls || ''); el.style.setProperty('--g', GEMS[k].col); el.innerHTML = `<i></i>${GEMS[k].name}`; return el; };
+  document.querySelectorAll('#s-refit .rrow').forEach(row => {
+    const sI = +row.dataset.s, g = v.gems && v.gems[sI], box = row.querySelector('.rchips'), what = row.querySelector('.rname small');
+    box.innerHTML = ''; row.classList.toggle('fit', !!refitArmed);
+    what.textContent = g ? (g.mix ? `${GEMS[g.k].name}${g.tier > 2 ? ' II' : ''}` : `${GEMS[g.k].name} ${['', 'I', 'II', 'III'][g.tier]}`) : '';
+    if (!g) { const e = document.createElement('span'); e.className = 'empty'; e.textContent = 'nothing fitted'; box.appendChild(e); }
+    else { const kinds = g.mix ? Object.keys(g.mix).flatMap(k => Array(g.mix[k]).fill(k)) : Array(g.tier).fill(g.k); kinds.forEach(k => { const c = chip(k); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.ensure(); refitArmed = null; if (mode === 'guest') net.send({ t: 'cmd', c: 'unfit', k, s: sI }); else if (state) unfitGem(state, sI, k); hudCache = ''; }); box.appendChild(c); }); }
+  });
+  const hold = $('refit-hold'); hold.innerHTML = '';
+  if (!(v.hold || []).length) { const e = document.createElement('span'); e.className = 'empty'; e.style.cssText = 'font-size:11px;color:var(--muted)'; e.textContent = 'empty'; hold.appendChild(e); }
+  (v.hold || []).forEach((k, i) => { const c = chip(k, refitArmed && refitArmed.k === k && refitArmed.i === i ? ' armed' : ''); c.addEventListener('pointerdown', e => { e.preventDefault(); audio.ensure(); refitArmed = refitArmed && refitArmed.i === i ? null : { k, i }; hudCache = ''; }); hold.appendChild(c); });
+  $('refit-hint').textContent = refitArmed ? `Tap a station to fit ${GEMS[refitArmed.k].name}` : (v.hold || []).length ? 'Tap a gem in the hold to pick it up' : '';
+}
 function show(id) { screens.forEach(s => { $(s).hidden = s !== id; }); }
 function hideScreens() { screens.forEach(s => { $(s).hidden = true; }); }
 function toast(text, ms = 2200) { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
@@ -1691,12 +1727,13 @@ let wakeLock = null;
 async function requestWakeLock() { try { if ('wakeLock' in navigator && running && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) {} }
 
 function applyCrewColors() { document.documentElement.style.setProperty('--me', CREW_COLORS[me]); document.documentElement.style.setProperty('--partner', CREW_COLORS[1 - me]); }
-let hudCache = '';
+let hudCache = '', wallToastShown = false;
 function updateHud(v) {
   if (!v || !v.lv) return;
   const got = v.ff.filter(f => f.st === 1).length;
-  const key = `${v.idx}|${got}|${v.ff.length}|${v.ship.light}|${v.crew.map(c => c.st + ':' + (c.travel > 0 ? 1 : 0)).join(',')}|${(v.hold || []).join(',')}|${(v.gems || []).map(g => g ? g.k + g.tier : '-').join(',')}|${armed}`;
+  const key = `${v.idx}|${got}|${v.ff.length}|${v.ship.light}|${v.crew.map(c => c.st + ':' + (c.travel > 0 ? 1 : 0)).join(',')}|${(v.hold || []).join(',')}|${(v.gems || []).map(g => g ? g.k + g.tier + (g.mix ? JSON.stringify(g.mix) : '') : '-').join(',')}|${armed}|${$('s-refit').hidden ? 0 : 1}`;
   if (key === hudCache) return; hudCache = key;
+  renderRefit(v);
   if (armed && !(v.hold || []).includes(armed)) armed = null;
   const hold = $('hold'); hold.classList.toggle('on', !!(v.hold && v.hold.length));
   hold.querySelectorAll('.gem,.hint').forEach(el => el.remove());
@@ -1720,8 +1757,13 @@ function updateHud(v) {
   });
 }
 
-function loadSave() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return d && typeof d.idx === 'number' && d.idx < LEVELS.length ? d : null; } catch (e) { return null; } }
-function writeSave(d) { try { if (d) localStorage.setItem(SAVE_KEY, typeof d === 'string' ? d : JSON.stringify(d)); else localStorage.removeItem(SAVE_KEY); } catch (e) {} refreshSaveRow(); }
+let slot = 0;
+try { slot = clamp(parseInt(localStorage.getItem('ls-slot') || '0', 10) || 0, 0, SLOTS - 1); const legacy = localStorage.getItem(SAVE_KEY); if (legacy) { if (!localStorage.getItem(SAVE_KEY + '-0')) localStorage.setItem(SAVE_KEY + '-0', legacy); localStorage.removeItem(SAVE_KEY); } } catch (e) {}
+function slotKey(i) { return `${SAVE_KEY}-${i === undefined ? slot : i}`; }
+function loadSave(i) { try { const d = JSON.parse(localStorage.getItem(slotKey(i)) || 'null'); return d && typeof d.idx === 'number' && d.idx < LEVELS.length ? d : null; } catch (e) { return null; } }
+function writeSave(d, i) { try { if (d) localStorage.setItem(slotKey(i), typeof d === 'string' ? d : JSON.stringify(d)); else localStorage.removeItem(slotKey(i)); } catch (e) {} refreshSaveRow(); }
+function selectSlot(i) { slot = clamp(i, 0, SLOTS - 1); try { localStorage.setItem('ls-slot', String(slot)); } catch (e) {} refreshSaveRow(); }
+function ago(t) { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; }
 function saveData(st) {
   return { idx: st.idx, gems: st.gems, hold: st.hold, cps: st.cps.map(b => b ? 1 : 0), ff: st.ff.map(f => f.st === 1 ? 1 : 0), waves: st.waves.map(b => b ? 1 : 0), beacon: st.beacon, doorOpen: st.doorOpen, gemTaken: st.gemTaken.map(b => b ? 1 : 0), cages: st.cages.map(c => c.open ? 1 : 0), when: Date.now() };
 }
@@ -1731,18 +1773,23 @@ function persistSave(force) {
   if (j === lastSaveJson && !force) return; lastSaveJson = j;
   writeSave(j); if (mode === 'host') net.send({ t: 'save', d: j });
 }
+let clearArmed = -1;
 function refreshSaveRow() {
-  const sv = loadSave(), row = $('save-row'); row.classList.toggle('on', !!sv);
-  if (sv) { const got = (sv.ff || []).filter(Boolean).length; $('save-desc').textContent = `cave ${sv.idx + 1} · ${LEVELS[sv.idx].name}${got ? ` · ${got} firefl${got === 1 ? 'y' : 'ies'}` : ''}`; }
-  else resumeChoice = 'continue';
-  $('btn-continue').classList.toggle('sel', resumeChoice === 'continue'); $('btn-fresh').classList.toggle('sel', resumeChoice !== 'continue');
+  const box = $('slots'); box.innerHTML = '';
+  for (let i = 0; i < SLOTS; i++) {
+    const sv = loadSave(i), el = document.createElement('div'); el.className = 'slot' + (i === slot ? ' sel' : '');
+    const got = sv ? (sv.ff || []).filter(Boolean).length : 0, gems = sv ? (sv.gems || []).filter(Boolean).length + (sv.hold || []).length : 0;
+    el.innerHTML = `<span class="n">${i + 1}</span><div class="d">${sv ? `Cave ${sv.idx + 1} · ${LEVELS[sv.idx].name}` : 'New game'}<small>${sv ? `${got ? `${got} firefl${got === 1 ? 'y' : 'ies'} · ` : ''}${gems ? `${gems} gem${gems === 1 ? '' : 's'} · ` : ''}${sv.when ? ago(sv.when) : 'saved'}` : 'empty slot — starts at cave 1'}</small></div>${sv ? `<button class="x${clearArmed === i ? ' sure' : ''}" data-i="${i}">${clearArmed === i ? 'Sure?' : 'Clear'}</button>` : ''}`;
+    el.addEventListener('click', e => { const x = e.target.closest('.x'); if (x) { e.stopPropagation(); if (clearArmed === i) { clearArmed = -1; writeSave(null, i); } else { clearArmed = i; refreshSaveRow(); } return; } clearArmed = -1; selectSlot(i); });
+    box.appendChild(el);
+  }
 }
 function startGame(asMode) {
   mode = asMode; me = asMode === 'guest' ? 1 : 0; applyCrewColors();
   hideScreens(); $('hud').hidden = false; $('stations').classList.add('on'); mini.classList.add('on');
   particles.length = 0; cam.init = false; hudCache = ''; introShownFor = -1; armed = null; lastSaveJson = ''; saveT = 0;
   if (mode !== 'guest') {
-    const sv = resumeChoice === 'continue' ? loadSave() : null;
+    const sv = loadSave();
     state = sv ? newState(sv.idx, null, { gems: sv.gems, hold: sv.hold, resume: sv }) : newState(0);
     if (mode === 'solo') { state.crew[1].st = -1; copilot.reset(); setTimeout(() => toast('Your copilot takes whichever station you leave free. Tap one to take it over.', 4200), 4600); }
     showIntro(state.idx); if (!sv) writeSave(null); persistSave(true);
@@ -1757,6 +1804,7 @@ function loadLevel(idx) {
   if (idx >= LEVELS.length) { state.phase = 'end'; show('s-end'); writeSave(null); if (mode === 'host') net.send({ t: 'save', d: null }); return; }
   const crew = state.crew.map(c => ({ st: c.st, travel: 0 }));
   state = newState(idx, crew, { gems: state.gems, hold: state.hold }); cam.init = false; showIntro(idx); copilot.reset(); state.events.push({ e: 'level', idx }); armed = null; persistSave(true);
+  if (idx > 0 && (state.gems.some(Boolean) || state.hold.length)) setTimeout(() => { if (running && state && state.idx === idx && $('s-menu').hidden) openRefit(); }, 1200);
 }
 function endGame() {
   running = false; mode = null; state = null; remote = null; partnerPaused = false; touch.active = false;
@@ -1839,6 +1887,8 @@ function handleEvents(evs) {
       case 'wake': audio.rear(); break;
       case 'doorshut': audio.door(); toast('The door closed — keep its beacon lit', 2400); break;
       case 'eat': audio.eat(); spawnParticles(ev.x, ev.y, '#8dff6a', 20, 90, 2.5, .9); break;
+      case 'wallhit': audio.hurt(); audio.clank(); spawnParticles(ev.x, ev.y, '#8a7fcf', 14, 120, 2, .6); if (!wallToastShown) { wallToastShown = true; toast('Hitting rock that hard costs a light — ease off near walls', 3000); } break;
+      case 'unfit': audio.fit(1); break;
     }
   });
 }
@@ -1866,12 +1916,17 @@ function onMessage(d) {
     if (d.t === 'in') guestInput = { x: clamp(+d.x || 0, -1.3, 1.3), y: clamp(+d.y || 0, -1.3, 1.3) };
     else if (d.t === 'cmd' && d.c === 'st') setStation(1, d.s | 0);
     else if (d.t === 'cmd' && d.c === 'fit' && state) fitGem(state, String(d.k), d.s | 0);
+    else if (d.t === 'cmd' && d.c === 'unfit' && state) unfitGem(state, d.s | 0, String(d.k));
+    else if (d.t === 'cmd' && d.c === 'refit') openRefit();
+    else if (d.t === 'cmd' && d.c === 'refitdone') { if (!$('s-refit').hidden) hideScreens(); }
     else if (d.t === 'cmd' && d.c === 'pause') setPartnerPaused(true);
     else if (d.t === 'cmd' && d.c === 'resume') setPartnerPaused(false);
     else if (d.t === 'cmd' && state) applyCommand(d.c);
   } else if (d.t === 'save') { writeSave(d.d); }
   else if (d.t === 's' && remote) {
-    if (!!d.pz !== partnerPaused && $('s-menu').hidden) setPartnerPaused(!!d.pz);
+    { const pz = d.pz | 0;
+      if (pz === 2) { if ($('s-refit').hidden && $('s-menu').hidden) openRefit(); }
+      else { if (!$('s-refit').hidden) hideScreens(); if (!!pz !== partnerPaused && $('s-menu').hidden) setPartnerPaused(!!pz); } }
     remote.snaps.push({ t: performance.now(), s: d }); if (remote.snaps.length > 6) remote.snaps.shift();
     if (d.idx !== remote.idx) { remote.idx = d.idx; remote.lv = parseLevel(d.idx); cam.init = false; showIntro(d.idx); }
     if (d.ev && d.ev.length) handleEvents(d.ev);
@@ -1925,7 +1980,7 @@ function frame(now) {
   const dt = Math.min(.1, (now - lastFrame) / 1000); lastFrame = now;
   let view = null;
   if (mode === 'host' || mode === 'solo') {
-    const paused = (mode === 'host' && (!net.connected || partnerPaused)) || !$('s-menu').hidden;
+    const paused = (mode === 'host' && (!net.connected || partnerPaused)) || !$('s-menu').hidden || !$('s-refit').hidden;
     if (!paused && state && state.phase !== 'end') {
       const inputs = [forced[0] || myInput(), mode === 'solo' ? (forced[1] || copilot.update(state, dt)) : guestInput];
       acc += dt;
@@ -1933,8 +1988,8 @@ function frame(now) {
         acc -= 1 / 60;
         if (step(state, inputs, 1 / 60) === 'next') { loadLevel(state.idx + 1); if (state.phase === 'end') break; }
       }
-      if (state.events.length) { handleEvents(state.events); if (mode === 'solo') state.events.length = 0; }
     }
+    if (state && state.events.length) { handleEvents(state.events); if (mode === 'solo') state.events.length = 0; }   // also while paused: refit toasts and sounds
     view = state ? hostView(state) : null;
     if (view) updateHud(view);
     saveT += dt; if (saveT > 2) { saveT = 0; persistSave(false); }
@@ -1973,8 +2028,9 @@ $('btn-skip').onclick = () => { hideScreens(); if (mode === 'guest') { net.send(
 $('btn-leave').onclick = endGame; $('btn-wait-leave').onclick = endGame; $('btn-end-leave').onclick = endGame;
 $('btn-again').onclick = () => { if (mode === 'guest') net.send({ t: 'cmd', c: 'again' }); else applyCommand('again'); };
 
-$('btn-continue').onclick = () => { resumeChoice = 'continue'; refreshSaveRow(); };
-$('btn-fresh').onclick = () => { resumeChoice = 'fresh'; refreshSaveRow(); };
+$('btn-refit').onclick = () => { if (mode === 'guest') net.send({ t: 'cmd', c: 'refit' }); else openRefit(); };
+$('btn-refit-done').onclick = () => { refitArmed = null; if (mode === 'guest') { net.send({ t: 'cmd', c: 'refitdone' }); hideScreens(); } else hideScreens(); };
+document.querySelectorAll('#s-refit .rrow').forEach(row => row.addEventListener('pointerdown', e => { if (!refitArmed) return; e.preventDefault(); const sI = +row.dataset.s, k = refitArmed.k; refitArmed = null; audio.ensure(); if (mode === 'guest') net.send({ t: 'cmd', c: 'fit', k, s: sI }); else if (state) fitGem(state, k, sI); hudCache = ''; }));
 refreshSaveRow();
 resize(); render(null, 0, 0);
 })();
