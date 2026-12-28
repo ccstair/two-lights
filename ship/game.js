@@ -16,6 +16,23 @@ const PEER_PREFIX = 'lantern-ship-v3-';
 const SAVE_KEY = 'ls-save-v1';
 const GEMS = { metal: { name: 'Metal', col: '#d6dcea', rgb: '214,220,234' }, ember: { name: 'Ember', col: '#ff9a3c', rgb: '255,154,60' }, mire: { name: 'Amoeba', col: '#8dff6a', rgb: '141,255,106' } };
 const GEM_CH = { M: 'metal', E: 'ember', A: 'mire' };
+const GEM_KINDS = ['metal', 'ember', 'mire'];
+// two kinds in one station make a combo; a third gem of either kind raises it to II
+const COMBOS = {
+  barnacle: { name: 'Barnacle', pair: 'metal+mire',  at: 'shield', col: '#b8f0c8', rgb: '184,240,200', desc: 'a spiked amoeba orbits the shield side and bites whatever comes near' },
+  gut:      { name: 'Gut',      pair: 'ember+mire',  at: 'shield', col: '#ffc46a', rgb: '255,196,106', desc: 'the amoeba spits every meal back out as a homing fireball' },
+  forge:    { name: 'Forge',    pair: 'ember+metal', at: 'shield', col: '#ffb08a', rgb: '255,176,138', desc: 'red-hot spikes: rams burst, blocked bolts drop as slag' },
+  napalm:   { name: 'Napalm',   pair: 'ember+mire',  at: 'helm',   col: '#c8ff5a', rgb: '200,255,90',  desc: 'the slick is harmless until fire touches it, then the whole trail goes up' },
+  caltrops: { name: 'Caltrops', pair: 'metal+mire',  at: 'helm',   col: '#9fe0b0', rgb: '159,224,176', desc: 'sticky chunks latch on to shadows and bleed them' },
+  comet:    { name: 'Comet',    pair: 'ember+metal', at: 'helm',   col: '#ffd0a0', rgb: '255,208,160', desc: 'the dash leaves a line of burning shrapnel' },
+  net:      { name: 'Net',      pair: 'metal+mire',  at: 'light',  col: '#a8f0d0', rgb: '168,240,208', desc: 'sticky globs web a corridor and hold shadows fast' },
+  flare:    { name: 'Flare',    pair: 'ember+mire',  at: 'light',  col: '#ffe08a', rgb: '255,224,138', desc: 'a lantern that draws shadows to it, keeps the dark off, then bursts' },
+  flak:     { name: 'Flak',     pair: 'ember+metal', at: 'light',  col: '#ffc8a0', rgb: '255,200,160', desc: 'a bolt that shatters into hot shards' },
+};
+Object.keys(COMBOS).forEach(k => { GEMS[k] = { name: COMBOS[k].name, col: COMBOS[k].col, rgb: COMBOS[k].rgb, combo: true }; });
+const stClass = s => s === 0 ? 'helm' : s === 3 ? 'shield' : 'light';
+function comboFor(s, a, b) { const pair = [a, b].sort().join('+'), at = stClass(s); return Object.keys(COMBOS).find(k => COMBOS[k].pair === pair && COMBOS[k].at === at); }
+const gTier = g => g ? (g.mix ? g.tier - 1 : g.tier) : 0;   // effective strength: pure I–III, combo I–II
 const HOLD_MAX = 3, DASH_SPEED = 640, DASH_T = .32;
 const CREW_COLORS = ['#ffb347', '#5fe3d9'];
 const STATIONS = ['Helm', 'Front light', 'Back light', 'Shield'];
@@ -131,8 +148,8 @@ function newState(idx, keepCrew, keep) {
   const st = {
     idx, lv, phase: 'play', time: 0, completeT: 0, introT: 3.2, nextId: 1,
     ship: { x: lv.start.x, y: lv.start.y, vx: 0, vy: 0, a: -Math.PI / 2, shieldA: -Math.PI / 2, lan: [{ a: -Math.PI / 2, cool: 0 }, { a: Math.PI / 2, cool: 0 }], light: LIGHT_MAX, inv: 2, regen: 0, mass: 0, dash: 0, dashCool: 0, chaffT: 0, slimeT: 0 },
-    gems: keep.gems ? keep.gems.map(g => g ? { k: g.k, tier: g.tier } : null) : [null, null, null, null], hold: keep.hold ? keep.hold.slice() : [],
-    drops: [], chunks: [], slime: [], gemTaken: lv.gems.map(() => false),
+    gems: keep.gems ? keep.gems.map(g => g ? { k: g.k, tier: g.tier, mix: g.mix ? Object.assign({}, g.mix) : undefined } : null) : [null, null, null, null], hold: keep.hold ? keep.hold.slice() : [],
+    drops: [], chunks: [], slime: [], webs: [], torches: [], gemTaken: lv.gems.map(() => false),
     crew: keepCrew || [{ st: 0, travel: 0 }, { st: 1, travel: 0 }],
     bullets: [], blobs: [], enemies: [], queue: [],
     ff: lv.fireflies.map((f, i) => ({ id: i, x: f.x, y: f.y, st: 0, ph: Math.random() * TAU, by: -1 })).concat(lv.cages.map((c, i) => ({ id: 100 + i, x: c.x, y: c.y, st: 3, ph: Math.random() * TAU, by: -1, cage: i }))),
@@ -159,21 +176,44 @@ function newState(idx, keepCrew, keep) {
 }
 function shieldArc(st) {
   const g = st.gems[3];
-  if (!g || g.k !== 'mire') return SHIELD_ARC;
-  const base = Math.min(SHIELD_ARC * 1.1, SHIELD_ARC * (.38 + .12 * (g.tier - 1)) + st.ship.mass * SHIELD_ARC * .45);
+  if (!g || (g.k !== 'mire' && g.k !== 'gut')) return SHIELD_ARC;
+  const base = Math.min(SHIELD_ARC * 1.1, SHIELD_ARC * (.38 + .12 * (gTier(g) - 1)) + st.ship.mass * SHIELD_ARC * .45);
   const pod = st.ship.pod; return base * (1 - .55 * (pod ? pod.len : 0));
 }
-function podReach(st) { const g = st.gems[3]; return g ? 80 + 30 * g.tier + st.ship.mass * 50 : 0; }
+function podReach(st) { const g = st.gems[3]; return g ? 80 + 30 * gTier(g) + st.ship.mass * 50 : 0; }
+// a gem that comes back out of a station goes to the hold, or into the water beside the ship if the hold is full
+function giveBack(st, k) { if (st.hold.length < HOLD_MAX) st.hold.push(k); else st.drops.push({ id: st.nextId++, x: st.ship.x + rnd(-30, 30), y: st.ship.y + rnd(-30, 30), k, t: 0 }); }
 function fitGem(st, k, s) {
   const i = st.hold.indexOf(k); if (i < 0 || s < 0 || s > 3) return false;
-  const cur = st.gems[s];
-  if (cur && cur.k === k) { if (cur.tier >= 3) { st.events.push({ e: 'toast', m: `${GEMS[k].name} is already at full strength there` }); return false; } cur.tier++; }
-  else { if (cur) st.hold.push(cur.k); st.gems[s] = { k, tier: 1 }; }
-  st.hold.splice(i, 1);
+  const cur = st.gems[s]; let next;
+  if (!cur) next = { k, tier: 1 };
+  else if (!cur.mix) {
+    if (cur.k === k) { if (cur.tier >= 3) { st.events.push({ e: 'toast', m: `${GEMS[k].name} is already at full strength there` }); return false; } next = { k, tier: cur.tier + 1 }; }
+    else {
+      const cid = comboFor(s, cur.k, k); st.hold.splice(i, 1);
+      if (cur.tier >= 3) { giveBack(st, cur.k); next = { k: cid, tier: 3, mix: { [cur.k]: 2, [k]: 1 } }; }   // one of the three makes room
+      else next = { k: cid, tier: cur.tier + 1, mix: { [cur.k]: cur.tier, [k]: 1 } };
+      st.gems[s] = next; if (s === 3) st.ship.mass = 0;
+      st.events.push({ e: 'fit', k: cid, s, tier: next.tier, combo: true, x: st.ship.x, y: st.ship.y }); return true;
+    }
+  } else {
+    if (cur.mix[k]) { if (cur.tier >= 3) { st.events.push({ e: 'toast', m: `The ${GEMS[cur.k].name} is already at full strength there` }); return false; } const mix = Object.assign({}, cur.mix); mix[k]++; next = { k: cur.k, tier: cur.tier + 1, mix }; }
+    else {
+      // a third kind: the kind with more gems in the station comes out to make way
+      const ks = Object.keys(cur.mix), out = cur.mix[ks[0]] >= cur.mix[ks[1]] ? ks[0] : ks[1], keep = out === ks[0] ? ks[1] : ks[0];
+      st.hold.splice(i, 1); for (let z = 0; z < cur.mix[out]; z++) giveBack(st, out);
+      const cid = comboFor(s, keep, k); next = { k: cid, tier: cur.mix[keep] + 1, mix: { [keep]: cur.mix[keep], [k]: 1 } };
+      st.gems[s] = next; if (s === 3) st.ship.mass = 0;
+      st.events.push({ e: 'fit', k: cid, s, tier: next.tier, combo: true, x: st.ship.x, y: st.ship.y }); return true;
+    }
+  }
+  st.hold.splice(i, 1); st.gems[s] = next;
   if (s === 3) st.ship.mass = 0;
-  st.events.push({ e: 'fit', k, s, tier: st.gems[s].tier, x: st.ship.x, y: st.ship.y });
+  st.events.push({ e: 'fit', k: next.k, s, tier: next.tier, combo: !!next.mix, x: st.ship.x, y: st.ship.y });
   return true;
 }
+function igniteSlime(st, sl, ct) { if (!sl.nap || sl.lit) return; sl.lit = true; sl.life = sl.life0 = 1.5 + .2 * (ct || 1); sl.dps = 4 + 2 * (ct || 1); sl.spread = .09; sl.r = sl.r * 1.3; st.events.push({ e: 'ignite', x: sl.x, y: sl.y }); }
+function igniteNear(st, x, y, extra, ct) { for (const sl of st.slime) if (sl.nap && !sl.lit && dist(sl.x, sl.y, x, y) < sl.r + (extra || 0)) igniteSlime(st, sl, ct); }
 function damageEnemy(st, e, dmg, x, y) {
   if (e.mode === 'hide' || e.hp <= 0) return;
   if (e.type === 'carapace' && e.crack <= 0) dmg *= .12;          // armoured until a blocked charge cracks it
@@ -214,6 +254,21 @@ function seek(st, e, tx, ty) {
   }
   return { x: dx, y: dy };
 }
+function addWeb(st, x, y, ct) { if (solidAt(st, x, y)) return; st.webs.push({ id: st.nextId++, x, y, life: 7 + 2.5 * (ct || 1), life0: 7 + 2.5 * (ct || 1), ct: ct || 1 }); if (st.webs.length > 14) st.webs.shift(); st.events.push({ e: 'web', x, y }); }
+function addTorch(st, x, y, ct) { st.torches.push({ id: st.nextId++, x, y, life: 5 + 2 * (ct || 1), life0: 5 + 2 * (ct || 1) }); if (st.torches.length > 5) st.torches.shift(); st.events.push({ e: 'torch', x, y }); }
+function flakShards(st, b, x, y) {
+  const a0 = Math.atan2(b.vy, b.vx), n = 5 + 2 * (b.tier || 1);
+  for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * (1.1 / (n - 1)) + rnd(-.05, .05); st.bullets.push({ id: st.nextId++, x, y, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, life: .3 + .05 * (b.tier || 1), a, k: 'shard', tier: b.tier, dmg: .7 }); }
+  st.events.push({ e: 'burst', x, y, r: 30 });
+}
+// the lure: shadows nearby go for a flare lantern or a wall torch instead of the ship
+function lureFor(st, e) {
+  let best = null, bd = 330;
+  st.torches.forEach(tc => { const d = dist(tc.x, tc.y, e.x, e.y); if (d < bd) { bd = d; best = tc; } });
+  st.enemies.forEach(o => { if (o !== e && o.flare > 0) { const d = dist(o.x, o.y, e.x, e.y); if (d < bd) { bd = d; best = o; } } });
+  return best;
+}
+function lightNear(st, x, y, R) { return st.torches.some(tc => dist(tc.x, tc.y, x, y) < R) || st.enemies.some(o => o.flare > 0 && dist(o.x, o.y, x, y) < R); }
 function burst(st, x, y, R, dmg, except) {
   st.enemies.forEach(e => { if (e !== except && e.mode !== 'hide' && dist(e.x, e.y, x, y) < R + e.r) { damageEnemy(st, e, dmg, e.x, e.y); e.burn = Math.max(e.burn, .8); } });
   st.events.push({ e: 'burst', x, y, r: R });
@@ -242,15 +297,15 @@ function step(st, inputs, dt) {
     if (cm.st < 0 || cm.travel > 0) return;
     const inp = inputs[i] || { x: 0, y: 0 }, mag = Math.hypot(inp.x, inp.y);
     if (cm.st === 0) {
-      const hg = st.gems[0];
+      const hg = st.gems[0], hT = gTier(hg), dasher = hg && (hg.k === 'ember' || hg.k === 'comet');
       if (mag > .02) {
         helmHeld = true;
-        const top = SHIP_MAX * (hg && hg.k === 'ember' ? 1.1 + .08 * hg.tier : 1);
+        const top = SHIP_MAX * (dasher ? 1.1 + .08 * hT : 1);
         const want = Math.min(1, mag) * top, ux = inp.x / mag, uy = inp.y / mag;
         const k = Math.min(1, dt * SHIP_RESP);
         if (ship.dash <= 0) { ship.vx = lerp(ship.vx, ux * want, k); ship.vy = lerp(ship.vy, uy * want, k); }
-        if (hg && hg.k === 'ember' && mag > 1.18 && ship.dashCool <= 0 && ship.dash <= 0) {
-          ship.dash = DASH_T; ship.dashCool = 3.6 - .7 * (hg.tier - 1); ship.vx = ux * DASH_SPEED; ship.vy = uy * DASH_SPEED; ship.inv = Math.max(ship.inv, DASH_T + .1);
+        if (dasher && mag > 1.18 && ship.dashCool <= 0 && ship.dash <= 0) {
+          ship.dash = DASH_T; ship.dashCool = 3.6 - .7 * (hT - 1); ship.vx = ux * DASH_SPEED; ship.vy = uy * DASH_SPEED; ship.inv = Math.max(ship.inv, DASH_T + .1);
           st.events.push({ e: 'dash', x: ship.x, y: ship.y });
         }
       }
@@ -264,14 +319,17 @@ function step(st, inputs, dt) {
         L.a = lerpAngle(L.a, want, Math.min(1, dt * 14));
         L.cool -= dt;
         if (L.cool <= 0) {
-          const g = st.gems[cm.st], k = g ? g.k : '', tier = g ? g.tier : 0;
-          L.cool = k === 'metal' ? .24 : k === 'ember' ? .44 : k === 'mire' ? .2 : FIRE_INTERVAL;
+          const g = st.gems[cm.st], k = g ? g.k : '', tier = gTier(g);
+          L.cool = k === 'metal' ? .24 : k === 'ember' ? .44 : k === 'mire' ? .2 : k === 'net' ? .3 : k === 'flare' ? .9 : k === 'flak' ? .5 : FIRE_INTERVAL;
           const [sx, sy] = ST_POS[cm.st], ca = Math.cos(ship.a), sa = Math.sin(ship.a);
           const bx = ship.x + sx * ca - sy * sa, by = ship.y + sx * sa + sy * ca;
           const shot = (a, sp, life, extra) => st.bullets.push(Object.assign({ id: st.nextId++, x: bx, y: by, vx: Math.cos(a) * sp + ship.vx * .3, vy: Math.sin(a) * sp + ship.vy * .3, life, a, k, tier, dmg: 1 }, extra));
           if (k === 'metal') { const n = 3 + tier; for (let i = 0; i < n; i++) shot(L.a + (i - (n - 1) / 2) * .17 + rnd(-.04, .04), 430, .28 + .05 * tier); }
           else if (k === 'ember') shot(L.a, 390, 1.0, { dmg: 2 });
           else if (k === 'mire') shot(L.a, 390, .9);
+          else if (k === 'net') shot(L.a + rnd(-.08, .08), 330, .85, { dmg: .3 });
+          else if (k === 'flare') shot(L.a, 260, 1.5, { dmg: 1 });
+          else if (k === 'flak') shot(L.a, 390, 1.0, { dmg: 1.5 });
           else shot(L.a, BULLET_SPEED, BULLET_LIFE);
           st.events.push({ e: 'shoot', k });
         }
@@ -289,13 +347,14 @@ function step(st, inputs, dt) {
   const cap = ship.dash > 0 ? DASH_SPEED : SHIP_MAX * 1.35;
   if (sp > cap) { ship.vx *= cap / sp; ship.vy *= cap / sp; }
   {
-    const hg = st.gems[0];
-    if (hg && hg.k === 'metal' && sp > 60) { ship.chaffT -= dt; if (ship.chaffT <= 0) { ship.chaffT = 1.1 / hg.tier; const a = Math.atan2(ship.vy, ship.vx) + Math.PI; st.chunks.push({ id: st.nextId++, x: ship.x + Math.cos(a) * 34, y: ship.y + Math.sin(a) * 34, vx: Math.cos(a + rnd(-.5, .5)) * 40, vy: Math.sin(a + rnd(-.5, .5)) * 40, life: 6 + 2 * hg.tier, dmg: hg.tier >= 3 ? 3 : 2 }); if (st.chunks.length > 30) st.chunks.shift(); } }
-    if (hg && hg.k === 'mire' && sp > 40) { ship.slimeT -= dt; if (ship.slimeT <= 0) { ship.slimeT = .16; const L0 = 2.2 + .6 * hg.tier; st.slime.push({ id: st.nextId++, x: ship.x - ship.vx * .08, y: ship.y - ship.vy * .08, life: L0, life0: L0, r: 24 + 3 * hg.tier, dps: .5 + .4 * hg.tier }); if (st.slime.length > 40) st.slime.shift(); } }
+    const hg = st.gems[0], hT = gTier(hg), hk = hg ? hg.k : '';
+    if ((hk === 'metal' || hk === 'caltrops') && sp > 60) { ship.chaffT -= dt; if (ship.chaffT <= 0) { ship.chaffT = (hk === 'caltrops' ? .9 : 1.1) / hT; const a = Math.atan2(ship.vy, ship.vx) + Math.PI; st.chunks.push({ id: st.nextId++, x: ship.x + Math.cos(a) * 34, y: ship.y + Math.sin(a) * 34, vx: Math.cos(a + rnd(-.5, .5)) * 40, vy: Math.sin(a + rnd(-.5, .5)) * 40, life: hk === 'caltrops' ? 9 : 6 + 2 * hT, dmg: hk === 'caltrops' ? .5 : hT >= 3 ? 3 : 2, barb: hk === 'caltrops' ? hT : 0 }); if (st.chunks.length > 30) st.chunks.shift(); } }
+    if ((hk === 'mire' || hk === 'napalm') && sp > 40) { ship.slimeT -= dt; if (ship.slimeT <= 0) { ship.slimeT = .16; const nap = hk === 'napalm', L0 = nap ? 3.4 + .8 * hT : 2.2 + .6 * hT; st.slime.push({ id: st.nextId++, x: ship.x - ship.vx * .08, y: ship.y - ship.vy * .08, life: L0, life0: L0, r: 24 + 3 * hT, dps: nap ? 0 : .5 + .4 * hT, nap, ct: hT }); if (st.slime.length > 40) st.slime.shift(); } }
     if (ship.dash > 0) {
-      const hg2 = st.gems[0], dmg = (1.5 + .5 * (hg2 ? hg2.tier : 1)) * dt / DASH_T;
+      const dmg = (1.5 + .5 * (hg ? hT : 1)) * dt / DASH_T;
       st.enemies.forEach(e => { if (e.type !== 'boss' && dist(e.x, e.y, ship.x, ship.y) < SHIP_R + e.r + 14) { damageEnemy(st, e, dmg); e.burn = Math.max(e.burn, 1.5); } });
       st.events.push({ e: 'trail', x: ship.x, y: ship.y });
+      if (hk === 'comet') { ship.chaffT -= dt; if (ship.chaffT <= 0) { ship.chaffT = .06; st.chunks.push({ id: st.nextId++, x: ship.x - ship.vx * .03, y: ship.y - ship.vy * .03, vx: rnd(-30, 30), vy: rnd(-30, 30), life: 2.6 + .6 * hT, dmg: 1.2 + .4 * hT, hot: true }); if (st.chunks.length > 30) st.chunks.shift(); } igniteNear(st, ship.x, ship.y, 20, hT); }
     }
   }
   ship.x += ship.vx * dt; ship.y += ship.vy * dt;
@@ -314,11 +373,19 @@ function step(st, inputs, dt) {
   for (let i = st.bullets.length - 1; i >= 0; i--) {
     const b = st.bullets[i];
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-    if (b.life <= 0 || solidAt(st, b.x, b.y)) { if (b.life > 0) { st.events.push({ e: 'spark', x: b.x, y: b.y }); if (b.k === 'ember') burst(st, b.x, b.y, 70 + 22 * b.tier, 2, null); } st.bullets.splice(i, 1); continue; }
+    if (b.k === 'ember' || b.k === 'flak' || b.k === 'flare') igniteNear(st, b.x, b.y, 4, b.tier);
+    if (b.life <= 0 || solidAt(st, b.x, b.y)) {
+      const px = b.x - b.vx * dt * 1.5, py = b.y - b.vy * dt * 1.5;
+      if (b.life > 0) { st.events.push({ e: 'spark', x: b.x, y: b.y }); if (b.k === 'ember') burst(st, b.x, b.y, 70 + 22 * b.tier, 2, null); }
+      if (b.k === 'net') addWeb(st, px, py, b.tier);
+      else if (b.k === 'flare') addTorch(st, px, py, b.tier);
+      else if (b.k === 'flak') flakShards(st, b, px, py);
+      st.bullets.splice(i, 1); continue;
+    }
     let used = false;
     for (const e of st.enemies) {
       if (e.mode === 'hide') continue;
-      if (dist(b.x, b.y, e.x, e.y) < e.r + (b.k === 'ember' ? 16 : 5)) {
+      if (dist(b.x, b.y, e.x, e.y) < e.r + (b.k === 'ember' ? 16 : (b.k === 'flak' || b.k === 'flare') ? 14 : b.k === 'net' ? 10 : 5)) {
         if (e.type === 'carapace' && e.crack <= 0) {
           const behind = (b.vx * Math.cos(e.face) + b.vy * Math.sin(e.face)) / (Math.hypot(b.vx, b.vy) || 1) > .55;
           if (behind) { e.crack = .001; damageEnemy(st, e, (b.dmg || 1) * .8, b.x, b.y); e.crack = 0; } else st.events.push({ e: 'clank', x: b.x, y: b.y });
@@ -326,6 +393,9 @@ function step(st, inputs, dt) {
         }
         damageEnemy(st, e, b.dmg || 1, b.x, b.y); e.vx += b.vx * .08; e.vy += b.vy * .08;
         if (b.k === 'ember') burst(st, b.x, b.y, 70 + 22 * b.tier, 2, e);
+        else if (b.k === 'net') { addWeb(st, e.x, e.y, b.tier); e.stuck = Math.max(e.stuck || 0, .4); }
+        else if (b.k === 'flare') { if (e.type === 'boss' || e.type === 'carapace' || e.type === 'siphon' || e.type === 'whirl') addTorch(st, b.x, b.y, b.tier); else { e.flare = 3.5 + b.tier; e.flareCt = b.tier; st.events.push({ e: 'lantern', x: e.x, y: e.y }); } }
+        else if (b.k === 'flak') { flakShards(st, b, b.x, b.y); e.burn = Math.max(e.burn, 1); }
         else if (b.k === 'mire') { const R = 100 + 30 * b.tier; st.enemies.forEach(o => { if (o !== e && o.mode !== 'hide' && dist(o.x, o.y, e.x, e.y) < R) { o.slow = Math.max(o.slow, 2.2); if (b.tier >= 3) damageEnemy(st, o, 1); } }); e.slow = Math.max(e.slow, 2.5 + .5 * b.tier); st.events.push({ e: 'glob', x: b.x, y: b.y, r: R }); }
         used = true; break;
       }
@@ -337,7 +407,7 @@ function step(st, inputs, dt) {
     });
     if (!used) lv.beacons.forEach((bc, k) => {
       if (used || (st.beacon[k] >= 1 && !bc.timed) || dist(b.x, b.y, bc.x, bc.y) > BEACON_R + 4) return;
-      st.beacon[k] = Math.min(1, st.beacon[k] + (b.k === 'ember' ? .4 : bc.timed ? .1 : BEACON_HIT)); used = true; st.events.push({ e: 'spark', x: b.x, y: b.y });
+      st.beacon[k] = Math.min(1, st.beacon[k] + ((b.k === 'ember' || b.k === 'flak' || b.k === 'flare') ? .4 : bc.timed ? .1 : b.k === 'shard' ? .03 : BEACON_HIT)); used = true; st.events.push({ e: 'spark', x: b.x, y: b.y });
       if (bc.timed) return;
       if (st.beacon[k] >= 1) {
         st.events.push({ e: 'beacon', x: bc.x, y: bc.y });
@@ -356,20 +426,65 @@ function step(st, inputs, dt) {
   };
   const hunters = st.enemies.filter(e => e.type === 'hunter');
   const followers = st.ff.filter(f => f.st === 1);
-  const sg = st.gems[3], sgk = sg ? sg.k : '', sgt = sg ? sg.tier : 0, arc = shieldArc(st);
+  const sg = st.gems[3], sgk = sg ? sg.k : '', sgt = gTier(sg), arc = shieldArc(st);
   ship.mass = Math.max(0, ship.mass - dt * .03);
   const shipSpeed = Math.hypot(ship.vx, ship.vy);
   // metal chunks and slime
   for (let i = st.chunks.length - 1; i >= 0; i--) {
     const c = st.chunks[i]; c.life -= dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= .96; c.vy *= .96;
     if (c.life <= 0 || solidAt(st, c.x, c.y)) { st.chunks.splice(i, 1); continue; }
+    if (c.hot) igniteNear(st, c.x, c.y, 6, 1);
     const hit = st.enemies.find(e => e.mode !== 'hide' && e.type !== 'boss' && dist(e.x, e.y, c.x, c.y) < e.r + 8);
-    if (hit) { damageEnemy(st, hit, c.dmg, c.x, c.y); if (c.dmg >= 3) { const a = Math.atan2(hit.y - c.y, hit.x - c.x); hit.vx += Math.cos(a) * 260; hit.vy += Math.sin(a) * 260; hit.stun = Math.max(hit.stun, .5); } st.events.push({ e: 'chunk', x: c.x, y: c.y }); st.chunks.splice(i, 1); }
+    if (hit) {
+      damageEnemy(st, hit, c.dmg, c.x, c.y);
+      if (c.barb) { hit.barb = Math.max(hit.barb || 0, 4 + 1.5 * c.barb); hit.barbCt = c.barb; }
+      if (c.hot) hit.burn = Math.max(hit.burn, 1.6);
+      if (c.dmg >= 3) { const a = Math.atan2(hit.y - c.y, hit.x - c.x); hit.vx += Math.cos(a) * 260; hit.vy += Math.sin(a) * 260; hit.stun = Math.max(hit.stun, .5); }
+      st.events.push({ e: 'chunk', x: c.x, y: c.y }); st.chunks.splice(i, 1);
+    }
   }
-  for (let i = st.slime.length - 1; i >= 0; i--) { const sl = st.slime[i]; sl.life -= dt; if (sl.life <= 0) st.slime.splice(i, 1); }
-  const eatable = e => sgk === 'mire' && e.mode !== 'hide' && e.hp > 0 && e.eng <= 0 && (e.type === 'wisp' || e.type === 'hunter' || (e.type === 'magpie' && sgt >= 2) || (e.type === 'spitter' && sgt >= 3));
+  for (let i = st.slime.length - 1; i >= 0; i--) {
+    const sl = st.slime[i]; sl.life -= dt; if (sl.life <= 0) { st.slime.splice(i, 1); continue; }
+    if (sl.lit && sl.spread > 0) { sl.spread -= dt; if (sl.spread <= 0) { sl.spread = 0; st.slime.forEach(o => { if (o.nap && !o.lit && dist(o.x, o.y, sl.x, sl.y) < 62) igniteSlime(st, o, o.ct); }); } }
+  }
+  for (let i = st.webs.length - 1; i >= 0; i--) { const w = st.webs[i]; w.life -= dt; if (w.life <= 0) st.webs.splice(i, 1); }
+  for (let i = st.torches.length - 1; i >= 0; i--) { const tc = st.torches[i]; tc.life -= dt; if (tc.life <= 0) st.torches.splice(i, 1); }
+  if (st.webs.length) {
+    const W = st.webs, segD = (px, py, ax, ay, bx, by) => { const vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy || 1, u = clamp(((px - ax) * vx + (py - ay) * vy) / L2, 0, 1); return dist(px, py, ax + vx * u, ay + vy * u); };
+    st.enemies.forEach(e => {
+      if (e.mode === 'hide' || e.eng > 0 || !(e.type === 'wisp' || e.type === 'hunter' || e.type === 'spitter' || e.type === 'magpie' || e.type === 'lurker' || e.type === 'brood')) return;
+      for (let a = 0; a < W.length; a++) {
+        if (dist(W[a].x, W[a].y, e.x, e.y) < 30 + e.r * .5) { e.stuck = .2; W[a].life -= dt * 1.5; break; }
+        let held = false;
+        for (let b = a + 1; b < W.length; b++) { if (dist(W[a].x, W[a].y, W[b].x, W[b].y) > 130) continue; if (segD(e.x, e.y, W[a].x, W[a].y, W[b].x, W[b].y) < 10 + e.r * .5) { e.stuck = .2; W[a].life -= dt * .8; W[b].life -= dt * .8; held = true; break; } }
+        if (held) break;
+      }
+    });
+  }
+  const eatable = e => (sgk === 'mire' || sgk === 'gut') && e.mode !== 'hide' && e.hp > 0 && e.eng <= 0 && (e.type === 'wisp' || e.type === 'hunter' || (e.type === 'magpie' && sgt >= 2) || (e.type === 'spitter' && sgt >= 3));
   // the amoeba hunts: a pseudopod stretches out toward a shadow near the shield and drags it in, thinning the shield meanwhile
-  if (sgk === 'mire') {
+  if (sgk === 'barnacle') {
+    // the Barnacle: a spiked amoeba that patrols the shield side and bites whatever enters its strike zone
+    const dr = ship.drone || (ship.drone = { x: ship.x, y: ship.y, bite: 0 });
+    dr.bite = Math.max(0, dr.bite - dt);
+    const ta = ship.shieldA + Math.sin(st.time * 1.7) * .55; let R = SHIELD_R + 62;
+    if (solidAt(st, ship.x + Math.cos(ta) * R, ship.y + Math.sin(ta) * R)) R = SHIELD_R + 18;
+    const k = Math.min(1, dt * 7); dr.x = lerp(dr.x, ship.x + Math.cos(ta) * R, k); dr.y = lerp(dr.y, ship.y + Math.sin(ta) * R, k);
+    dr.z = 48 + 14 * sgt + 40 * ship.mass;
+    st.enemies.forEach(e => {
+      if (e.mode === 'hide' || e.hp <= 0 || e.eng > 0 || e.type === 'whirl' || (e.type === 'spore' && e.mode === 'bloom')) return;
+      const d = dist(e.x, e.y, dr.x, dr.y); if (d > dr.z + e.r * .5) return;
+      if (e.type === 'mine') { e.hp = 0; st.events.push({ e: 'block', x: e.x, y: e.y }); return; }
+      if (dr.bite > 0) return;
+      dr.bite = .42; const ax = (e.x - dr.x) / (d || 1), ay = (e.y - dr.y) / (d || 1);
+      const dmg = 1.2 + .6 * sgt; damageEnemy(st, e, e.type === 'boss' ? dmg * .4 : dmg, e.x, e.y);
+      if (!STATIC[e.type]) { e.vx = ax * 380; e.vy = ay * 380; e.stun = Math.max(e.stun, .4); }
+      if (e.hp <= 0) ship.mass = Math.min(1, ship.mass + .2);
+      st.events.push({ e: 'bite', x: e.x, y: e.y });
+    });
+    for (let i = st.blobs.length - 1; i >= 0; i--) { const b = st.blobs[i]; if (!b.ref && dist(b.x, b.y, dr.x, dr.y) < dr.z) { st.events.push({ e: 'block', x: b.x, y: b.y }); st.blobs.splice(i, 1); } }
+  } else ship.drone = null;
+  if (sgk === 'mire' || sgk === 'gut') {
     const pod = ship.pod || (ship.pod = { a: ship.shieldA, len: 0, tid: 0, cool: 0 });
     pod.cool = Math.max(0, pod.cool - dt);
     const reach = podReach(st), baseArc = Math.min(SHIELD_ARC * 1.1, SHIELD_ARC * (.38 + .12 * (sgt - 1)) + ship.mass * SHIELD_ARC * .45);
@@ -400,15 +515,17 @@ function step(st, inputs, dt) {
       if (!e.faded) st.events.push({ e: 'pop', x: e.x, y: e.y, big: e.type === 'boss' || e.type === 'spitter' || e.type === 'lurker' || e.type === 'carapace' || e.type === 'siphon' || e.type === 'brood' || e.type === 'mine' });
       st.ff.forEach(f => { if (f.st === 2 && f.by === e.id) { f.st = 0; f.x = e.x; f.y = e.y; f.by = -1; } });
       if (e.type === 'boss') { st.bossDead = true; st.events.push({ e: 'bossdead' }); st.shake = 1; }
-      const ks = Object.keys(GEMS);
+      const ks = GEM_KINDS;
       if (e.type === 'boss') for (let k = 0; k < 2; k++) st.drops.push({ id: st.nextId++, x: e.x + rnd(-40, 40), y: e.y + rnd(-40, 40), k: ks[Math.floor(Math.random() * 3)], t: 0 });
       else if (e.type === 'spitter' && Math.random() < .35) st.drops.push({ id: st.nextId++, x: e.x, y: e.y, k: ks[Math.floor(Math.random() * 3)], t: 0 });
       st.enemies.splice(i, 1); continue;
     }
     e.flash = Math.max(0, e.flash - dt); e.stun = Math.max(0, e.stun - dt); e.t += dt; e.wob += dt; e.mouth = Math.max(0, e.mouth - dt);
     e.slow = Math.max(0, e.slow - dt); e.burn = Math.max(0, e.burn - dt);
-    if (e.burn > 0 && e.mode !== 'hide') { e.hp -= dt * .9; if (Math.random() < dt * 6) st.events.push({ e: 'ember', x: e.x, y: e.y }); }
-    if (e.mode !== 'hide' && e.type !== 'boss') for (const sl of st.slime) { const f = sl.life / sl.life0; if (dist(sl.x, sl.y, e.x, e.y) < sl.r * (.5 + .5 * f) + e.r * .5) { e.hp -= sl.dps * f * dt; e.slow = Math.max(e.slow, .2); break; } }
+    if (e.burn > 0 && e.mode !== 'hide') { e.hp -= dt * .9; if (Math.random() < dt * 6) st.events.push({ e: 'ember', x: e.x, y: e.y }); igniteNear(st, e.x, e.y, e.r, 1); }
+    if (e.barb > 0) { e.barb -= dt; if (e.mode !== 'hide' && (e.type !== 'carapace' || e.crack > 0)) { e.hp -= (.45 + .3 * (e.barbCt || 1)) * dt; e.slow = Math.max(e.slow, .2); } }
+    if (e.flare > 0) { e.flare -= dt; if (e.flare <= 0) { e.flare = 0; burst(st, e.x, e.y, 90 + 30 * (e.flareCt || 1), 2 + (e.flareCt || 1), null); st.events.push({ e: 'flareburst', x: e.x, y: e.y }); } }
+    if (e.mode !== 'hide' && e.type !== 'boss') for (const sl of st.slime) { const f = sl.life / sl.life0; if (dist(sl.x, sl.y, e.x, e.y) < sl.r * (.5 + .5 * f) + e.r * .5) { e.hp -= sl.dps * (sl.lit || sl.hot ? 1 : f) * dt; e.slow = Math.max(e.slow, .2); if (sl.lit || sl.hot) e.burn = Math.max(e.burn, 1); break; } }
     const dx = ship.x - e.x, dy = ship.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
     let tx = 0, ty = 0, speed = T.speed, lock = false;
     if (e.eng > 0) {
@@ -416,11 +533,25 @@ function step(st, inputs, dt) {
       e.eng += dt / (.6 - .12 * (sgt - 1)); e.stun = .2;
       const an = ship.shieldA + e.engA; const px = ship.x + Math.cos(an) * (SHIELD_R + 6), py = ship.y + Math.sin(an) * (SHIELD_R + 6);
       e.x = lerp(e.x, px, Math.min(1, dt * 6)); e.y = lerp(e.y, py, Math.min(1, dt * 6)); e.vx = e.vy = 0;
-      if (e.eng >= 1) { e.hp = 0; ship.mass = Math.min(1, ship.mass + .14); st.events.push({ e: 'eat', x: e.x, y: e.y }); }
+      if (e.eng >= 1) {
+        e.hp = 0; ship.mass = Math.min(1, ship.mass + .14); st.events.push({ e: 'eat', x: e.x, y: e.y });
+        if (sgk === 'gut') {
+          let tgt = null, bd = 1e9; st.enemies.forEach(o => { if (o === e || o.mode === 'hide' || o.hp <= 0 || o.eng > 0) return; const dd = dist(o.x, o.y, ship.x, ship.y); if (dd < bd) { bd = dd; tgt = o; } });
+          const ta = tgt ? Math.atan2(tgt.y - e.y, tgt.x - e.x) : an;
+          st.blobs.push({ id: st.nextId++, x: ship.x + Math.cos(an) * (SHIELD_R + 14), y: ship.y + Math.sin(an) * (SHIELD_R + 14), vx: Math.cos(ta) * 320, vy: Math.sin(ta) * 320, life: 3, ref: sgt, hot: true });
+          st.events.push({ e: 'spitfire', x: e.x, y: e.y });
+        }
+      }
       continue;
     }
     if (e.slow > 0) speed *= .45;
-    if (e.stun <= 0) {
+    const lure = (e.type === 'wisp' || e.type === 'hunter' || e.type === 'magpie') && e.stun <= 0 && (st.torches.length || st.enemies.some(o => o.flare > 0)) ? lureFor(st, e) : null;
+    if (lure) {
+      // drawn to the light like a moth: circle it, forget the ship
+      const ld = dist(lure.x, lure.y, e.x, e.y), s = seek(st, e, lure.x, lure.y), w = ld < 60 ? 1 : .35;
+      tx = s.x * (ld < 40 ? 0 : 1) - s.y * w; ty = s.y * (ld < 40 ? 0 : 1) + s.x * w; speed = Math.min(speed, 200);
+      if (e.mode === 'dive') e.mode = 'circle';
+    } else if (e.stun <= 0) {
       if (e.type === 'wisp') {
         const w = Math.sin(e.wob * 1.6) * .5; const s = seek(st, e, ship.x, ship.y); tx = s.x - s.y * w; ty = s.y + s.x * w;
       } else if (e.type === 'hunter') {
@@ -555,13 +686,14 @@ function step(st, inputs, dt) {
         else if (e.mode === 'bloom') {
           e.lungeT += dt; e.v = e.lungeT < 10 ? 420 * (e.lungeT / 10) : e.lungeT < 16 ? 420 : Math.max(0, 420 * (1 - (e.lungeT - 16) / 3));
           if (e.lungeT > 19) { e.hp = 0; e.faded = true; }
-          if (d < e.v) { e.drain = (e.drain || 0) - dt; if (e.drain <= 0) { e.drain = 2.4; hurtShip(st, ux, uy, 0); } }
+          if (d < e.v && !lightNear(st, ship.x, ship.y, 230)) { e.drain = (e.drain || 0) - dt; if (e.drain <= 0) { e.drain = 2.4; hurtShip(st, ux, uy, 0); } }
         }
       }
     }
     if (e.mode === 'hide' || e.type === 'whirl' || e.type === 'barnacle' || e.type === 'husk' || (e.type === 'spore' && e.mode === 'bloom')) continue;
     const k = Math.min(1, dt * (lock ? 12 : (e.type === 'hunter' || e.type === 'magpie') ? 4 : 2.2));
     e.vx = lerp(e.vx, tx * speed, k); e.vy = lerp(e.vy, ty * speed, k);
+    if (e.stuck > 0) { e.stuck -= dt; e.vx *= .04; e.vy *= .04; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; }
     e.x += e.vx * dt; e.y += e.vy * dt;
     if (!STATIC[e.type] && e.type !== 'mine' && e.type !== 'spore') { const cu = curAt(st, e.x, e.y); if (cu) { e.x += cu[0] * CUR_SPEED * .5 * dt; e.y += cu[1] * CUR_SPEED * .5 * dt; } }
     const h = collide(st, e, e.r * .8);
@@ -578,7 +710,7 @@ function step(st, inputs, dt) {
         e.x = ship.x + ax * (SHIELD_R + e.r + 4); e.y = ship.y + ay * (SHIELD_R + e.r + 4);
         e.vx = ax * 260; e.vy = ay * 260; e.stun = .7;
         if (e.type !== 'boss') e.hp -= .5;
-        if (sgk === 'metal') { const ram = .6 + .5 * sgt + shipSpeed / SHIP_MAX * (1 + .6 * sgt); damageEnemy(st, e, e.type === 'boss' ? ram * .4 : ram, ship.x + ax * SHIELD_R, ship.y + ay * SHIELD_R); e.vx = ax * 360; e.vy = ay * 360; st.events.push({ e: 'spike', x: ship.x + ax * SHIELD_R, y: ship.y + ay * SHIELD_R }); }
+        if (sgk === 'metal' || sgk === 'forge') { const ram = .6 + .5 * sgt + shipSpeed / SHIP_MAX * (1 + .6 * sgt); damageEnemy(st, e, e.type === 'boss' ? ram * .4 : ram, ship.x + ax * SHIELD_R, ship.y + ay * SHIELD_R); e.vx = ax * 360; e.vy = ay * 360; st.events.push({ e: 'spike', x: ship.x + ax * SHIELD_R, y: ship.y + ay * SHIELD_R }); if (sgk === 'forge') { burst(st, e.x, e.y, 55 + 25 * sgt, .8 + .4 * sgt, e); e.burn = Math.max(e.burn, 1.5 + .5 * sgt); } }
         else if (sgk === 'ember') { damageEnemy(st, e, .4 * sgt, e.x, e.y); e.burn = Math.max(e.burn, 1.2 + .6 * sgt); }
         if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return';
         st.events.push({ e: 'block', x: ship.x + ax * SHIELD_R, y: ship.y + ay * SHIELD_R });
@@ -613,12 +745,14 @@ function step(st, inputs, dt) {
       // a reflected shot homes in on the nearest shadow
       let tgt = null, bd = 1e9; st.enemies.forEach(e => { if (e.mode === 'hide') return; const dd = dist(e.x, e.y, b.x, b.y); if (dd < bd) { bd = dd; tgt = e; } });
       if (tgt) { const sp = Math.hypot(b.vx, b.vy) || 300, cur = Math.atan2(b.vy, b.vx), want = Math.atan2(tgt.y - b.y, tgt.x - b.x), turn = (1.5 + 1.5 * b.ref) * dt, na = cur + clamp(adiff(want, cur), -turn, turn); b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; }
-      const hit = st.enemies.find(e => e.mode !== 'hide' && dist(e.x, e.y, b.x, b.y) < e.r + 7); if (hit) { damageEnemy(st, hit, 1 + .5 * b.ref, b.x, b.y); hit.burn = Math.max(hit.burn, 1); st.blobs.splice(i, 1); continue; } }
+      if (b.hot) igniteNear(st, b.x, b.y, 6, b.ref);
+      const hit = st.enemies.find(e => e.mode !== 'hide' && e.eng <= 0 && dist(e.x, e.y, b.x, b.y) < e.r + 7); if (hit) { damageEnemy(st, hit, 1 + .5 * b.ref, b.x, b.y); hit.burn = Math.max(hit.burn, 1); if (b.hot) burst(st, b.x, b.y, 55 + 20 * b.ref, 1.2, hit); st.blobs.splice(i, 1); continue; } }
     else if (shielded(b.x, b.y, 8)) {
       const an = Math.atan2(b.y - ship.y, b.x - ship.x);
       if (sgk === 'ember') { let tgt = null, bd = 1e9; st.enemies.forEach(e => { if (e.mode === 'hide') return; const dd = dist(e.x, e.y, b.x, b.y); if (dd < bd) { bd = dd; tgt = e; } }); const ta = tgt ? Math.atan2(tgt.y - b.y, tgt.x - b.x) : an; b.vx = Math.cos(ta) * 300; b.vy = Math.sin(ta) * 300; b.ref = sgt; b.life = 3; b.x = ship.x + Math.cos(an) * (SHIELD_R + 12); b.y = ship.y + Math.sin(an) * (SHIELD_R + 12); st.events.push({ e: 'mirror', x: b.x, y: b.y }); continue; }
       if (sgk === 'metal') { const nx = Math.cos(an), ny = Math.sin(an), dot = b.vx * nx + b.vy * ny; b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny; b.x = ship.x + nx * (SHIELD_R + 12); b.y = ship.y + ny * (SHIELD_R + 12); b.life = Math.min(b.life, 1.2); b.ref = 0.0001; st.events.push({ e: 'block', x: b.x, y: b.y }); continue; }
-      if (sgk === 'mire') ship.mass = Math.max(0, ship.mass - .22);
+      if (sgk === 'forge') { st.slime.push({ id: st.nextId++, x: b.x, y: b.y, life: 2.6, life0: 2.6, r: 24 + 4 * sgt, dps: 1.4 + .5 * sgt, hot: true }); if (st.slime.length > 40) st.slime.shift(); st.events.push({ e: 'slag', x: b.x, y: b.y }); st.blobs.splice(i, 1); continue; }
+      if (sgk === 'mire' || sgk === 'gut') ship.mass = Math.max(0, ship.mass - .22);
       st.events.push({ e: 'block', x: b.x, y: b.y }); st.blobs.splice(i, 1); continue;
     }
     if (dist(b.x, b.y, ship.x, ship.y) < SHIP_R + 7) { hurtShip(st, 0, 0, 0); st.blobs.splice(i, 1); }
@@ -628,7 +762,7 @@ function step(st, inputs, dt) {
   if (ship.light <= 0) {
     st.events.push({ e: 'dark' });
     ship.x = st.cp.x; ship.y = st.cp.y; ship.vx = ship.vy = 0; ship.light = LIGHT_MAX; ship.inv = 2.5; ship.regen = 0;
-    st.blobs.length = 0; st.bullets.length = 0; st.queue.length = 0; st.chunks.length = 0; st.slime.length = 0; ship.mass = 0; ship.dash = 0;
+    st.blobs.length = 0; st.bullets.length = 0; st.queue.length = 0; st.chunks.length = 0; st.slime.length = 0; st.webs.length = 0; st.torches.length = 0; ship.drone = null; ship.mass = 0; ship.dash = 0;
     st.enemies = st.enemies.filter(e => STATIC[e.type] || (e.type === 'magpie' && st.ff.some(f => f.st === 2 && f.by === e.id)));
     st.enemies.forEach(e => { if (STATIC[e.type]) { e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; e.tx = undefined; if (e.type === 'lurker') { e.mode = 'hide'; e.cool = 3; } if (e.type === 'carapace' || e.type === 'brood') { e.mode = 'sleep'; e.crack = 0; } if (e.type === 'siphon') { e.mode = 'closed'; e.cool = 5; e.v = 0; } if (e.type === 'boss') { e.mode = ''; e.exposed = 0; e.v = 5; } } });
     st.ambientT = 10;
@@ -693,13 +827,14 @@ function snapshot(st) {
   const s = st.ship;
   return {
     t: 's', idx: st.idx, ph: st.phase, ct: r1(st.completeT), it: r1(st.introT), tm: r2(st.time),
-    sh: [r1(s.x), r1(s.y), r2(s.a), r1(s.vx), r1(s.vy), r2(s.shieldA), r2(s.lan[0].a), r2(s.lan[1].a), s.light, r2(s.inv), r2(s.mass), r2(s.dash), r2(shieldArc(st)), r2(s.pod ? s.pod.a : 0), r2(s.pod ? s.pod.len : 0), r1(podReach(st))],
-    gm: st.gems.map(g => g ? [g.k, g.tier] : 0), hd: st.hold.slice(), gt: st.gemTaken.map(b => b ? 1 : 0).join(''),
-    dp: st.drops.map(d => [d.id, r1(d.x), r1(d.y), d.k]), ck: st.chunks.map(c => [c.id, r1(c.x), r1(c.y)]), sl: st.slime.map(z => [z.id, r1(z.x), r1(z.y), r1(z.r), r2(z.life / z.life0)]),
+    sh: [r1(s.x), r1(s.y), r2(s.a), r1(s.vx), r1(s.vy), r2(s.shieldA), r2(s.lan[0].a), r2(s.lan[1].a), s.light, r2(s.inv), r2(s.mass), r2(s.dash), r2(shieldArc(st)), r2(s.pod ? s.pod.a : 0), r2(s.pod ? s.pod.len : 0), r1(podReach(st)), r1(s.drone ? s.drone.x : 0), r1(s.drone ? s.drone.y : 0), r1(s.drone ? s.drone.z : 0)],
+    gm: st.gems.map(g => g ? [g.k, g.tier, g.mix || 0] : 0), hd: st.hold.slice(), gt: st.gemTaken.map(b => b ? 1 : 0).join(''),
+    dp: st.drops.map(d => [d.id, r1(d.x), r1(d.y), d.k]), ck: st.chunks.map(c => [c.id, r1(c.x), r1(c.y), c.hot ? 1 : c.barb ? 2 : 0]), sl: st.slime.map(z => [z.id, r1(z.x), r1(z.y), r1(z.r), r2(z.life / z.life0), z.hot ? 2 : z.lit ? 3 : z.nap ? 1 : 0]),
+    wb: st.webs.map(w => [w.id, r1(w.x), r1(w.y), r2(w.life / w.life0)]), tc: st.torches.map(z => [z.id, r1(z.x), r1(z.y), r2(z.life / z.life0)]),
     cr: st.crew.map(c => [c.st, r2(c.travel)]),
     bl: st.bullets.map(b => [b.id, r1(b.x), r1(b.y), r2(b.a), b.k || '']),
     bb: st.blobs.map(b => [b.id, r1(b.x), r1(b.y), b.ref ? 1 : 0, b.goo ? 1 : 0]),
-    en: st.enemies.map(e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.hp / ETYPES[e.type].hp), e.flash > 0 ? 1 : 0, r2(e.mouth || 0), r2(e.t), e.mode || '', r2(e.eng || 0), e.slow > 0 ? 1 : 0, e.burn > 0 ? 1 : 0, r2(e.face || 0), r1(e.v || 0), e.crack > 0 ? 1 : 0, e.exposed > 0 ? 1 : 0]),
+    en: st.enemies.map(e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.hp / ETYPES[e.type].hp), e.flash > 0 ? 1 : 0, r2(e.mouth || 0), r2(e.t), e.mode || '', r2(e.eng || 0), e.slow > 0 ? 1 : 0, e.burn > 0 ? 1 : 0, r2(e.face || 0), r1(e.v || 0), e.crack > 0 ? 1 : 0, e.exposed > 0 ? 1 : 0, e.barb > 0 ? 1 : 0, e.stuck > 0 ? 1 : 0, r1(e.flare || 0)]),
     cg: st.cages.map(c => c.open ? -1 : r2(c.hp / 6)), ms: st.moss.map(t => t <= 0 ? 1 : 0),
     ff: st.ff.map(f => [r1(f.x), r1(f.y), f.st]),
     cp: st.cps.map(b => b ? 1 : 0).join(''), bc: st.beacon.map(r2), dr: ['u', 'v', 't', 'o'].map(g => st.doorOpen[g] ? 1 : 0),
@@ -875,6 +1010,10 @@ const audio = {
   grab() { this.tone(300, .25, 'sine', .04, 0, 120); },
   eat() { this.tone(140, .35, 'sine', .06, 0, 70); this.noise(.25, .03, 400); this.tone(880, .15, 'sine', .02, .2); },
   clank() { this.tone(2600, .05, 'square', .02, 0, 1200); },
+  combo() { [0, .09, .18].forEach((w, i) => this.tone(520 + i * 160, .25, 'triangle', .045, w)); this.tone(1040, .5, 'sine', .03, .3); },
+  ignite() { this.noise(.3, .05, 1600); this.tone(180, .25, 'sawtooth', .03, 0, 60); },
+  web() { this.tone(900, .08, 'sine', .025, 0, 1500); },
+  torch() { this.tone(660, .3, 'triangle', .035, 0, 990); this.noise(.2, .02, 3000); },
   cage() { this.noise(.4, .06, 2200); this.tone(330, .4, 'triangle', .04, 0, 110); },
   beep() { [0, .4, .8, 1.2, 1.6, 2, 2.3, 2.6, 2.8, 3].forEach(w => this.tone(1400, .08, 'square', .03, w)); },
   crack() { this.noise(.35, .08, 900); this.tone(220, .4, 'sawtooth', .05, 0, 80); },
@@ -1229,13 +1368,34 @@ function render(v, now, dt) {
   });
   (v.slime || []).forEach(z => {
     const a = clamp(z.life, 0, 1), rr = z.r * (.5 + .5 * a);
-    ctx.globalAlpha = a * .55; ctx.fillStyle = '#5ad94a'; blobPath(ctx, z.x, z.y, rr, t * .3, z.id, 4); ctx.fill();
-    ctx.globalAlpha = a * .25; ctx.fillStyle = '#c6ffb0'; ctx.beginPath(); ctx.arc(z.x - z.r * .3, z.y - z.r * .3, z.r * .3, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+    if (z.lit || z.hot) {
+      const fl = .8 + .2 * Math.sin(t * 23 + z.id);
+      ctx.globalCompositeOperation = 'lighter'; glow(ctx, z.x, z.y, rr * 2.2, '255,140,50', .55 * a * fl); ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = a * .8; ctx.fillStyle = z.hot ? '#ff6a30' : '#ff9a3c'; blobPath(ctx, z.x, z.y, rr, t * 2.5, z.id, 5); ctx.fill();
+      ctx.globalAlpha = a * .9; ctx.fillStyle = '#fff1c0'; blobPath(ctx, z.x, z.y - 4 * fl, rr * .45, t * 4, z.id, 3); ctx.fill(); ctx.globalAlpha = 1; return;
+    }
+    ctx.globalAlpha = a * .55; ctx.fillStyle = z.nap ? '#9ab83a' : '#5ad94a'; blobPath(ctx, z.x, z.y, rr, t * .3, z.id, 4); ctx.fill();
+    ctx.globalAlpha = a * .25; ctx.fillStyle = z.nap ? '#e8ff9a' : '#c6ffb0'; ctx.beginPath(); ctx.arc(z.x - z.r * .3, z.y - z.r * .3, z.r * .3, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+  });
+  (v.webs || []).forEach((w, i) => {
+    const a = .4 + .6 * clamp(w.life, 0, 1);
+    for (let j = i + 1; j < v.webs.length; j++) { const o = v.webs[j]; if (dist(w.x, w.y, o.x, o.y) > 130) continue; ctx.strokeStyle = `rgba(200,255,225,${.4 * a})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(w.x, w.y); ctx.quadraticCurveTo((w.x + o.x) / 2 + Math.sin(t * 2 + i) * 4, (w.y + o.y) / 2 + 6, o.x, o.y); ctx.stroke(); }
+    ctx.globalCompositeOperation = 'lighter'; glow(ctx, w.x, w.y, 26, '168,240,208', .25 * a); ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(170,240,200,${.75 * a})`; blobPath(ctx, w.x, w.y, 9, t * 1.5, w.id, 4); ctx.fill();
+    for (let k = 0; k < 4; k++) { const an = k / 4 * TAU + w.id; ctx.strokeStyle = `rgba(200,255,225,${.5 * a})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(w.x + Math.cos(an) * 9, w.y + Math.sin(an) * 9); ctx.lineTo(w.x + Math.cos(an) * 22, w.y + Math.sin(an) * 22); ctx.stroke(); }
+  });
+  (v.torches || []).forEach(z => {
+    const a = clamp(z.life * 3, 0, 1), fl = .85 + .15 * Math.sin(t * 17 + z.id);
+    ctx.globalCompositeOperation = 'lighter'; glow(ctx, z.x, z.y, 110 * fl, '255,210,110', .55 * a); ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(255,236,170,${a})`; blobPath(ctx, z.x, z.y - 5 * fl, 9, t * 5, z.id, 3); ctx.fill();
+    ctx.fillStyle = `rgba(255,180,80,${.8 * a})`; ctx.beginPath(); ctx.arc(z.x, z.y + 3, 5, 0, TAU); ctx.fill();
   });
   lv.gems.forEach((gm, i) => { if (!v.gemTaken || !v.gemTaken[i]) drawGem(ctx, gm.x, gm.y, gm.k, t, true); });
   (v.drops || []).forEach(d => drawGem(ctx, d.x, d.y, d.k, t, false));
   (v.chunks || []).forEach(c => {
-    ctx.fillStyle = '#b9c2d6'; ctx.strokeStyle = '#eef2ff'; ctx.lineWidth = 1; ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.id * 1.3 + t * 2);
+    if (c.hot) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, c.x, c.y, 22, '255,150,60', .6 + .2 * Math.sin(t * 20 + c.id)); ctx.globalCompositeOperation = 'source-over'; }
+    if (c.barb) { ctx.globalAlpha = .35; ctx.fillStyle = '#5ad94a'; blobPath(ctx, c.x, c.y, 11, t * .5, c.id, 4); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.fillStyle = c.hot ? '#ffb070' : c.barb ? '#9fe0b0' : '#b9c2d6'; ctx.strokeStyle = c.hot ? '#fff1d0' : '#eef2ff'; ctx.lineWidth = 1; ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.id * 1.3 + t * 2);
     ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(5, -6); ctx.lineTo(7, 3); ctx.lineTo(-2, 6); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
   });
   v.blobs.forEach(b => {
@@ -1245,24 +1405,44 @@ function render(v, now, dt) {
     if (b.goo) { blobPath(ctx, b.x, b.y, 13, t * 2, b.x, 4); ctx.fill(); ctx.stroke(); for (let k = 0; k < 3; k++) { ctx.fillStyle = '#0d0419'; ctx.beginPath(); ctx.arc(b.x + Math.cos(t * 3 + k * 2.1) * 6, b.y + Math.sin(t * 3 + k * 2.1) * 6, 2.5, 0, TAU); ctx.fill(); } }
     else { ctx.beginPath(); ctx.arc(b.x, b.y, 7, 0, TAU); ctx.fill(); ctx.stroke(); }
   });
-  v.enemies.forEach(e => drawEnemy(ctx, e, t, s.x, s.y));
+  v.enemies.forEach(e => {
+    if (e.flare > 0) { const fl = .8 + .2 * Math.sin(t * 15); ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, 120 * fl, '255,224,138', .6); ctx.globalCompositeOperation = 'source-over'; }
+    drawEnemy(ctx, e, t, s.x, s.y);
+    if (e.flare > 0) { ctx.fillStyle = `rgba(255,240,190,${.7 + .3 * Math.sin(t * 15)})`; ctx.beginPath(); ctx.arc(e.x, e.y - e.r - 6, 4, 0, TAU); ctx.fill(); if (e.flare < 1) { ctx.strokeStyle = `rgba(255,120,60,${.5 + .5 * Math.sin(t * 30)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 8, 0, TAU); ctx.stroke(); } }
+    if (e.barb) { ctx.strokeStyle = '#d6dcea'; ctx.lineWidth = 2; for (let k = 0; k < 3; k++) { const an = k * 2.1 + e.id; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(an) * e.r * .6, e.y + Math.sin(an) * e.r * .6); ctx.lineTo(e.x + Math.cos(an) * (e.r + 7), e.y + Math.sin(an) * (e.r + 7)); ctx.stroke(); } }
+    if (e.stuck) { ctx.strokeStyle = 'rgba(200,255,225,0.6)'; ctx.lineWidth = 1; for (let k = 0; k < 5; k++) { const an = k / 5 * TAU + t * .5; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(an) * e.r * .8, e.y + Math.sin(an) * e.r * .8); ctx.lineTo(e.x + Math.cos(an + .4) * (e.r + 16), e.y + Math.sin(an + .4) * (e.r + 16)); ctx.stroke(); } }
+  });
   ctx.lineCap = 'round';
   v.bullets.forEach(b => {
     if (b.k === 'metal') { ctx.fillStyle = '#e6ebf7'; ctx.beginPath(); ctx.arc(b.x, b.y, 2.6, 0, TAU); ctx.fill(); return; }
+    if (b.k === 'shard') { ctx.strokeStyle = '#fff1d0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(b.a) * 9, b.y - Math.sin(b.a) * 9); ctx.stroke(); return; }
+    if (b.k === 'flak') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 28, '255,170,80', .9); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff1d0'; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); ctx.fillStyle = '#d6dcea'; for (let k = 0; k < 4; k++) { const an = k / 4 * TAU + t * 8; ctx.beginPath(); ctx.arc(b.x + Math.cos(an) * 7, b.y + Math.sin(an) * 7, 1.8, 0, TAU); ctx.fill(); } return; }
+    if (b.k === 'flare') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 40, '255,224,138', .9); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff8dc'; blobPath(ctx, b.x, b.y, 6, t * 3, b.x, 3); ctx.fill(); return; }
+    if (b.k === 'net') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 14, '168,240,208', .6); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#c8f5de'; blobPath(ctx, b.x, b.y, 5, t * 3, b.x, 4); ctx.fill(); return; }
     if (b.k === 'ember') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 26, '255,154,60', .9); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff1d0'; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); return; }
     if (b.k === 'mire') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 14, '141,255,106', .7); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#c6ffb0'; blobPath(ctx, b.x, b.y, 4.5, t * 3, b.x, 3); ctx.fill(); return; }
     ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 12, '255,210,122', .7); ctx.globalCompositeOperation = 'source-over';
     ctx.strokeStyle = '#fff2b8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(b.a) * 16, b.y - Math.sin(b.a) * 16); ctx.stroke();
   });
   ctx.globalCompositeOperation = 'lighter'; glow(ctx, s.x, s.y, 230, '255,200,120', .2); ctx.globalCompositeOperation = 'source-over';
+  if (s.drone) {
+    const d = s.drone, z = d.z || 60;
+    ctx.strokeStyle = `rgba(184,240,200,${.25 + .1 * Math.sin(t * 4)})`; ctx.lineWidth = 1.5; ctx.setLineDash([4, 8]); ctx.lineDashOffset = -t * 30; ctx.beginPath(); ctx.arc(d.x, d.y, z, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(141,255,106,0.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(s.x + (d.x - s.x) * .45, s.y + (d.y - s.y) * .45); ctx.quadraticCurveTo((s.x + d.x) / 2 + Math.sin(t * 5) * 6, (s.y + d.y) / 2, d.x, d.y); ctx.stroke();
+    ctx.globalCompositeOperation = 'lighter'; glow(ctx, d.x, d.y, 34, '141,255,106', .5); ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#e6ebf7'; for (let i = 0; i < 8; i++) { const an = i / 8 * TAU + t * 1.2; ctx.beginPath(); ctx.moveTo(d.x + Math.cos(an - .18) * 12, d.y + Math.sin(an - .18) * 12); ctx.lineTo(d.x + Math.cos(an) * 22, d.y + Math.sin(an) * 22); ctx.lineTo(d.x + Math.cos(an + .18) * 12, d.y + Math.sin(an + .18) * 12); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = 'rgba(120,230,90,.9)'; blobPath(ctx, d.x, d.y, 13 + 3 * (s.mass || 0), t * 2, 7, 5); ctx.fill(); ctx.strokeStyle = 'rgba(220,255,200,.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+    eyes(ctx, d.x, d.y - 2, 4, 0, 2, '#10300a');
+  }
   {
-    const manned = v.crew.some(cm => cm.st === 3 && cm.travel <= 0), gm = v.gems && v.gems[3], k = gm ? gm.k : '', arc = s.arc || SHIELD_ARC;
+    const manned = v.crew.some(cm => cm.st === 3 && cm.travel <= 0), gm = v.gems && v.gems[3], gk = gm ? gm.k : '', arc = s.arc || SHIELD_ARC;
+    const k = gk === 'gut' ? 'mire' : gk === 'forge' ? 'metal' : gk === 'barnacle' ? '' : gk, hot = gk === 'gut' || gk === 'forge', gtier = gTier(gm);
     const a0 = s.shieldA - arc / 2, a1 = s.shieldA + arc / 2;
     if (k === 'mire') {
       // the amoeba: a wobbling blob hugging the shield arc, fatter with mass
-      const thick = 14 + 10 * (s.mass || 0) + 3 * gm.tier;
-      ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(141,255,106,${manned ? .35 : .2})`; ctx.lineWidth = thick + 10; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(s.x, s.y, SHIELD_R, a0, a1); ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = manned ? 'rgba(120,230,90,.85)' : 'rgba(120,230,90,.55)'; ctx.beginPath();
+      const thick = 14 + 10 * (s.mass || 0) + 3 * gtier;
+      ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = hot ? `rgba(255,196,106,${manned ? .4 : .22})` : `rgba(141,255,106,${manned ? .35 : .2})`; ctx.lineWidth = thick + 10; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(s.x, s.y, SHIELD_R, a0, a1); ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = hot ? (manned ? 'rgba(230,170,70,.85)' : 'rgba(230,170,70,.55)') : manned ? 'rgba(120,230,90,.85)' : 'rgba(120,230,90,.55)'; ctx.beginPath();
       const N = 22; for (let i = 0; i <= N; i++) { const a = a0 + (a1 - a0) * i / N, rr = SHIELD_R + thick / 2 + Math.sin(a * 7 + t * 6) * 3 * (1 + s.mass); ctx.lineTo(s.x + Math.cos(a) * rr, s.y + Math.sin(a) * rr); }
       for (let i = N; i >= 0; i--) { const a = a0 + (a1 - a0) * i / N, rr = SHIELD_R - thick / 2 + Math.sin(a * 5 - t * 4) * 2; ctx.lineTo(s.x + Math.cos(a) * rr, s.y + Math.sin(a) * rr); }
       ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(220,255,200,.8)'; ctx.lineWidth = 1.5; ctx.stroke();
@@ -1284,7 +1464,8 @@ function render(v, now, dt) {
       ctx.strokeStyle = `rgba(${rgb},${manned ? .35 : .18})`; ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(s.x, s.y, SHIELD_R, a0, a1); ctx.stroke();
       ctx.globalCompositeOperation = 'source-over';
       ctx.strokeStyle = manned ? (k === 'metal' ? '#f1f4fb' : k === 'ember' ? '#ffd9a8' : '#c9fffa') : `rgba(${rgb},0.6)`; ctx.lineWidth = k === 'ember' ? 5 : 4; ctx.beginPath(); ctx.arc(s.x, s.y, SHIELD_R, a0, a1); ctx.stroke();
-      if (k === 'metal') { const n = 4 + 2 * gm.tier; ctx.fillStyle = '#e6ebf7'; for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (i + .5) / n, L = 10 + 3 * gm.tier; ctx.beginPath(); ctx.moveTo(s.x + Math.cos(a - .06) * SHIELD_R, s.y + Math.sin(a - .06) * SHIELD_R); ctx.lineTo(s.x + Math.cos(a) * (SHIELD_R + L), s.y + Math.sin(a) * (SHIELD_R + L)); ctx.lineTo(s.x + Math.cos(a + .06) * SHIELD_R, s.y + Math.sin(a + .06) * SHIELD_R); ctx.closePath(); ctx.fill(); } }
+      if (hot) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, s.x + Math.cos(s.shieldA) * SHIELD_R, s.y + Math.sin(s.shieldA) * SHIELD_R, 60, '255,120,50', .35 + .15 * Math.sin(t * 11)); ctx.globalCompositeOperation = 'source-over'; }
+      if (k === 'metal') { const n = 4 + 2 * gtier; ctx.fillStyle = hot ? '#ffb08a' : '#e6ebf7'; for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (i + .5) / n, L = 10 + 3 * gtier; ctx.beginPath(); ctx.moveTo(s.x + Math.cos(a - .06) * SHIELD_R, s.y + Math.sin(a - .06) * SHIELD_R); ctx.lineTo(s.x + Math.cos(a) * (SHIELD_R + L), s.y + Math.sin(a) * (SHIELD_R + L)); ctx.lineTo(s.x + Math.cos(a + .06) * SHIELD_R, s.y + Math.sin(a + .06) * SHIELD_R); ctx.closePath(); ctx.fill(); } }
       if (k === 'ember') { ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,220,160,${.3 + .2 * Math.sin(t * 9)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.x, s.y, SHIELD_R + 7, a0, a1); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
     }
   }
@@ -1316,7 +1497,11 @@ function render(v, now, dt) {
   v.enemies.forEach(e => { if (e.type === 'siphon' && e.v > .3) glow(dctx, e.x, e.y, 200 * e.v, '0,0,0', .8); if (e.type === 'spore') glow(dctx, e.x, e.y, 80, '0,0,0', .7); });
   glow(dctx, lv.nestC.x, lv.nestC.y, v.nestOpen ? 300 : 170, '0,0,0', .9);
   v.ff.forEach(f => { if (f.st !== 1) glow(dctx, f.x, f.y, 70, '0,0,0', .8); });
-  v.bullets.forEach(b => glow(dctx, b.x, b.y, b.k === 'ember' ? 90 : 40, '0,0,0', .8));
+  v.bullets.forEach(b => glow(dctx, b.x, b.y, (b.k === 'ember' || b.k === 'flak') ? 90 : b.k === 'flare' ? 120 : 40, '0,0,0', .8));
+  (v.torches || []).forEach(z => glow(dctx, z.x, z.y, 240, '0,0,0', .85));
+  v.enemies.forEach(e => { if (e.flare > 0) glow(dctx, e.x, e.y, 240, '0,0,0', .85); });
+  (v.slime || []).forEach(z => { if (z.lit || z.hot) glow(dctx, z.x, z.y, 70, '0,0,0', .7); });
+  if (s.drone) glow(dctx, s.drone.x, s.drone.y, 70, '0,0,0', .6);
   lv.gems.forEach((gm, i) => { if (!v.gemTaken || !v.gemTaken[i]) glow(dctx, gm.x, gm.y, 110, '0,0,0', .85); });
   (v.drops || []).forEach(d => glow(dctx, d.x, d.y, 80, '0,0,0', .8));
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(dark, 0, 0);
@@ -1353,7 +1538,7 @@ function render(v, now, dt) {
     if (st === 0) {
       const mag = clamp((dist(shipScreen.x, shipScreen.y, touch.x, touch.y) - 24) / 170, 0, 1.3); ctx.fillStyle = `rgba(${col},0.6)`; ctx.beginPath(); ctx.arc(touch.x, touch.y, 3 + Math.min(1, mag) * 9, 0, TAU); ctx.fill();
       const hg = v.gems && v.gems[0];
-      if (hg && hg.k === 'ember') { ctx.strokeStyle = `rgba(255,154,60,${mag > 1.18 ? .9 : .35})`; ctx.lineWidth = 2; ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.arc(shipScreen.x, shipScreen.y, 24 + 170 * 1.18, 0, TAU); ctx.stroke(); ctx.setLineDash([]); if (s.dashCool > 0 && mag > 1.18) { ctx.fillStyle = 'rgba(255,220,170,.8)'; ctx.font = '600 11px -apple-system, "Segoe UI", Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('dash in ' + s.dashCool.toFixed(1), touch.x, touch.y - 20); } }
+      if (hg && (hg.k === 'ember' || hg.k === 'comet')) { ctx.strokeStyle = `rgba(255,154,60,${mag > 1.18 ? .9 : .35})`; ctx.lineWidth = 2; ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.arc(shipScreen.x, shipScreen.y, 24 + 170 * 1.18, 0, TAU); ctx.stroke(); ctx.setLineDash([]); if (s.dashCool > 0 && mag > 1.18) { ctx.fillStyle = 'rgba(255,220,170,.8)'; ctx.font = '600 11px -apple-system, "Segoe UI", Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('dash in ' + s.dashCool.toFixed(1), touch.x, touch.y - 20); } }
     }
   }
   drawMini(v);
@@ -1489,7 +1674,7 @@ function updateHud(v) {
     b.classList.toggle('mine', mine); b.classList.toggle('partner', partner); b.classList.toggle('travel', mine && v.crew[me].travel > 0);
     b.classList.toggle('fit', !!armed);
     const gm = v.gems && v.gems[st], dot = b.querySelector('.gemdot');
-    if (dot) { dot.classList.toggle('on', !!gm); if (gm) { dot.style.setProperty('--g', GEMS[gm.k].col); dot.dataset.t = gm.tier > 1 ? '×' + gm.tier : ''; } }
+    if (dot) { dot.classList.toggle('on', !!gm); if (gm) { dot.style.setProperty('--g', GEMS[gm.k].col); dot.dataset.t = gm.mix ? GEMS[gm.k].name + (gm.tier > 2 ? ' II' : '') : gm.tier > 1 ? '×' + gm.tier : ''; } }
   });
 }
 
@@ -1577,7 +1762,19 @@ function handleEvents(evs) {
       case 'regen': audio.regen(); break;
       case 'toast': toast(ev.m); break;
       case 'gem': audio.gem(); toast(`${GEMS[ev.k].name} gem in the hold — tap it, then a station`, 3000); spawnParticles(ev.x, ev.y, GEMS[ev.k].col, 18, 90, 2, 1); break;
-      case 'fit': audio.fit(ev.tier); toast(`${GEMS[ev.k].name} ${['', 'I', 'II', 'III'][ev.tier]} fitted to the ${STATIONS[ev.s].toLowerCase()}`, 2600); spawnParticles(ev.x, ev.y, GEMS[ev.k].col, 24, 120, 2, 1); break;
+      case 'fit':
+        audio.fit(ev.tier); spawnParticles(ev.x, ev.y, GEMS[ev.k].col, 24, 120, 2, 1);
+        if (ev.combo) { const c = COMBOS[ev.k], [p1, p2] = c.pair.split('+'); audio.combo(); toast(`${GEMS[p1].name} + ${GEMS[p2].name}: the ${c.name}${ev.tier > 2 ? ' II' : ''} on the ${STATIONS[ev.s].toLowerCase()} — ${c.desc}`, 5200); }
+        else toast(`${GEMS[ev.k].name} ${['', 'I', 'II', 'III'][ev.tier]} fitted to the ${STATIONS[ev.s].toLowerCase()}`, 2600);
+        break;
+      case 'ignite': audio.ignite(); spawnParticles(ev.x, ev.y, '#ff9a3c', 10, 90, 2.2, .6); break;
+      case 'slag': audio.ignite(); spawnParticles(ev.x, ev.y, '#ff6a30', 10, 80, 2, .6); break;
+      case 'web': audio.web(); spawnParticles(ev.x, ev.y, '#c8f5de', 8, 60, 1.6, .6); break;
+      case 'torch': audio.torch(); spawnParticles(ev.x, ev.y, '#ffe08a', 14, 70, 2, .9); break;
+      case 'lantern': audio.torch(); toast('Lantern lit — the shadows will go for it', 2200); break;
+      case 'flareburst': audio.crack(); break;
+      case 'bite': audio.spike(); spawnParticles(ev.x, ev.y, '#b8f0c8', 8, 110, 1.8, .5); break;
+      case 'spitfire': audio.spike(); spawnParticles(ev.x, ev.y, '#ffc46a', 12, 100, 2, .6); break;
       case 'dash': audio.dash(); break;
       case 'trail': spawnParticles(ev.x, ev.y, '#ff9a3c', 3, 60, 2.5, .5); break;
       case 'burst': audio.burst(); spawnParticles(ev.x, ev.y, '#ffb060', 22, 170, 2.5, .7); break;
@@ -1657,23 +1854,25 @@ function guestView(now) {
   const Ab = byId(A.bl), Ae = byId(A.en), Abb = byId(A.bb);
   return {
     lv: remote.lv, idx: L.idx, phase: L.ph, completeT: L.ct, introT: L.it, time: lerp(A.tm, B.tm, u), shake: L.sk, hurtT: L.ht, nestOpen: !!L.no, bossDead: !!L.bd,
-    ship: { x: lerp(A.sh[0], B.sh[0], u), y: lerp(A.sh[1], B.sh[1], u), a: lerpAngle(A.sh[2], B.sh[2], u), vx: B.sh[3], vy: B.sh[4], shieldA: lerpAngle(A.sh[5], B.sh[5], u), lan: [lerpAngle(A.sh[6], B.sh[6], u), lerpAngle(A.sh[7], B.sh[7], u)], light: L.sh[8], inv: L.sh[9], mass: L.sh[10], dash: L.sh[11], arc: L.sh[12], podA: L.sh[13], podLen: L.sh[14], reach: L.sh[15], dashCool: 0 },
-    gems: (L.gm || []).map(g => g ? { k: g[0], tier: g[1] } : null), hold: L.hd || [], gemTaken: [...(L.gt || '')].map(c => c === '1'),
-    drops: (L.dp || []).map(d => ({ id: d[0], x: d[1], y: d[2], k: d[3] })), chunks: (L.ck || []).map(c => ({ id: c[0], x: c[1], y: c[2] })), slime: (L.sl || []).map(z => ({ id: z[0], x: z[1], y: z[2], r: z[3], life: z[4] })),
+    ship: { x: lerp(A.sh[0], B.sh[0], u), y: lerp(A.sh[1], B.sh[1], u), a: lerpAngle(A.sh[2], B.sh[2], u), vx: B.sh[3], vy: B.sh[4], shieldA: lerpAngle(A.sh[5], B.sh[5], u), lan: [lerpAngle(A.sh[6], B.sh[6], u), lerpAngle(A.sh[7], B.sh[7], u)], light: L.sh[8], inv: L.sh[9], mass: L.sh[10], dash: L.sh[11], arc: L.sh[12], podA: L.sh[13], podLen: L.sh[14], reach: L.sh[15], dashCool: 0, drone: L.sh[18] > 0 ? { x: lerp(A.sh[16] || L.sh[16], L.sh[16], u), y: lerp(A.sh[17] || L.sh[17], L.sh[17], u), z: L.sh[18] } : null },
+    gems: (L.gm || []).map(g => g ? { k: g[0], tier: g[1], mix: g[2] || undefined } : null), hold: L.hd || [], gemTaken: [...(L.gt || '')].map(c => c === '1'),
+    drops: (L.dp || []).map(d => ({ id: d[0], x: d[1], y: d[2], k: d[3] })), chunks: (L.ck || []).map(c => ({ id: c[0], x: c[1], y: c[2], hot: c[3] === 1, barb: c[3] === 2 })), slime: (L.sl || []).map(z => ({ id: z[0], x: z[1], y: z[2], r: z[3], life: z[4], nap: z[5] === 1, hot: z[5] === 2, lit: z[5] === 3 })),
+    webs: (L.wb || []).map(w => ({ id: w[0], x: w[1], y: w[2], life: w[3] })), torches: (L.tc || []).map(z => ({ id: z[0], x: z[1], y: z[2], life: z[3] })),
     crew: L.cr.map((c, i) => ({ st: c[0], travel: c[1], from: (A.cr[i] && A.cr[i][0] !== c[0]) ? A.cr[i][0] : undefined })),
     bullets: B.bl.map(x => { const p = Ab.get(x[0]); return { x: p ? lerp(p[1], x[1], u) : x[1], y: p ? lerp(p[2], x[2], u) : x[2], a: x[3], k: x[4] }; }),
     blobs: B.bb.map(x => { const p = Abb.get(x[0]); return { x: p ? lerp(p[1], x[1], u) : x[1], y: p ? lerp(p[2], x[2], u) : x[2], ref: x[3], goo: x[4] }; }),
     cages: (L.cg || []).map(c => ({ open: c < 0, hpf: c < 0 ? 0 : c })), moss: (L.ms || []).map(m => !!m),
-    enemies: B.en.map(x => { const p = Ae.get(x[0]); return { id: x[0], type: x[1], x: p ? lerp(p[2], x[2], u) : x[2], y: p ? lerp(p[3], x[3], u) : x[3], hpf: x[4], flash: x[5], mouth: x[6], t: x[7], mode: x[8], eng: x[9], slow: x[10], burn: x[11], face: x[12], v: x[13], crack: x[14], exposed: x[15], r: ETYPES[x[1]].r, vx: p ? x[2] - p[2] : 0, vy: p ? x[3] - p[3] : 0 }; }),
+    enemies: B.en.map(x => { const p = Ae.get(x[0]); return { id: x[0], type: x[1], x: p ? lerp(p[2], x[2], u) : x[2], y: p ? lerp(p[3], x[3], u) : x[3], hpf: x[4], flash: x[5], mouth: x[6], t: x[7], mode: x[8], eng: x[9], slow: x[10], burn: x[11], face: x[12], v: x[13], crack: x[14], exposed: x[15], barb: x[16], stuck: x[17], flare: x[18], r: ETYPES[x[1]].r, vx: p ? x[2] - p[2] : 0, vy: p ? x[3] - p[3] : 0 }; }),
     ff: B.ff.map((x, i) => ({ x: A.ff[i] ? lerp(A.ff[i][0], x[0], u) : x[0], y: A.ff[i] ? lerp(A.ff[i][1], x[1], u) : x[1], st: x[2] })),
     cps: [...L.cp].map(c => c === '1'), beacon: L.bc, doorOpen: { u: !!L.dr[0], v: !!L.dr[1], t: !!L.dr[2], o: !!L.dr[3] },
   };
 }
 function hostView(st) {
   return { lv: st.lv, idx: st.idx, phase: st.phase, completeT: st.completeT, introT: st.introT, time: st.time, shake: st.shake, hurtT: st.hurtT, nestOpen: st.nestOpen, bossDead: st.bossDead,
-    ship: { x: st.ship.x, y: st.ship.y, a: st.ship.a, vx: st.ship.vx, vy: st.ship.vy, shieldA: st.ship.shieldA, lan: [st.ship.lan[0].a, st.ship.lan[1].a], light: st.ship.light, inv: st.ship.inv, mass: st.ship.mass, dash: st.ship.dash, dashCool: st.ship.dashCool, arc: shieldArc(st), podA: st.ship.pod ? st.ship.pod.a : 0, podLen: st.ship.pod ? st.ship.pod.len : 0, reach: podReach(st) },
-    crew: st.crew, bullets: st.bullets, blobs: st.blobs, gems: st.gems, hold: st.hold, gemTaken: st.gemTaken, drops: st.drops, chunks: st.chunks, slime: st.slime.map(z => ({ id: z.id, x: z.x, y: z.y, r: z.r, life: z.life / z.life0 })),
-    enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / ETYPES[e.type].hp, flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, eng: e.eng, slow: e.slow > 0, burn: e.burn > 0, face: e.face, v: e.v || 0, crack: e.crack > 0, exposed: e.exposed > 0, r: e.r, vx: e.vx, vy: e.vy })),
+    ship: { x: st.ship.x, y: st.ship.y, a: st.ship.a, vx: st.ship.vx, vy: st.ship.vy, shieldA: st.ship.shieldA, lan: [st.ship.lan[0].a, st.ship.lan[1].a], light: st.ship.light, inv: st.ship.inv, mass: st.ship.mass, dash: st.ship.dash, dashCool: st.ship.dashCool, arc: shieldArc(st), podA: st.ship.pod ? st.ship.pod.a : 0, podLen: st.ship.pod ? st.ship.pod.len : 0, reach: podReach(st), drone: st.ship.drone },
+    crew: st.crew, bullets: st.bullets, blobs: st.blobs, gems: st.gems, hold: st.hold, gemTaken: st.gemTaken, drops: st.drops, chunks: st.chunks, slime: st.slime.map(z => ({ id: z.id, x: z.x, y: z.y, r: z.r, life: z.life / z.life0, nap: z.nap, hot: z.hot, lit: z.lit })),
+    webs: st.webs.map(w => ({ id: w.id, x: w.x, y: w.y, life: w.life / w.life0 })), torches: st.torches.map(z => ({ id: z.id, x: z.x, y: z.y, life: z.life / z.life0 })),
+    enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / ETYPES[e.type].hp, flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, eng: e.eng, slow: e.slow > 0, burn: e.burn > 0, face: e.face, v: e.v || 0, crack: e.crack > 0, exposed: e.exposed > 0, barb: e.barb > 0, stuck: e.stuck > 0, flare: e.flare || 0, r: e.r, vx: e.vx, vy: e.vy })),
     cages: st.cages.map(c => ({ open: c.open, hpf: c.hp / 6 })), moss: st.moss.map(t => t <= 0),
     ff: st.ff, cps: st.cps, beacon: st.beacon, doorOpen: st.doorOpen };
 }
