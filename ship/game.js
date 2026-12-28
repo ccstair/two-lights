@@ -13,7 +13,16 @@ const LIGHT_MAX = 5, REGEN_EVERY = 14, INVUL = 1.4;
 const FF_PICK_R = 85, CP_R = 95, WAVE_R = 230, BEACON_R = 24, BEACON_HIT = 0.07;
 const SNAP_MS = 50, INPUT_MS = 33;
 const PEER_PREFIX = 'lantern-ship-v3-';
-const SAVE_KEY = 'ls-save-v1', SLOTS = 3, WALL_HURT = 195;
+const SAVE_KEY = 'ls-save-v2', SLOTS = 3, WALL_HURT = 195;
+const DOOR_GROUPS = ['u', 'v', 't', 'x', 'y', 'z', 'o', 'j'], TIMED = { o: 1, j: 1 }, DOOR_CH = 'UVTXYZOJ';
+// the guardians: one per world, each a bigger, meaner cousin of a shadow you have already met
+const BOSS_DEF = {
+  queen:  { name: 'the Hollow Mother', r: 54, hp: 55,  look: 'brood' },
+  king:   { name: 'the Shell King',    r: 50, hp: 75,  look: 'carapace' },
+  mother: { name: 'the Siren Mother',  r: 62, hp: 95,  look: 'siphon' },
+  dark:   { name: 'the Big Dark',      r: 72, hp: 90,  look: 'boss' },
+  dark2:  { name: 'the Big Dark',      r: 78, hp: 150, look: 'boss' },
+};
 const GEMS = { metal: { name: 'Metal', col: '#d6dcea', rgb: '214,220,234' }, ember: { name: 'Ember', col: '#ff9a3c', rgb: '255,154,60' }, mire: { name: 'Amoeba', col: '#8dff6a', rgb: '141,255,106' } };
 const GEM_CH = { M: 'metal', E: 'ember', A: 'mire' };
 const GEM_KINDS = ['metal', 'ember', 'mire'];
@@ -73,7 +82,7 @@ function parseLevel(idx) {
   const def = LEVELS[idx];
   const grid = def.map.map(r => [...r]);
   const rows = grid.length, cols = grid[0].length;
-  const lv = { idx, name: def.name, hint: def.hint, grid, rows, cols, W: cols * CELL, H: rows * CELL,
+  const lv = { idx, name: def.name, hint: def.hint, act: def.act || '', bossKind: def.boss || 'dark', dim: !!def.dim, cageGuards: def.cageGuards || 3, grid, rows, cols, W: cols * CELL, H: rows * CELL,
     start: null, nest: [], fireflies: [], checkpoints: [], waves: [], lurkers: [], beacons: [], doors: [], gems: [], boss: null, open: [], cages: [], moss: [], statics: [], spores: [], cur: new Map(), curCells: [] };
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const ch = grid[r][c], x = (c + .5) * CELL, y = (r + .5) * CELL;
@@ -82,12 +91,13 @@ function parseLevel(idx) {
       case 'S': lv.start = { x, y }; break;
       case 'N': lv.nest.push({ c, r }); break;
       case 'f': lv.fireflies.push({ x, y }); break;
+      case 'g': lv.fireflies.push({ x, y, heart: true }); break;
       case 'c': lv.checkpoints.push({ x, y }); break;
       case 'w': case 'b': case 'p': case 'm': lv.waves.push({ x, y, type: ch }); break;
       case 'L': lv.lurkers.push({ x, y }); break;
-      case 'u': case 'v': case 't': lv.beacons.push({ x, y, g: ch }); break;
-      case 'o': lv.beacons.push({ x, y, g: 'o', timed: true }); break;
-      case 'U': case 'V': case 'T': case 'O': lv.doors.push({ c, r, g: ch.toLowerCase() }); break;
+      case 'u': case 'v': case 't': case 'x': case 'y': case 'z': lv.beacons.push({ x, y, g: ch }); break;
+      case 'o': case 'j': lv.beacons.push({ x, y, g: ch, timed: true }); break;
+      case 'U': case 'V': case 'T': case 'X': case 'Y': case 'Z': case 'O': case 'J': lv.doors.push({ c, r, g: ch.toLowerCase() }); break;
       case '<': case '>': case '^': case '_': lv.cur.set(r * cols + c, CUR_DIRS[ch]); lv.curCells.push({ c, r, d: CUR_DIRS[ch] }); break;
       case 'F': lv.cages.push({ x, y }); break;
       case 'h': lv.moss.push({ x, y }); break;
@@ -106,7 +116,7 @@ function isSolid(st, c, r) {
   if (c < 0 || r < 0 || c >= lv.cols || r >= lv.rows) return true;
   const ch = lv.grid[r][c];
   if (ch === '#') return true;
-  if (ch === 'U' || ch === 'V' || ch === 'T' || ch === 'O') return !st.doorOpen[ch.toLowerCase()];
+  if (DOOR_CH.includes(ch)) return !st.doorOpen[ch.toLowerCase()];
   return false;
 }
 const curAt = (st, x, y) => st.lv.cur.get(Math.floor(y / CELL) * st.lv.cols + Math.floor(x / CELL)) || null;
@@ -152,13 +162,15 @@ function newState(idx, keepCrew, keep) {
     drops: [], chunks: [], slime: [], webs: [], torches: [], gemTaken: lv.gems.map(() => false),
     crew: keepCrew || [{ st: 0, travel: 0 }, { st: 1, travel: 0 }],
     bullets: [], blobs: [], enemies: [], queue: [],
-    ff: lv.fireflies.map((f, i) => ({ id: i, x: f.x, y: f.y, st: 0, ph: Math.random() * TAU, by: -1 })).concat(lv.cages.map((c, i) => ({ id: 100 + i, x: c.x, y: c.y, st: 3, ph: Math.random() * TAU, by: -1, cage: i }))),
+    ff: lv.fireflies.map((f, i) => ({ id: i, x: f.x, y: f.y, st: 0, ph: Math.random() * TAU, by: -1, heart: !!f.heart })).concat(lv.cages.map((c, i) => ({ id: 100 + i, x: c.x, y: c.y, st: 3, ph: Math.random() * TAU, by: -1, cage: i }))),
     cages: lv.cages.map(() => ({ hp: 6, open: false })), moss: lv.moss.map(() => 0), spores: lv.spores.map(() => false),
     cps: lv.checkpoints.map(() => false), cp: { x: lv.start.x, y: lv.start.y },
-    waves: lv.waves.map(() => false), beacon: lv.beacons.map(() => 0), doorOpen: { u: false, v: false, t: false, o: false },
-    bossSpawned: false, bossDead: !lv.boss, nestOpen: false,
+    waves: lv.waves.map(() => false), beacon: lv.beacons.map(() => 0), doorOpen: Object.fromEntries(DOOR_GROUPS.map(g => [g, false])),
+    bossSpawned: false, bossDead: !lv.boss, nestOpen: false, dim: lv.dim, dark1: false, said: {}, cues: [],
     ambientT: 8, shake: 0, hurtT: 0, events: [],
   };
+  if (lv.dim) st.ship.light = 2;
+  cueStory(st, 'start');
   lv.lurkers.forEach(l => { const e = spawnEnemy(st, 'lurker', l.x, l.y); e.mode = 'hide'; e.cool = 1; });
   lv.statics.forEach(sd => { const e = spawnEnemy(st, sd.type, sd.x, sd.y); e.husky = !!sd.husky; e.mode = sd.type === 'carapace' || sd.type === 'brood' ? 'sleep' : sd.type === 'siphon' ? 'closed' : ''; e.cool = sd.type === 'siphon' ? 4 : rnd(1, 2); e.face = -Math.PI / 2; });
   if (keep.resume && keep.resume.idx === idx) {
@@ -227,8 +239,8 @@ function igniteSlime(st, sl, ct) { if (!sl.nap || sl.lit) return; sl.lit = true;
 function igniteNear(st, x, y, extra, ct) { for (const sl of st.slime) if (sl.nap && !sl.lit && dist(sl.x, sl.y, x, y) < sl.r + (extra || 0)) igniteSlime(st, sl, ct); }
 function damageEnemy(st, e, dmg, x, y) {
   if (e.mode === 'hide' || e.hp <= 0) return;
-  if (e.type === 'carapace' && e.crack <= 0) dmg *= .12;          // armoured until a blocked charge cracks it
-  if (e.type === 'siphon' && e.mode !== 'open') dmg *= .25;       // tough while the maw is shut
+  if ((e.type === 'carapace' || e.variant === 'king') && e.crack <= 0) dmg *= .12;          // armoured until a blocked charge cracks it
+  if ((e.type === 'siphon' || e.variant === 'mother') && e.mode !== 'open') dmg *= .25;       // tough while the maw is shut
   if (e.type === 'spore' && e.mode === 'bloom') return;            // too late once it has bloomed
   if (e.type === 'boss' && e.exposed > 0) dmg *= 3;
   e.hp -= dmg; e.flash = .14;
@@ -244,6 +256,12 @@ function spawnEnemy(st, type, x, y) {
 function spawnRing(st, type, n, delay) { for (let i = 0; i < n; i++) st.queue.push({ type, t: delay * i }); }
 function pickSpawnPoint(st, minD = 500, maxD = 820) {
   const { ship, lv } = st; let best = null;
+  for (let i = 0; i < 60; i++) {
+    const a = Math.random() * TAU, d = rnd(minD, maxD), p = [ship.x + Math.cos(a) * d, ship.y + Math.sin(a) * d];
+    if (p[0] < CELL || p[1] < CELL || p[0] > lv.W - CELL || p[1] > lv.H - CELL) continue;
+    if (solidAt(st, p[0], p[1]) || solidAt(st, p[0] + 30, p[1]) || solidAt(st, p[0] - 30, p[1]) || solidAt(st, p[0], p[1] + 30) || solidAt(st, p[0], p[1] - 30)) continue;
+    return p;
+  }
   for (let i = 0; i < 40; i++) {
     const p = lv.open[Math.floor(Math.random() * lv.open.length)];
     if (solidAt(st, p[0], p[1])) continue;
@@ -280,6 +298,84 @@ function lureFor(st, e) {
   return best;
 }
 function lightNear(st, x, y, R) { return st.torches.some(tc => dist(tc.x, tc.y, x, y) < R) || st.enemies.some(o => o.flare > 0 && dist(o.x, o.y, x, y) < R); }
+/* ------------------------------------------------------------------ the story */
+// Three voices on the radio: the Keeper of the last lighthouse, Pip the first firefly who rides in the lantern, and the Dark.
+const SCRIPT = {
+  w1a: ['keeper', "Lantern Ship, this is the Keeper. The lights of the Deep went out one by one. Yours is the last still moving."],
+  w1b: ['pip', "And I'm Pip! First firefly aboard. The others scattered into the caves when the Dark came."],
+  w1c: ['keeper', "Five caves open off this field. Bring every firefly home and the nest will carry you deeper."],
+  w1d: ['pip', "We're one small ship, Keeper."], w1e: ['keeper', "One small ship is how every light starts."],
+  f1: ['pip', "There's one! Hold still, little one… got her. She's shaking."],
+  heart1: ['pip', "That's the heart of this cave. Nothing left in here but echoes."],
+  heart2: ['keeper', "Cave cleared. Mark it on the chart and move on."],
+  heart3: ['pip', "Another one safe. I can feel the lantern getting warmer."],
+  half: ['keeper', "Halfway. The Dark will have noticed you by now."],
+  all1: ['keeper', "That's every firefly in the Shallows. Now listen: something is coming up from below."],
+  boss_queen: ['pip', "A Hollow Mother… the Dark's first brood. Her children burst out of that goo!"],
+  queenp2: ['keeper', "She's wounded and angry. Hunters now. Keep the shield between you and them."],
+  dead_queen: ['keeper', "First of its brood. It will send worse."], dead_queen2: ['pip', "Let it. The nest is open!"],
+  dark_first: ['keeper', "The lantern went out. You're back at the crystal. Breathe. Then go again."],
+  nest: ['keeper', "The nest is open. Fly home, both of you."],
+  w2a: ['keeper', "The Warrens. Honeycomb tunnels, barnacles on the rock, doors that close behind you."],
+  w2b: ['dark', "…two little lights, in my halls. Come deeper. I have so much room."],
+  w2c: ['pip', "Did you hear that?"], w2d: ['keeper', "I heard it. It wants you afraid. Fly anyway."],
+  f2: ['pip', "Got one. She says the big one down here has a shell like a mountain."],
+  all2: ['keeper', "All of them. Now the Shell King comes, and he cannot be shot."],
+  boss_king: ['keeper', "Armour front and back. Let him charge, meet it with the shield, then shoot the crack."],
+  king_crack: ['pip', "The shell split! Lights, now, now, now!"],
+  kingp2: ['pip', "He's calling hunters! Helm, keep us off the rock. Shield, hold!"],
+  dead_king: ['keeper', "The shell is broken. That took both of you."], dead_king2: ['pip', "Everything does."],
+  w3a: ['keeper', "Undertow. The currents carry you where they like. Lean into them, don't fight them."],
+  w3b: ['pip', "There's a hum in the water. Like something singing underneath us."],
+  w3c: ['dark', "The Siren Mother keeps my gate. Sing with her, little lights."],
+  f3: ['pip', "One more aboard. She won't stop looking at the dark water."],
+  all3: ['keeper', "Every firefly. Her lair is by the nest. She only bleeds while her maw is open."],
+  boss_mother: ['pip', "She's pulling us in! Helm, fight it! Lights, hit her while she's open!"],
+  motherp2: ['keeper', "She's spitting now. Shield up between pulls. You're nearly through."],
+  theft1: ['pip', "She's gone! Keeper, we did it, the gate's—"],
+  theft2: ['dark', "Thank you. You gathered them so neatly."],
+  theft3: ['pip', "It's got me— Keeper, it's got all of us—"],
+  theft4: ['dark', "Keep your little ember. Come and find them in the Night Sea. If you can see."],
+  theft5: ['keeper', "Lantern Ship? Lantern Ship, answer me."],
+  theft6: ['keeper', "…Two lights left. Then two lights is what we have. Get up."],
+  w4a: ['keeper', "I can barely see your lamp from here. It took the fireflies and most of your light with them."],
+  w4b: ['keeper', "A lantern is not the light. You two are. Shoot the cages, hunt the moss, keep moving."],
+  w4c: ['dark', "So dim. So brave. Come closer. I'll warm you."],
+  f4: ['pip', "…is that you? I knew you'd come. The others are in cages all over this sea."],
+  all4: ['keeper', "That's all of them back aboard. And it's here. It came for them."],
+  boss_dark: ['dark', "Mine. You carry them so I don't have to."],
+  darkp2: ['keeper', "It's rearing. Block the charge! When it reels, give it everything!"],
+  flee1: ['dark', "…not yet. Not here."], flee2: ['pip', "It's running! And look, the lantern—"],
+  flee3: ['keeper', "Your light's back. Now you know where it lives. Go and end it."],
+  w5a: ['keeper', "The Heart of the Dark. Every shadow it ever made is in there."],
+  w5b: ['pip', "I'm not scared."], w5c: ['pip', "I'm a little scared."], w5d: ['keeper', "Good. Scared and flying is what brave is."],
+  f5: ['pip', "She was hiding in its own halls. Brave little thing."],
+  all5: ['dark', "Enough. Come to me, lanterns. Let's finish in the dark where we began."],
+  boss_dark2: ['keeper', "This is it. Shield for the charges, lights when it reels. Trade stations when you must. Together."],
+  dark2p2: ['dark', "You cannot block forever."], dark2p2b: ['pip', "Watch us."],
+  dark2p3: ['keeper', "It's tearing itself apart. Mines, spores, everything it has. Hold on, it's almost done!"],
+  win1: ['pip', "…is it gone?"], win2: ['keeper', "Look up."], win3: ['pip', "The lights. Keeper, the lights are coming back on!"],
+  win4: ['keeper', "One small ship. I told you that's how every light starts."],
+};
+const WHO = { keeper: { name: 'The Keeper', col: '#ffd27a', ini: 'K' }, pip: { name: 'Pip', col: '#d8ff7a', ini: '✦' }, dark: { name: 'The Dark', col: '#c496ff', ini: '●' } };
+function say(st, id, once) { if (!SCRIPT[id]) return; if (st.said[id]) return; st.said[id] = 1; st.events.push({ e: 'say', id }); }
+function cue(st, lines) { let t = 0; lines.forEach(([dt, id]) => { t += dt; st.cues.push({ t, id }); }); }
+function runCues(st, dt) { for (let i = st.cues.length - 1; i >= 0; i--) { st.cues[i].t -= dt; if (st.cues[i].t <= 0) { say(st, st.cues[i].id); st.cues.splice(i, 1); } } }
+function cueStory(st, when) {
+  const w = st.idx + 1, k = st.lv.bossKind;
+  if (when === 'start') {
+    if (w === 1) cue(st, [[2.5, 'w1a'], [5.5, 'w1b'], [5, 'w1c'], [5, 'w1d'], [3, 'w1e']]);
+    if (w === 2) cue(st, [[2.5, 'w2a'], [5.5, 'w2b'], [5, 'w2c'], [2.5, 'w2d']]);
+    if (w === 3) cue(st, [[2.5, 'w3a'], [5.5, 'w3b'], [5, 'w3c']]);
+    if (w === 4) cue(st, [[2.5, 'w4a'], [6, 'w4b'], [6, 'w4c']]);
+    if (w === 5) cue(st, [[2.5, 'w5a'], [5, 'w5b'], [2.5, 'w5c'], [2.5, 'w5d']]);
+  }
+  if (when === 'boss') cue(st, [[1.2, 'boss_' + k]]);
+  if (when === 'bossdead') cue(st, [[1, 'dead_' + k], [4, 'dead_' + k + '2']]);
+  if (when === 'theft') cue(st, [[.5, 'theft1'], [3, 'theft2'], [3.2, 'theft3'], [3.2, 'theft4'], [3.4, 'theft5'], [2.6, 'theft6']]);
+  if (when === 'flee') cue(st, [[.5, 'flee1'], [2.5, 'flee2'], [3, 'flee3']]);
+  if (when === 'victory') cue(st, [[1, 'win1'], [2.5, 'win2'], [2.5, 'win3'], [4, 'win4']]);
+}
 function burst(st, x, y, R, dmg, except) {
   st.enemies.forEach(e => { if (e !== except && e.mode !== 'hide' && dist(e.x, e.y, x, y) < R + e.r) { damageEnemy(st, e, dmg, e.x, e.y); e.burn = Math.max(e.burn, .8); } });
   st.events.push({ e: 'burst', x, y, r: R });
@@ -296,7 +392,8 @@ function step(st, inputs, dt) {
   st.introT = Math.max(0, st.introT - dt);
   st.shake = Math.max(0, st.shake - dt * 2.5);
   st.hurtT = Math.max(0, st.hurtT - dt);
-  if (st.phase === 'complete') { st.completeT -= dt; return st.completeT <= 0 ? 'next' : null; }
+  runCues(st, dt);
+  if (st.phase === 'complete' || st.phase === 'theft' || st.phase === 'victory') { st.completeT -= dt; if (st.phase === 'theft' && st.completeT < 12 && !st.said.theftblow) { st.said.theftblow = 1; st.ship.light = 1; st.shake = 1; st.events.push({ e: 'theftblow' }); } return st.completeT <= 0 ? 'next' : null; }
   if (st.phase !== 'play') return null;
   const { ship, lv } = st;
   ship.inv = Math.max(0, ship.inv - dt);
@@ -372,7 +469,7 @@ function step(st, inputs, dt) {
   { const cu = curAt(st, ship.x, ship.y); if (cu) { ship.x += cu[0] * CUR_SPEED * dt; ship.y += cu[1] * CUR_SPEED * dt; } }
   st.enemies.forEach(e => {
     if (e.type === 'whirl' && e.hp > 0) { const d = dist(e.x, e.y, ship.x, ship.y); if (d < 250 && d > 1) { const ox = (ship.x - e.x) / d, oy = (ship.y - e.y) / d, f = 1 - d / 250; ship.x += (-oy * 150 + ox * 90) * f * dt; ship.y += (ox * 150 + oy * 90) * f * dt; } }
-    if (e.type === 'siphon' && e.mode === 'open') { const d = dist(e.x, e.y, ship.x, ship.y); if (d < 600 && d > 1) { ship.vx += (e.x - ship.x) / d * 330 * dt; ship.vy += (e.y - ship.y) / d * 330 * dt; } }
+    if ((e.type === 'siphon' || e.variant === 'mother') && e.mode === 'open') { const d = dist(e.x, e.y, ship.x, ship.y), pull = e.variant === 'mother' ? (e.hp < BOSS_DEF.mother.hp / 2 ? 470 : 390) : 330, R = e.variant === 'mother' ? 760 : 600; if (d < R && d > 1) { ship.vx += (e.x - ship.x) / d * pull * dt; ship.vy += (e.y - ship.y) / d * pull * dt; } }
   });
   const hit = collide(st, ship, SHIP_R);
   if (hit) {
@@ -386,7 +483,7 @@ function step(st, inputs, dt) {
   }
   if (sp > 25) ship.a = lerpAngle(ship.a, Math.atan2(ship.vy, ship.vx), Math.min(1, dt * 5));
   ship.regen += dt;
-  if (ship.regen > REGEN_EVERY && ship.light < LIGHT_MAX) { ship.light++; ship.regen = 0; st.events.push({ e: 'regen' }); }
+  if (ship.regen > REGEN_EVERY * (st.dim ? 1.7 : 1) && ship.light < LIGHT_MAX) { ship.light++; ship.regen = 0; st.events.push({ e: 'regen' }); }
 
   /* bullets */
   for (let i = st.bullets.length - 1; i >= 0; i--) {
@@ -405,7 +502,7 @@ function step(st, inputs, dt) {
     for (const e of st.enemies) {
       if (e.mode === 'hide') continue;
       if (dist(b.x, b.y, e.x, e.y) < e.r + (b.k === 'ember' ? 16 : (b.k === 'flak' || b.k === 'flare') ? 14 : b.k === 'net' ? 10 : 5)) {
-        if (e.type === 'carapace' && e.crack <= 0) {
+        if ((e.type === 'carapace' || e.variant === 'king') && e.crack <= 0) {
           const behind = (b.vx * Math.cos(e.face) + b.vy * Math.sin(e.face)) / (Math.hypot(b.vx, b.vy) || 1) > .55;
           if (behind) { e.crack = .001; damageEnemy(st, e, (b.dmg || 1) * .8, b.x, b.y); e.crack = 0; } else st.events.push({ e: 'clank', x: b.x, y: b.y });
           used = true; break;
@@ -422,7 +519,7 @@ function step(st, inputs, dt) {
     if (!used) lv.cages.forEach((cg, k) => {
       const c = st.cages[k]; if (used || c.open || dist(b.x, b.y, cg.x, cg.y) > 30) return;
       c.hp -= (b.dmg || 1); used = true; st.events.push({ e: 'clank', x: b.x, y: b.y });
-      if (c.hp <= 0) { c.open = true; const f = st.ff.find(z => z.cage === k); if (f) f.st = 0; spawnRing(st, 'hunter', 3, .5); st.events.push({ e: 'cage', x: cg.x, y: cg.y }); }
+      if (c.hp <= 0) { c.open = true; const f = st.ff.find(z => z.cage === k); if (f) f.st = 0; spawnRing(st, 'hunter', lv.cageGuards, .5); st.events.push({ e: 'cage', x: cg.x, y: cg.y }); }
     });
     if (!used) lv.beacons.forEach((bc, k) => {
       if (used || (st.beacon[k] >= 1 && !bc.timed) || dist(b.x, b.y, bc.x, bc.y) > BEACON_R + 4) return;
@@ -533,7 +630,12 @@ function step(st, inputs, dt) {
     if (e.hp <= 0) {
       if (!e.faded) st.events.push({ e: 'pop', x: e.x, y: e.y, big: e.type === 'boss' || e.type === 'spitter' || e.type === 'lurker' || e.type === 'carapace' || e.type === 'siphon' || e.type === 'brood' || e.type === 'mine' });
       st.ff.forEach(f => { if (f.st === 2 && f.by === e.id) { f.st = 0; f.x = e.x; f.y = e.y; f.by = -1; } });
-      if (e.type === 'boss') { st.bossDead = true; st.events.push({ e: 'bossdead' }); st.shake = 1; }
+      if (e.type === 'boss') {
+        st.bossDead = true; st.events.push({ e: 'bossdead', variant: e.variant }); st.shake = 1;
+        if (e.variant === 'mother') { st.phase = 'theft'; st.completeT = 16; st.enemies.forEach(z => { if (z !== e) z.hp = 0; }); st.blobs.length = 0; cueStory(st, 'theft'); }
+        else if (e.variant === 'dark2') { st.phase = 'victory'; st.completeT = 14; st.enemies.forEach(z => { if (z !== e) z.hp = 0; }); st.blobs.length = 0; cueStory(st, 'victory'); }
+        else cueStory(st, 'bossdead');
+      }
       const ks = GEM_KINDS;
       if (e.type === 'boss') for (let k = 0; k < 2; k++) st.drops.push({ id: st.nextId++, x: e.x + rnd(-40, 40), y: e.y + rnd(-40, 40), k: ks[Math.floor(Math.random() * 3)], t: 0 });
       else if (e.type === 'spitter' && Math.random() < .35) st.drops.push({ id: st.nextId++, x: e.x, y: e.y, k: ks[Math.floor(Math.random() * 3)], t: 0 });
@@ -636,27 +738,75 @@ function step(st, inputs, dt) {
           if (hd < 12) { e.mode = 'hide'; e.cool = 2.6; e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; }
           else { const s = seek(st, e, e.sx, e.sy); tx = s.x; ty = s.y; speed = 170; }
         }
+      } else if (e.type === 'boss' && e.variant === 'queen') {
+        // the Hollow Mother: hangs back on the open side, lays goo that bursts into wisps, calls her brood
+        const P2 = e.hp < BOSS_DEF.queen.hp / 2;
+        const want = unsh + Math.sin(e.wob * .6) * 1.1, px = ship.x + Math.cos(want) * 300, py = ship.y + Math.sin(want) * 300;
+        const s = seek(st, e, px, py), pd = dist(e.x, e.y, px, py); tx = s.x * Math.min(1, pd / 80); ty = s.y * Math.min(1, pd / 80); speed = P2 ? 95 : 70;
+        e.cool -= dt;
+        if (e.cool <= 0 && d < 700) {
+          e.cool = P2 ? 1.7 : 2.4; e.mouth = .5;
+          const n = P2 ? 2 : 1; for (let k = 0; k < n; k++) { const a = Math.atan2(uy, ux) + (k - (n - 1) / 2) * .5; st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, life: 4, goo: true }); }
+          st.events.push({ e: 'spit', x: e.x, y: e.y });
+          const brood = st.enemies.filter(z => z.type === 'wisp' || z.type === 'hunter').length;
+          if (brood < (P2 ? 7 : 5)) { const kind = P2 && Math.random() < .5 ? 'hunter' : 'wisp'; const a = Math.random() * TAU; spawnEnemy(st, kind, e.x + Math.cos(a) * (e.r + 30), e.y + Math.sin(a) * (e.r + 30)); }
+        }
+        if (P2) say(st, 'queenp2');
+      } else if (e.type === 'boss' && e.variant === 'king') {
+        // the Shell King: armoured all round; stalks, rears, charges. Only a blocked charge cracks him open
+        const P2 = e.hp < BOSS_DEF.king.hp / 2;
+        e.crack = Math.max(0, e.crack - dt);
+        if (e.mode === 'stunned') { tx = ty = 0; e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = ''; e.cool = P2 ? 1.2 : 2.2; } }
+        else if (e.mode === 'windup') { tx = ty = 0; e.face = Math.atan2(uy, ux); e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = 'charge'; e.lungeT = .85; e.dvx = ux; e.dvy = uy; st.events.push({ e: 'lunge', x: e.x, y: e.y }); } }
+        else if (e.mode === 'charge') { tx = e.dvx; ty = e.dvy; speed = 540; lock = true; e.face = Math.atan2(ty, tx); e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = ''; e.cool = P2 && !e.v ? .4 : 2.6; e.v = P2 && !e.v ? 1 : 0; } }
+        else {
+          const s = seek(st, e, ship.x, ship.y); const pd = Math.max(0, d - 230); tx = s.x * Math.min(1, pd / 100); ty = s.y * Math.min(1, pd / 100); speed = 120; e.face = Math.atan2(uy, ux);
+          e.cool -= dt;
+          if (e.cool <= 0 && d < 420) { e.mode = 'windup'; e.lungeT = P2 ? .7 : 1; st.events.push({ e: 'rear', x: e.x, y: e.y }); if (P2 && st.enemies.filter(z => z.type === 'hunter').length < 3) spawnRing(st, 'hunter', 2, .4); }
+        }
+        if (P2) say(st, 'kingp2');
+      } else if (e.type === 'boss' && e.variant === 'mother') {
+        // the Siren Mother: rooted to her lair; opens her maw to drag the ship in and seed mines; shoot her while she is open
+        const P2 = e.hp < BOSS_DEF.mother.hp / 2;
+        tx = ty = 0; e.cool -= dt;
+        if (e.mode !== 'open' && e.mode !== 'closed') { e.mode = 'closed'; e.cool = 3; }
+        if (e.mode === 'closed') { e.v = Math.max(0, (e.v || 0) - dt * 2); if (e.cool <= 0 && d < 900) { e.mode = 'open'; e.cool = P2 ? 5 : 4.2; st.events.push({ e: 'maw', x: e.x, y: e.y }); } }
+        else {
+          e.v = Math.min(1, (e.v || 0) + dt * 2.5);
+          if (Math.random() < dt * (P2 ? 1.1 : .7) && st.enemies.filter(z => z.type === 'mine').length < 10) { const a = Math.random() * TAU, dd = rnd(e.r + 40, 320); const mx = e.x + Math.cos(a) * dd, my = e.y + Math.sin(a) * dd; if (!solidAt(st, mx, my)) spawnEnemy(st, 'mine', mx, my); }
+          if (P2 && Math.random() < dt * .8) { const a = Math.atan2(uy, ux) + rnd(-.3, .3); st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, life: 4.5 }); e.mouth = .4; }
+          if (e.cool <= 0) { e.mode = 'closed'; e.cool = P2 ? 3.2 : 4.5; }
+        }
+        if (P2) say(st, 'motherp2');
       } else if (e.type === 'boss') {
+        const DK = BOSS_DEF[e.variant] || BOSS_DEF.dark, final = e.variant === 'dark2', P2 = e.hp < DK.hp * (final ? .62 : .5), P3 = final && e.hp < DK.hp * .3;
+        if (e.variant === 'dark' && P2 && e.mode !== 'flee') { e.mode = 'flee'; e.lungeT = 3; e.exposed = 0; st.events.push({ e: 'bossflee' }); cueStory(st, 'flee'); st.bossDead = true; st.dim = false; ship.light = LIGHT_MAX; }
+        if (e.mode === 'flee') { tx = -ux; ty = -uy; speed = 520; lock = true; e.lungeT -= dt; if (e.lungeT <= 0) { e.hp = 0; e.faded = true; } }
+        else {
         const want = unsh + Math.sin(e.wob * .5) * .9;
         const px = ship.x + Math.cos(want) * 190, py = ship.y + Math.sin(want) * 190;
         const s = seek(st, e, px, py); tx = s.x; ty = s.y;
         e.cool -= dt;
         if (e.cool <= 0) {
-          e.cool = e.hp < T.hp / 2 ? 2.4 : 3.2; e.mouth = .6;
-          const base = Math.atan2(uy, ux);
-          for (let k = -1; k <= 1; k++) { const a = base + k * .32; st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, life: 5 }); }
+          e.cool = P3 ? 1.5 : P2 ? 2.4 : 3.2; e.mouth = .6;
+          const base = Math.atan2(uy, ux), spread = P3 ? 2 : 1;
+          for (let k = -spread; k <= spread; k++) { const a = base + k * .32; st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, life: 5 }); }
           st.events.push({ e: 'spit', x: e.x, y: e.y });
           const minions = st.enemies.filter(z => z.type === 'wisp' || z.type === 'hunter').length;
-          if (minions < 4) { const kind = e.hp < T.hp / 2 ? 'hunter' : 'wisp'; for (let k = 0; k < 2; k++) { const a = Math.random() * TAU; spawnEnemy(st, kind, e.x + Math.cos(a) * (e.r + 30), e.y + Math.sin(a) * (e.r + 30)); } }
+          if (minions < (P3 ? 6 : 4)) { const kind = P2 ? 'hunter' : 'wisp'; for (let k = 0; k < 2; k++) { const a = Math.random() * TAU; spawnEnemy(st, kind, e.x + Math.cos(a) * (e.r + 30), e.y + Math.sin(a) * (e.r + 30)); } }
+          if (P3 && st.enemies.filter(z => z.type === 'mine').length < 8) { for (let k = 0; k < 3; k++) { const a = Math.random() * TAU, dd = rnd(e.r + 40, 260), mx = e.x + Math.cos(a) * dd, my = e.y + Math.sin(a) * dd; if (!solidAt(st, mx, my)) spawnEnemy(st, 'mine', mx, my); } }
         }
         // second half: it rears up and charges; block the charge with the shield to leave it reeling
         e.exposed = Math.max(0, e.exposed - dt);
-        if (e.hp < T.hp / 2) {
-          e.v = (e.v || 0) - dt;
+        if (P2) {
+          if (!st.said[final ? 'dark2p2' : 'darkp2']) { say(st, final ? 'dark2p2' : 'darkp2'); if (final) cue(st, [[3.5, 'dark2p2b']]); }
+          if (P3) say(st, 'dark2p3');
+          e.v = (e.v || 0) - dt * (P3 ? 1.5 : 1);
           if (e.mode === 'windup') { tx = ty = 0; e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = 'charge'; e.lungeT = .7; e.dvx = ux; e.dvy = uy; st.events.push({ e: 'lunge', x: e.x, y: e.y }); } }
-          else if (e.mode === 'charge') { tx = e.dvx; ty = e.dvy; speed = 470; lock = true; e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = ''; e.v = 6; } }
+          else if (e.mode === 'charge') { tx = e.dvx; ty = e.dvy; speed = P3 ? 520 : 470; lock = true; e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = ''; e.v = 6; } }
           else if (e.mode === 'stun') { tx = ty = 0; e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = ''; e.v = 7; } }
           else if (e.v <= 0 && d < 420) { e.mode = 'windup'; e.lungeT = 1; st.events.push({ e: 'rear', x: e.x, y: e.y }); }
+        }
         }
       } else if (e.type === 'barnacle') {
         // clings to rock, crawls along it toward the ship, shoots down clear lines
@@ -709,7 +859,7 @@ function step(st, inputs, dt) {
         }
       }
     }
-    if (e.mode === 'hide' || e.type === 'whirl' || e.type === 'barnacle' || e.type === 'husk' || (e.type === 'spore' && e.mode === 'bloom')) continue;
+    if (e.mode === 'hide' || e.type === 'whirl' || e.type === 'barnacle' || e.type === 'husk' || e.variant === 'mother' || (e.type === 'spore' && e.mode === 'bloom')) continue;
     const k = Math.min(1, dt * (lock ? 12 : (e.type === 'hunter' || e.type === 'magpie') ? 4 : 2.2));
     e.vx = lerp(e.vx, tx * speed, k); e.vy = lerp(e.vy, ty * speed, k);
     if (e.stuck > 0) { e.stuck -= dt; e.vx *= .04; e.vy *= .04; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; }
@@ -723,8 +873,8 @@ function step(st, inputs, dt) {
       const ax = (e.x - ship.x) / cd, ay = (e.y - ship.y) / cd;
       if (Math.abs(adiff(Math.atan2(ay, ax), ship.shieldA)) < arc / 2) {
         if (eatable(e)) { e.eng = .001; e.engA = adiff(Math.atan2(ay, ax), ship.shieldA); e.stun = 1; st.events.push({ e: 'grab', x: e.x, y: e.y }); continue; }
-        if (e.type === 'carapace' && e.mode === 'charge') { e.mode = 'stunned'; e.lungeT = 2.6; e.crack = 5; st.shake = Math.max(st.shake, .5); st.events.push({ e: 'crack', x: e.x, y: e.y }); }
-        if (e.type === 'boss' && e.mode === 'charge') { e.mode = 'stun'; e.lungeT = 3.2; e.exposed = 3.4; st.shake = Math.max(st.shake, .7); st.events.push({ e: 'expose', x: e.x, y: e.y }); }
+        if ((e.type === 'carapace' || e.variant === 'king') && e.mode === 'charge') { e.mode = 'stunned'; e.lungeT = 2.6; e.crack = 5; st.shake = Math.max(st.shake, .5); st.events.push({ e: 'crack', x: e.x, y: e.y }); if (e.variant === 'king') say(st, 'king_crack', true); }
+        if (e.type === 'boss' && e.variant !== 'king' && e.mode === 'charge') { e.mode = 'stun'; e.lungeT = 3.2; e.exposed = 3.4; st.shake = Math.max(st.shake, .7); st.events.push({ e: 'expose', x: e.x, y: e.y }); }
         if (e.type === 'mine') { e.hp = 0; st.events.push({ e: 'block', x: e.x, y: e.y }); continue; }
         e.x = ship.x + ax * (SHIELD_R + e.r + 4); e.y = ship.y + ay * (SHIELD_R + e.r + 4);
         e.vx = ax * 260; e.vy = ay * 260; e.stun = .7;
@@ -741,7 +891,7 @@ function step(st, inputs, dt) {
         const charging = (e.type === 'carapace' || e.type === 'boss') && e.mode === 'charge';
         if (e.type === 'mine') { hurtShip(st, ax, ay, 200); e.hp = 0; st.events.push({ e: 'pop', x: e.x, y: e.y, big: true }); continue; }
         hurtShip(st, ax, ay, charging ? 420 : 120);
-        if (charging) { if (ship.inv >= INVUL - .01) ship.light = Math.max(0, ship.light - 1); e.mode = e.type === 'boss' ? 'stun' : 'stunned'; e.lungeT = 1.2; st.shake = 1; }
+        if (charging) { if (ship.inv >= INVUL - .01) ship.light = Math.max(0, ship.light - 1); e.mode = (e.type === 'boss' && e.variant !== 'king') ? 'stun' : 'stunned'; e.lungeT = 1.2; st.shake = 1; }
         if (e.type === 'wisp') e.hp = 0;
         else { e.x = ship.x + ax * (SHIP_R + e.r + 6); e.y = ship.y + ay * (SHIP_R + e.r + 6); e.vx = ax * 220; e.vy = ay * 220; e.stun = .9; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; }
       }
@@ -779,7 +929,7 @@ function step(st, inputs, dt) {
 
   /* going dark */
   if (ship.light <= 0) {
-    st.events.push({ e: 'dark' });
+    st.events.push({ e: 'dark' }); if (!st.dark1) { st.dark1 = true; say(st, 'dark_first'); }
     ship.x = st.cp.x; ship.y = st.cp.y; ship.vx = ship.vy = 0; ship.light = LIGHT_MAX; ship.inv = 2.5; ship.regen = 0;
     st.blobs.length = 0; st.bullets.length = 0; st.queue.length = 0; st.chunks.length = 0; st.slime.length = 0; st.webs.length = 0; st.torches.length = 0; ship.drone = null; ship.mass = 0; ship.dash = 0;
     st.enemies = st.enemies.filter(e => STATIC[e.type] || (e.type === 'magpie' && st.ff.some(f => f.st === 2 && f.by === e.id)));
@@ -790,7 +940,7 @@ function step(st, inputs, dt) {
   /* fireflies */
   st.ff.forEach((f, i) => {
     if (f.st === 0) {
-      if (dist(f.x, f.y, ship.x, ship.y) < FF_PICK_R) { f.st = 1; st.events.push({ e: 'firefly', x: f.x, y: f.y, n: st.ff.filter(z => z.st === 1).length }); }
+      if (dist(f.x, f.y, ship.x, ship.y) < FF_PICK_R) { f.st = 1; st.events.push({ e: 'firefly', x: f.x, y: f.y, n: st.ff.filter(z => z.st === 1).length }); if (f.heart) { st.events.push({ e: 'heart', x: f.x, y: f.y }); say(st, ['heart1', 'heart2', 'heart3'][st.said.hearts = ((st.said.hearts || 0) + 1) % 3]); } }
     } else if (f.st === 1) {
       const k = i % 3, ang = f.ph + st.time * (1.1 + k * .2), rad = 40 + k * 9;
       const tx = ship.x + Math.cos(ang) * rad, ty = ship.y + Math.sin(ang) * rad;
@@ -798,6 +948,9 @@ function step(st, inputs, dt) {
     }
   });
   const got = st.ff.filter(f => f.st === 1).length;
+  if (got === 1 && !st.said.first) { st.said.first = 1; say(st, 'f' + (st.idx + 1)); }
+  if (got * 2 >= st.ff.length && st.ff.length && !st.said.half && got < st.ff.length) { st.said.half = 1; say(st, 'half'); }
+  if (got === st.ff.length && st.ff.length && !st.said.all) { st.said.all = 1; say(st, 'all' + (st.idx + 1)); }
 
   /* gems: placed pickups and drops */
   lv.gems.forEach((g, i) => { if (!st.gemTaken[i] && dist(g.x, g.y, ship.x, ship.y) < FF_PICK_R) { if (st.hold.length >= HOLD_MAX) return; st.gemTaken[i] = true; st.hold.push(g.k); st.events.push({ e: 'gem', k: g.k, x: g.x, y: g.y }); } });
@@ -806,7 +959,7 @@ function step(st, inputs, dt) {
   /* checkpoints, waves, boss */
   lv.checkpoints.forEach((c, i) => { if (!st.cps[i] && dist(c.x, c.y, ship.x, ship.y) < CP_R) { st.cps[i] = true; st.cp = { x: c.x, y: c.y }; st.events.push({ e: 'checkpoint', x: c.x, y: c.y }); if (ship.light < LIGHT_MAX) ship.light = Math.min(LIGHT_MAX, ship.light + 1); } });
   lv.beacons.forEach((bc, k) => { if (!bc.timed) return; st.beacon[k] = Math.max(0, st.beacon[k] - dt * .11); });
-  { const o = lv.beacons.some((bc, k) => bc.timed && st.beacon[k] >= .6); const anyTimed = lv.beacons.some(bc => bc.timed); if (anyTimed && o !== st.doorOpen.o) { st.doorOpen.o = o; st.events.push({ e: o ? 'door' : 'doorshut', g: 'o' }); } }
+  Object.keys(TIMED).forEach(tg => { const any = lv.beacons.some(bc => bc.g === tg); if (!any) return; const o = lv.beacons.some((bc, k) => bc.g === tg && st.beacon[k] >= .6); if (o !== st.doorOpen[tg]) { st.doorOpen[tg] = o; st.events.push({ e: o ? 'door' : 'doorshut', g: tg }); } });
   lv.moss.forEach((m, i) => { st.moss[i] = Math.max(0, st.moss[i] - dt); if (st.moss[i] <= 0 && ship.light < LIGHT_MAX && dist(m.x, m.y, ship.x, ship.y) < 70) { st.moss[i] = 28; ship.light++; ship.regen = 0; st.events.push({ e: 'moss', x: m.x, y: m.y }); } });
   lv.spores.forEach((sp, i) => { if (!st.spores[i] && dist(sp.x, sp.y, ship.x, ship.y) < 280) { st.spores[i] = true; const e = spawnEnemy(st, 'spore', sp.x, sp.y); e.mode = 'beep'; e.cool = 3.2; st.events.push({ e: 'beep', x: sp.x, y: sp.y }); } });
   if (st.introT <= 0) {
@@ -819,8 +972,11 @@ function step(st, inputs, dt) {
       else { spawnRing(st, 'spitter', 2, .8); spawnRing(st, 'wisp', 2, .6); }
       st.events.push({ e: 'wave', type: w.type });
     });
-    if (lv.boss && !st.bossSpawned && dist(lv.boss.x, lv.boss.y, ship.x, ship.y) < 560) {
-      st.bossSpawned = true; spawnEnemy(st, 'boss', lv.boss.x, lv.boss.y); st.events.push({ e: 'boss' }); st.shake = .8;
+    if (lv.boss && !st.bossSpawned && got === st.ff.length && st.ff.length) {
+      st.bossSpawned = true; const kind = lv.bossKind, D = BOSS_DEF[kind];
+      const p = kind === 'mother' ? [lv.boss.x, lv.boss.y] : (pickSpawnPoint(st, 480, 720) || [lv.boss.x, lv.boss.y]);
+      const e = spawnEnemy(st, 'boss', p[0], p[1]); e.variant = kind; e.r = D.r; e.hp = D.hp; if (kind === 'mother') { e.mode = 'closed'; e.cool = 3; }
+      st.events.push({ e: 'boss', variant: kind }); st.shake = .8; cueStory(st, 'boss');
     }
     st.ambientT -= dt;
     if (st.ambientT <= 0) { st.ambientT = rnd(7, 11); if (st.enemies.filter(e => e.type !== 'lurker').length < 2 && !st.nestOpen) st.queue.push({ type: 'wisp', t: 0 }); }
@@ -833,10 +989,10 @@ function step(st, inputs, dt) {
   /* nest */
   const wasOpen = st.nestOpen;
   st.nestOpen = got === st.ff.length && st.bossDead;
-  if (st.nestOpen && !wasOpen) st.events.push({ e: 'nest' });
+  if (st.nestOpen && !wasOpen) { st.events.push({ e: 'nest' }); say(st, 'nest'); }
   if (st.nestOpen) {
     const c = Math.floor(ship.x / CELL), r = Math.floor(ship.y / CELL);
-    if (lv.nest.some(n => n.c === c && n.r === r)) { st.phase = 'complete'; st.completeT = 3.2; st.events.push({ e: 'complete' }); }
+    if (st.phase === 'play' && lv.nest.some(n => n.c === c && n.r === r)) { st.phase = 'complete'; st.completeT = 3.2; st.events.push({ e: 'complete' }); }
   }
   return null;
 }
@@ -853,10 +1009,10 @@ function snapshot(st) {
     cr: st.crew.map(c => [c.st, r2(c.travel)]),
     bl: st.bullets.map(b => [b.id, r1(b.x), r1(b.y), r2(b.a), b.k || '']),
     bb: st.blobs.map(b => [b.id, r1(b.x), r1(b.y), b.ref ? 1 : 0, b.goo ? 1 : 0]),
-    en: st.enemies.map(e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.hp / ETYPES[e.type].hp), e.flash > 0 ? 1 : 0, r2(e.mouth || 0), r2(e.t), e.mode || '', r2(e.eng || 0), e.slow > 0 ? 1 : 0, e.burn > 0 ? 1 : 0, r2(e.face || 0), r1(e.v || 0), e.crack > 0 ? 1 : 0, e.exposed > 0 ? 1 : 0, e.barb > 0 ? 1 : 0, e.stuck > 0 ? 1 : 0, r1(e.flare || 0)]),
+    en: st.enemies.map(e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.hp / (e.variant ? BOSS_DEF[e.variant].hp : ETYPES[e.type].hp)), e.flash > 0 ? 1 : 0, r2(e.mouth || 0), r2(e.t), e.mode || '', r2(e.eng || 0), e.slow > 0 ? 1 : 0, e.burn > 0 ? 1 : 0, r2(e.face || 0), r1(e.v || 0), e.crack > 0 ? 1 : 0, e.exposed > 0 ? 1 : 0, e.barb > 0 ? 1 : 0, e.stuck > 0 ? 1 : 0, r1(e.flare || 0), e.variant || '']),
     cg: st.cages.map(c => c.open ? -1 : r2(c.hp / 6)), ms: st.moss.map(t => t <= 0 ? 1 : 0),
     ff: st.ff.map(f => [r1(f.x), r1(f.y), f.st]),
-    cp: st.cps.map(b => b ? 1 : 0).join(''), bc: st.beacon.map(r2), dr: ['u', 'v', 't', 'o'].map(g => st.doorOpen[g] ? 1 : 0),
+    cp: st.cps.map(b => b ? 1 : 0).join(''), bc: st.beacon.map(r2), dr: DOOR_GROUPS.map(g => st.doorOpen[g] ? 1 : 0), dm: st.dim ? 1 : 0,
     no: st.nestOpen ? 1 : 0, bd: st.bossDead ? 1 : 0,
     sk: r2(st.shake), ht: r2(st.hurtT), pz: !$('s-menu').hidden ? 1 : !$('s-refit').hidden ? 2 : 0,
     ev: st.events.splice(0),
@@ -884,7 +1040,8 @@ const copilot = {
     lv.cages.forEach((c, i) => { if (!st.cages[i].open) consider({ x: c.x, y: c.y + 110 }, 'beacon', 200); });
     lv.moss.forEach((m, i) => { if (st.moss[i] <= 0 && ship.light <= 2) consider(m, 'firefly', -100); });
     if (best) return best;
-    if (lv.boss && !st.bossDead) return { x: lv.boss.x, y: lv.boss.y + 200, why: 'boss' };
+    if (lv.boss && !st.bossDead && lv.bossKind === 'mother') return { x: lv.boss.x, y: lv.boss.y + 260, why: 'boss' };
+    if (lv.boss && !st.bossDead) { const b = st.enemies.find(e => e.type === 'boss'); if (b) return { x: ship.x, y: ship.y, why: 'wait' }; }
     return { x: lv.nestC.x, y: lv.nestC.y + 120, why: 'wait' };
   },
   // Dijkstra over the cells, 8-connected, with a cost for hugging walls so the route keeps to the middle of corridors
@@ -1052,6 +1209,7 @@ const audio = {
   beacon() { [440, 554.37, 659.25, 880].forEach((f, i) => this.tone(f, .6, 'sine', .05, i * .08)); },
   door() { this.tone(110, 1.1, 'sine', .06, 0, 220); this.noise(.6, .04, 500); },
   nest() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, .7, 'sine', .05, i * .12)); },
+  talk(who) { const f = who === 'keeper' ? 392 : who === 'pip' ? 740 : 110; for (let i = 0; i < 3; i++) this.tone(f * (1 + i * .06), .07, who === 'dark' ? 'sawtooth' : 'triangle', .025, i * .09); },
   dark() { [330, 262, 196].forEach((f, i) => this.tone(f, .6, 'sine', .06, i * .2)); },
   complete() { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.tone(f, .8, 'sine', .055, i * .11)); },
   wave() { this.tone(196, .5, 'sine', .04, 0, 150); },
@@ -1144,6 +1302,15 @@ function drawEnemy(g, e, t, shipx, shipy) {
     g.globalAlpha = a * blink; eyes(g, e.x, e.y, 6, -2, 2.4, '#d9c6ff'); g.globalAlpha = 1;
     return;
   }
+  if (e.type === 'boss' && e.variant && BOSS_DEF[e.variant].look !== 'boss') {
+    const D = BOSS_DEF[e.variant], look = D.look, k = D.r / ETYPES[look].r;
+    g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.2, '120,60,200', .45); g.globalCompositeOperation = 'source-over';
+    g.save(); g.translate(e.x, e.y); g.scale(k, k); g.translate(-e.x, -e.y);
+    drawEnemy(g, Object.assign({}, e, { type: look, variant: undefined, r: ETYPES[look].r }), t, shipx, shipy);
+    g.restore();
+    g.strokeStyle = `rgba(255,210,122,${.3 + .2 * Math.sin(t * 3)})`; g.lineWidth = 2; g.setLineDash([6, 9]); g.lineDashOffset = -t * 30; g.beginPath(); g.arc(e.x, e.y, r + 12, 0, TAU); g.stroke(); g.setLineDash([]);
+    return;
+  }
   g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.4, '120,60,200', e.type === 'boss' ? .5 : .7); g.globalCompositeOperation = 'source-over';
   g.strokeStyle = 'rgba(196,150,255,0.75)'; g.lineWidth = 1.6;
   if (e.type === 'hunter') {
@@ -1227,6 +1394,7 @@ function drawEnemy(g, e, t, shipx, shipy) {
     const es = e.type === 'boss' ? 7 : 2.2, ex = e.type === 'boss' ? 22 : 4.5, ey = e.type === 'boss' ? -10 : -2;
     eyes(g, e.x, e.y, ex, ey, es);
     if (e.type === 'boss' && e.exposed) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 1.3, '255,120,170', .5 + .3 * Math.sin(t * 9)); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#ff9ac0'; g.beginPath(); g.arc(e.x, e.y + 20, 9, 0, TAU); g.fill(); }
+    if (e.mode === 'flee') { g.globalAlpha = clamp(e.lungeT / 3, 0, 1); }
     if (e.type === 'boss' && e.mode === 'windup') { g.strokeStyle = `rgba(255,120,160,${.5 + .5 * Math.sin(t * 25)})`; g.lineWidth = 4; blobPath(g, e.x, e.y, r + 8, t, e.id, 5); g.stroke(); }
     if (e.type === 'spitter' || e.type === 'boss') {
       const m = e.mouth || 0, mw = e.type === 'boss' ? 26 : 8, my = e.type === 'boss' ? 18 : 6;
@@ -1253,52 +1421,60 @@ function drawShip(g, v, t) {
   g.save(); g.translate(s.x, s.y); g.rotate(s.a);
   const hull = () => { g.beginPath(); g.moveTo(38, 0); g.quadraticCurveTo(26, -28, -10, -27); g.quadraticCurveTo(-34, -26, -34, 0); g.quadraticCurveTo(-34, 26, -10, 27); g.quadraticCurveTo(26, 28, 38, 0); g.closePath(); };
   if (s.inv > 0 && Math.floor(t * 12) % 2 === 0) g.globalAlpha = .55;
-  hull(); g.fillStyle = '#2b2550'; g.fill(); g.strokeStyle = '#9a8fe0'; g.lineWidth = 2; g.stroke();
-  g.save(); g.scale(.78, .74); hull(); g.strokeStyle = 'rgba(255,255,255,0.09)'; g.lineWidth = 1.5; g.stroke(); g.restore();
+  hull(); g.fillStyle = '#211d40'; g.fill(); g.strokeStyle = '#9a8fe0'; g.lineWidth = 2; g.stroke();
+  g.save(); g.scale(.8, .76); hull(); g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 1.5; g.stroke(); g.restore();
+  // engine wake, behind the stern
+  if (v.gems && v.gems[0]) { const gm = v.gems[0], G = GEMS[gm.k]; g.globalCompositeOperation = 'lighter'; glow(g, -42, 0, 14 + 4 * gm.tier, G.rgb, .35 + (s.dash > 0 ? .45 : 0)); g.globalCompositeOperation = 'source-over'; }
+  // the lantern at the heart: small and steady
+  g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(0, 0, 4, 0, TAU); g.fill();
+  // station sockets, ringed in the colour of the gem fitted there
   ST_POS.forEach(([x, y], i) => {
     const gm = v.gems && v.gems[i];
-    if (gm) { g.globalCompositeOperation = 'lighter'; glow(g, x, y, 14 + 3 * gm.tier, GEMS[gm.k].rgb, .8); g.globalCompositeOperation = 'source-over'; g.strokeStyle = GEMS[gm.k].col; g.lineWidth = 1.8; }
-    else { g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 1.2; }
-    g.beginPath(); g.arc(x, y, 7, 0, TAU); g.stroke();
+    g.fillStyle = 'rgba(8,6,20,0.9)'; g.beginPath(); g.arc(x, y, 9.5, 0, TAU); g.fill();
+    g.strokeStyle = gm ? GEMS[gm.k].col : 'rgba(255,255,255,0.3)'; g.lineWidth = gm ? 2.2 : 1.2; g.beginPath(); g.arc(x, y, 9.5, 0, TAU); g.stroke();
   });
-  if (v.gems && v.gems[0]) { const gm = v.gems[0], G = GEMS[gm.k]; g.globalCompositeOperation = 'lighter'; glow(g, -36, 0, 22 + 6 * gm.tier, G.rgb, .5 + (s.dash > 0 ? .5 : 0)); g.globalCompositeOperation = 'source-over'; }
-  for (let k = 0; k < 2; k++) {
-    const [x, y] = ST_POS[k + 1], la = v.ship.lan[k] - s.a;
-    g.fillStyle = '#ffe6a8'; g.beginPath(); g.arc(x, y, 3.5, 0, TAU); g.fill();
-    g.strokeStyle = '#ffe6a8'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(la) * 12, y + Math.sin(la) * 12); g.stroke();
-  }
-  g.globalCompositeOperation = 'lighter'; glow(g, 0, 0, 30, '255,210,122', .8); g.globalCompositeOperation = 'source-over';
-  g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(0, 0, 7.5, 0, TAU); g.fill();
-  g.fillStyle = '#fff6dc'; g.beginPath(); g.arc(-2, -2.5, 3, 0, TAU); g.fill();
+  // crew: who is where
+  const at = [];
   v.crew.forEach((cm, i) => {
     if (cm.st < 0) return;
     let [x, y] = ST_POS[cm.st];
-    if (cm.travel > 0 && cm.from >= 0 && cm.from !== undefined) { const [fx, fy] = ST_POS[cm.from]; const u = 1 - cm.travel / .3; x = lerp(fx, x, u); y = lerp(fy, y, u); }
-    g.globalCompositeOperation = 'lighter'; glow(g, x, y, 16, i ? '95,227,217' : '255,179,71', .7); g.globalCompositeOperation = 'source-over';
-    g.fillStyle = CREW_COLORS[i]; g.beginPath(); g.arc(x, y, 5.5, 0, TAU); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(x - 1.8, y - 2, 2, 0, TAU); g.fill();
+    if (cm.travel > 0 && cm.from >= 0 && cm.from !== undefined) { const [fx, fy] = ST_POS[cm.from]; const u = 1 - cm.travel / .3; x = lerp(fx, x, u); y = lerp(fy, y, u); } else at[cm.st] = i;
+    g.fillStyle = CREW_COLORS[i]; g.beginPath(); g.arc(x, y, 7.5, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 1.6; g.beginPath(); g.arc(x, y, 7.5, 0, TAU); g.stroke();
+  });
+  // station icons, drawn over whoever stands there: wheel, lantern beams, shield arc
+  ST_POS.forEach(([x, y], i) => {
+    const occ = at[i] !== undefined; g.strokeStyle = occ ? 'rgba(8,6,20,0.9)' : 'rgba(255,255,255,0.6)'; g.fillStyle = g.strokeStyle; g.lineWidth = 1.4;
+    if (i === 0) { g.beginPath(); g.arc(x, y, 4.2, 0, TAU); g.stroke(); for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; g.beginPath(); g.moveTo(x + Math.cos(a) * 4.2, y + Math.sin(a) * 4.2); g.lineTo(x - Math.cos(a) * 4.2, y - Math.sin(a) * 4.2); g.stroke(); } }
+    else if (i === 3) { g.lineWidth = 2; g.beginPath(); g.arc(x + 4, y, 6.5, Math.PI * .62, Math.PI * 1.38); g.stroke(); }
+    else { const la = v.ship.lan[i - 1] - s.a; g.beginPath(); g.arc(x, y, 2.4, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,230,168,0.95)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(x + Math.cos(la) * 5, y + Math.sin(la) * 5); g.lineTo(x + Math.cos(la) * 15, y + Math.sin(la) * 15); g.stroke(); }
   });
   g.restore();
 }
 
+let miniStatic = null, miniKey = '';
 function drawMini(v) {
-  const lv = v.lv, px = Math.max(2, Math.floor(120 / lv.rows)), w = lv.cols * px, h = lv.rows * px;
+  const lv = v.lv, px = Math.min(150 / lv.cols, 110 / lv.rows), w = Math.ceil(lv.cols * px), h = Math.ceil(lv.rows * px);
   if (mini.width !== w * 2 || mini.height !== h * 2) { mini.width = w * 2; mini.height = h * 2; mini.style.width = w + 'px'; mini.style.height = h + 'px'; }
-  const g = mctx; g.setTransform(2, 0, 0, 2, 0, 0);
-  g.clearRect(0, 0, w, h);
-  for (let r = 0; r < lv.rows; r++) for (let c = 0; c < lv.cols; c++) {
-    const ch = lv.grid[r][c];
-    if (ch === '#') continue;
-    if (ch === 'U' || ch === 'V' || ch === 'T') { if (!v.doorOpen[ch.toLowerCase()]) { g.fillStyle = '#c496ff'; g.fillRect(c * px, r * px, px, px); continue; } }
-    g.fillStyle = '<>^_'.includes(ch) ? 'rgba(159,243,236,0.35)' : 'rgba(120,130,200,0.28)'; g.fillRect(c * px, r * px, px, px);
+  const key = lv.idx + ':' + w + ':' + DOOR_GROUPS.map(g => v.doorOpen[g] ? 1 : 0).join('');
+  if (key !== miniKey) {
+    miniKey = key; miniStatic = document.createElement('canvas'); miniStatic.width = w * 2; miniStatic.height = h * 2;
+    const g = miniStatic.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0);
+    for (let r = 0; r < lv.rows; r++) for (let c = 0; c < lv.cols; c++) {
+      const ch = lv.grid[r][c];
+      if (ch === '#') continue;
+      if (DOOR_CH.includes(ch)) { if (!v.doorOpen[ch.toLowerCase()]) { g.fillStyle = '#c496ff'; g.fillRect(c * px, r * px, px + .3, px + .3); continue; } }
+      g.fillStyle = '<>^_'.includes(ch) ? 'rgba(159,243,236,0.4)' : 'rgba(120,130,200,0.3)'; g.fillRect(c * px, r * px, px + .3, px + .3);
+    }
   }
+  const g = mctx; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, mini.width, mini.height); g.drawImage(miniStatic, 0, 0); g.setTransform(2, 0, 0, 2, 0, 0);
   const dot = (x, y, col, rad) => { g.fillStyle = col; g.beginPath(); g.arc(x / CELL * px, y / CELL * px, rad, 0, TAU); g.fill(); };
-  v.ff.forEach(f => { if (f.st !== 1) dot(f.x, f.y, '#d8ff7a', 1.3); });
-  lv.beacons.forEach((b, i) => dot(b.x, b.y, v.beacon[i] >= 1 ? '#ffd27a' : '#8a6cff', 1.8));
+  v.ff.forEach(f => { if (f.st !== 1) dot(f.x, f.y, f.heart ? '#ffffff' : '#d8ff7a', f.heart ? 1.8 : 1.3); });
+  lv.beacons.forEach((b, i) => dot(b.x, b.y, v.beacon[i] >= 1 ? '#ffd27a' : '#8a6cff', 1.6));
   lv.gems.forEach((gm, i) => { if (!v.gemTaken || !v.gemTaken[i]) dot(gm.x, gm.y, GEMS[gm.k].col, 1.6); });
-  lv.checkpoints.forEach((c, i) => dot(c.x, c.y, v.cps[i] ? '#8ad7ff' : '#4a6090', 1.4));
+  lv.checkpoints.forEach((c, i) => dot(c.x, c.y, v.cps[i] ? '#8ad7ff' : '#4a6090', 1.3));
   dot(lv.nestC.x, lv.nestC.y, v.nestOpen ? '#ffe4aa' : 'rgba(255,228,170,0.45)', 2.2);
-  v.enemies.forEach(e => { if (e.mode !== 'hide') dot(e.x, e.y, 'rgba(220,120,255,0.8)', e.type === 'boss' ? 3 : 1); });
+  v.enemies.forEach(e => { if (e.mode !== 'hide' && (e.type === 'boss' || dist(e.x, e.y, v.ship.x, v.ship.y) < 900)) dot(e.x, e.y, 'rgba(220,120,255,0.8)', e.type === 'boss' ? 3 : 1); });
   dot(v.ship.x, v.ship.y, '#ffffff', 2.4);
 }
 
@@ -1485,7 +1661,7 @@ function render(v, now, dt) {
     ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 12, '255,210,122', .7); ctx.globalCompositeOperation = 'source-over';
     ctx.strokeStyle = '#fff2b8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(b.a) * 16, b.y - Math.sin(b.a) * 16); ctx.stroke();
   });
-  ctx.globalCompositeOperation = 'lighter'; glow(ctx, s.x, s.y, 230, '255,200,120', .2); ctx.globalCompositeOperation = 'source-over';
+  ctx.globalCompositeOperation = 'lighter'; glow(ctx, s.x, s.y, 230, '255,200,120', v.dim ? .07 : .11); ctx.globalCompositeOperation = 'source-over';
   if (s.drone) {
     const d = s.drone, z = d.z || 60;
     ctx.strokeStyle = `rgba(184,240,200,${.25 + .1 * Math.sin(t * 4)})`; ctx.lineWidth = 1.5; ctx.setLineDash([4, 8]); ctx.lineDashOffset = -t * 30; ctx.beginPath(); ctx.arc(d.x, d.y, z, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -1550,12 +1726,12 @@ function render(v, now, dt) {
   dctx.fillStyle = 'rgba(4,6,16,0.5)'; dctx.fillRect(0, 0, dark.width, dark.height);
   dctx.globalCompositeOperation = 'destination-out';
   dctx.setTransform(S, 0, 0, S, offx, offy);
-  glow(dctx, s.x, s.y, 430, '0,0,0', 1);
+  glow(dctx, s.x, s.y, v.dim ? 290 : 430, '0,0,0', 1);
   lv.checkpoints.forEach((c, i) => { if (v.cps[i]) glow(dctx, c.x, c.y, 160, '0,0,0', .9); });
   lv.beacons.forEach((b, i) => glow(dctx, b.x, b.y, v.beacon[i] >= 1 ? 220 : 110, '0,0,0', .9));
   lv.doors.forEach(d => { if (!v.doorOpen[d.g]) glow(dctx, (d.c + .5) * CELL, (d.r + .5) * CELL, 90, '0,0,0', .7); });
   lv.moss.forEach((m, i) => { if (v.moss && v.moss[i]) glow(dctx, m.x, m.y, 100, '0,0,0', .8); });
-  v.enemies.forEach(e => { if (e.type === 'siphon' && e.v > .3) glow(dctx, e.x, e.y, 200 * e.v, '0,0,0', .8); if (e.type === 'spore') glow(dctx, e.x, e.y, 80, '0,0,0', .7); });
+  v.enemies.forEach(e => { if ((e.type === 'siphon' || e.variant === 'mother') && e.v > .3) glow(dctx, e.x, e.y, 200 * e.v, '0,0,0', .8); if (e.type === 'spore') glow(dctx, e.x, e.y, 80, '0,0,0', .7); });
   glow(dctx, lv.nestC.x, lv.nestC.y, v.nestOpen ? 300 : 170, '0,0,0', .9);
   v.ff.forEach(f => { if (f.st !== 1) glow(dctx, f.x, f.y, 70, '0,0,0', .8); });
   v.bullets.forEach(b => glow(dctx, b.x, b.y, (b.k === 'ember' || b.k === 'flak') ? 90 : b.k === 'flare' ? 120 : 40, '0,0,0', .8));
@@ -1578,6 +1754,18 @@ function render(v, now, dt) {
     ctx.fillStyle = 'rgba(7,10,24,0.7)'; ctx.beginPath(); ctx.roundRect(x - 4, y - 4, w + 8, 16, 8); ctx.fill();
     ctx.fillStyle = '#3a1a66'; ctx.beginPath(); ctx.roundRect(x, y, w, 8, 4); ctx.fill();
     ctx.fillStyle = '#c496ff'; ctx.beginPath(); ctx.roundRect(x, y, w * clamp(boss.hpf, 0, 1), 8, 4); ctx.fill();
+    ctx.fillStyle = 'rgba(230,220,255,0.85)'; ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    const BD = BOSS_DEF[boss.variant]; ctx.fillText((BD ? BD.name : 'the Big Dark').replace(/^the /, 'The '), cssW / 2, y + 12);
+  }
+  if (v.phase === 'theft') {
+    const a = clamp((16 - v.completeT) / 3, 0, 1), blow = v.completeT < 12 ? clamp((12 - v.completeT) / 1.5, 0, 1) : 0;
+    ctx.fillStyle = `rgba(20,4,40,${a * .35 + blow * .3})`; ctx.fillRect(0, 0, cssW, cssH);
+    if (blow > 0) { ctx.globalAlpha = blow; ctx.fillStyle = '#e0c8ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.fillText('The Dark takes them', cssW / 2, cssH / 2 - 10); ctx.font = '14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.fillStyle = '#c9c2ff'; ctx.fillText('Every firefly. And most of your light.', cssW / 2, cssH / 2 + 18); ctx.globalAlpha = 1; }
+  }
+  if (v.phase === 'victory') {
+    const a = clamp((14 - v.completeT) / 6, 0, 1);
+    ctx.fillStyle = `rgba(255,236,190,${a * .35})`; ctx.fillRect(0, 0, cssW, cssH);
+    if (v.completeT < 9) { ctx.globalAlpha = clamp((9 - v.completeT) / 2, 0, 1); ctx.fillStyle = '#fff3cf'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.fillText('✦  The Dark is gone  ✦', cssW / 2, cssH / 2 - 12); ctx.font = '15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.fillStyle = '#5a4a2a'; ctx.fillText('The lights of the Deep come back on, one by one', cssW / 2, cssH / 2 + 18); ctx.globalAlpha = 1; }
   }
   if (v.phase === 'complete') {
     const a = clamp((3.2 - v.completeT) * 2, 0, 1);
@@ -1586,7 +1774,7 @@ function render(v, now, dt) {
     ctx.font = '700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     ctx.fillText('✦  Safe in the nest  ✦', cssW / 2, cssH / 2 - 14);
     ctx.font = '15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.fillStyle = '#c9c2ff';
-    ctx.fillText(v.idx + 1 < LEVELS.length ? 'Next: ' + LEVELS[v.idx + 1].name : 'That was the last cave', cssW / 2, cssH / 2 + 18);
+    ctx.fillText(v.idx + 1 < LEVELS.length ? 'Onward: ' + LEVELS[v.idx + 1].name : 'That was the last of it', cssW / 2, cssH / 2 + 18);
     ctx.globalAlpha = 1;
   }
   // pointer marker: where you are steering / aiming
@@ -1717,11 +1905,29 @@ function renderRefit(v) {
 }
 function show(id) { screens.forEach(s => { $(s).hidden = s !== id; }); }
 function hideScreens() { screens.forEach(s => { $(s).hidden = true; }); }
+const dlg = { q: [], cur: null, shown: 0, t: 0 };
+function dlgSay(id) { if (SCRIPT[id]) dlg.q.push({ id, at: performance.now() }); }
+function dlgReset() { dlg.q.length = 0; dlg.cur = null; $('dlg').classList.remove('show'); }
+function dlgTick(dt) {
+  const el = $('dlg');
+  if (!dlg.cur) {
+    if (!dlg.q.length) { if (el.classList.contains('show')) { dlg.t += dt; if (dlg.t > .5) el.classList.remove('show'); } return; }
+    // a line that waited too long behind others is stale: skip it
+    let nx = dlg.q.shift(); while (nx && performance.now() - nx.at > 14000 && dlg.q.length) nx = dlg.q.shift();
+    dlg.cur = nx.id; dlg.shown = 0; dlg.t = 0;
+    const [who] = SCRIPT[dlg.cur], W = WHO[who], av = el.querySelector('.who');
+    av.style.background = W.col; av.textContent = W.ini; el.querySelector('.nm').textContent = W.name; el.querySelector('.nm').style.color = W.col; el.querySelector('.tx').textContent = ''; el.classList.add('show'); audio.talk(who);
+  }
+  const text = SCRIPT[dlg.cur][1];
+  if (dlg.shown < text.length) { dlg.shown = Math.min(text.length, dlg.shown + dt * 46); el.querySelector('.tx').textContent = text.slice(0, Math.floor(dlg.shown)); }
+  else { dlg.t += dt; if (dlg.t > 2.2 + text.length * .028) { dlg.cur = null; dlg.t = 0; } }
+}
+function dlgAdvance() { if (!dlg.cur) return; const text = SCRIPT[dlg.cur][1]; if (dlg.shown < text.length) { dlg.shown = text.length; $('dlg').querySelector('.tx').textContent = text; dlg.t = 0; } else { dlg.cur = null; dlg.t = 0; } }
 function toast(text, ms = 2200) { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
 function showIntro(idx) {
   if (introShownFor === idx) return; introShownFor = idx;
-  const el = $('intro'); el.querySelector('.n').textContent = `Cave ${idx + 1} of ${LEVELS.length}`; el.querySelector('.t').textContent = LEVELS[idx].name; el.querySelector('.h').textContent = LEVELS[idx].hint;
-  el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 4200);
+  const el = $('intro'); el.querySelector('.n').textContent = LEVELS[idx].act || `World ${idx + 1} of ${LEVELS.length}`; el.querySelector('.t').textContent = LEVELS[idx].name; el.querySelector('.h').textContent = LEVELS[idx].hint;
+  el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 5200);
 }
 let wakeLock = null;
 async function requestWakeLock() { try { if ('wakeLock' in navigator && running && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) {} }
@@ -1803,7 +2009,7 @@ function startGame(asMode) {
 function loadLevel(idx) {
   if (idx >= LEVELS.length) { state.phase = 'end'; show('s-end'); writeSave(null); if (mode === 'host') net.send({ t: 'save', d: null }); return; }
   const crew = state.crew.map(c => ({ st: c.st, travel: 0 }));
-  state = newState(idx, crew, { gems: state.gems, hold: state.hold }); cam.init = false; showIntro(idx); copilot.reset(); state.events.push({ e: 'level', idx }); armed = null; persistSave(true);
+  state = newState(idx, crew, { gems: state.gems, hold: state.hold }); cam.init = false; showIntro(idx); copilot.reset(); dlgReset(); state.events.push({ e: 'level', idx }); armed = null; persistSave(true);
   if (idx > 0 && (state.gems.some(Boolean) || state.hold.length)) setTimeout(() => { if (running && state && state.idx === idx && $('s-menu').hidden) openRefit(); }, 1200);
 }
 function endGame() {
@@ -1843,8 +2049,13 @@ function handleEvents(evs) {
       case 'dark': audio.dark(); toast('The lantern went dark… back to the last crystal', 3200); break;
       case 'complete': audio.complete(); break;
       case 'wave': audio.wave(); if (ev.type === 'b') toast('Hunters! They dive where the shield isn’t', 2600); else if (ev.type === 'm') toast('Magpies — guard the fireflies', 2600); break;
-      case 'boss': audio.boss(); toast('The Big Dark wakes', 3000); break;
-      case 'bossdead': toast('The Big Dark is gone ✦', 3000); break;
+      case 'boss': audio.boss(); toast((BOSS_DEF[ev.variant] || BOSS_DEF.dark).name.replace(/^the /, 'The ') + ' rises', 3000); break;
+      case 'bossdead': if (ev.variant !== 'mother' && ev.variant !== 'dark2') toast((BOSS_DEF[ev.variant] || BOSS_DEF.dark).name.replace(/^the /, 'The ') + ' is gone ✦', 3000); else audio.boss(); break;
+      case 'bossflee': audio.boss(); toast('It flees… and your light comes back', 3200); break;
+      case 'theftblow': audio.dark(); break;
+      case 'maw': audio.spit(); break;
+      case 'heart': audio.nest(); spawnParticles(ev.x, ev.y, '#ffffff', 30, 120, 2.4, 1.2); break;
+      case 'say': dlgSay(ev.id); break;
       case 'spit': audio.spit(); break;
       case 'dive': audio.dive(); break;
       case 'lunge': audio.lunge(); spawnParticles(ev.x, ev.y, '#c496ff', 10, 120, 2, .6); break;
@@ -1875,7 +2086,7 @@ function handleEvents(evs) {
       case 'ember': spawnParticles(ev.x, ev.y, '#ff9a3c', 1, 40, 2, .5); break;
       case 'grab': audio.grab(); break;
       case 'clank': audio.clank(); spawnParticles(ev.x, ev.y, '#d6dcea', 4, 80, 1.4, .4); break;
-      case 'cage': audio.cage(); toast('The cage is open — its guards are coming', 2800); spawnParticles(ev.x, ev.y, '#d6dcea', 20, 120, 2, .9); break;
+      case 'cage': audio.cage(); toast('The cage is open — mind its guards', 2800); spawnParticles(ev.x, ev.y, '#d6dcea', 20, 120, 2, .9); break;
       case 'moss': audio.regen(); audio.firefly(3); toast('Glow moss: +1 light', 1600); spawnParticles(ev.x, ev.y, '#d8ff7a', 14, 70, 2, .9); break;
       case 'beep': audio.beep(); toast('Something is ticking… shoot it, or fly', 2800); break;
       case 'bloom': audio.boss(); toast('It bloomed — get out of the dark', 2600); break;
@@ -1959,9 +2170,9 @@ function guestView(now) {
     bullets: B.bl.map(x => { const p = Ab.get(x[0]); return { x: p ? lerp(p[1], x[1], u) : x[1], y: p ? lerp(p[2], x[2], u) : x[2], a: x[3], k: x[4] }; }),
     blobs: B.bb.map(x => { const p = Abb.get(x[0]); return { x: p ? lerp(p[1], x[1], u) : x[1], y: p ? lerp(p[2], x[2], u) : x[2], ref: x[3], goo: x[4] }; }),
     cages: (L.cg || []).map(c => ({ open: c < 0, hpf: c < 0 ? 0 : c })), moss: (L.ms || []).map(m => !!m),
-    enemies: B.en.map(x => { const p = Ae.get(x[0]); return { id: x[0], type: x[1], x: p ? lerp(p[2], x[2], u) : x[2], y: p ? lerp(p[3], x[3], u) : x[3], hpf: x[4], flash: x[5], mouth: x[6], t: x[7], mode: x[8], eng: x[9], slow: x[10], burn: x[11], face: x[12], v: x[13], crack: x[14], exposed: x[15], barb: x[16], stuck: x[17], flare: x[18], r: ETYPES[x[1]].r, vx: p ? x[2] - p[2] : 0, vy: p ? x[3] - p[3] : 0 }; }),
+    enemies: B.en.map(x => { const p = Ae.get(x[0]); return { id: x[0], type: x[1], x: p ? lerp(p[2], x[2], u) : x[2], y: p ? lerp(p[3], x[3], u) : x[3], hpf: x[4], flash: x[5], mouth: x[6], t: x[7], mode: x[8], eng: x[9], slow: x[10], burn: x[11], face: x[12], v: x[13], crack: x[14], exposed: x[15], barb: x[16], stuck: x[17], flare: x[18], variant: x[19] || undefined, r: x[19] ? BOSS_DEF[x[19]].r : ETYPES[x[1]].r, vx: p ? x[2] - p[2] : 0, vy: p ? x[3] - p[3] : 0 }; }),
     ff: B.ff.map((x, i) => ({ x: A.ff[i] ? lerp(A.ff[i][0], x[0], u) : x[0], y: A.ff[i] ? lerp(A.ff[i][1], x[1], u) : x[1], st: x[2] })),
-    cps: [...L.cp].map(c => c === '1'), beacon: L.bc, doorOpen: { u: !!L.dr[0], v: !!L.dr[1], t: !!L.dr[2], o: !!L.dr[3] },
+    cps: [...L.cp].map(c => c === '1'), beacon: L.bc, doorOpen: Object.fromEntries(DOOR_GROUPS.map((g, i) => [g, !!L.dr[i]])), dim: !!L.dm,
   };
 }
 function hostView(st) {
@@ -1969,15 +2180,16 @@ function hostView(st) {
     ship: { x: st.ship.x, y: st.ship.y, a: st.ship.a, vx: st.ship.vx, vy: st.ship.vy, shieldA: st.ship.shieldA, lan: [st.ship.lan[0].a, st.ship.lan[1].a], light: st.ship.light, inv: st.ship.inv, mass: st.ship.mass, dash: st.ship.dash, dashCool: st.ship.dashCool, arc: shieldArc(st), podA: st.ship.pod ? st.ship.pod.a : 0, podLen: st.ship.pod ? st.ship.pod.len : 0, reach: podReach(st), drone: st.ship.drone },
     crew: st.crew, bullets: st.bullets, blobs: st.blobs, gems: st.gems, hold: st.hold, gemTaken: st.gemTaken, drops: st.drops, chunks: st.chunks, slime: st.slime.map(z => ({ id: z.id, x: z.x, y: z.y, r: z.r, life: z.life / z.life0, nap: z.nap, hot: z.hot, lit: z.lit })),
     webs: st.webs.map(w => ({ id: w.id, x: w.x, y: w.y, life: w.life / w.life0 })), torches: st.torches.map(z => ({ id: z.id, x: z.x, y: z.y, life: z.life / z.life0 })),
-    enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / ETYPES[e.type].hp, flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, eng: e.eng, slow: e.slow > 0, burn: e.burn > 0, face: e.face, v: e.v || 0, crack: e.crack > 0, exposed: e.exposed > 0, barb: e.barb > 0, stuck: e.stuck > 0, flare: e.flare || 0, r: e.r, vx: e.vx, vy: e.vy })),
+    enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / (e.variant ? BOSS_DEF[e.variant].hp : ETYPES[e.type].hp), flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, eng: e.eng, slow: e.slow > 0, burn: e.burn > 0, face: e.face, v: e.v || 0, crack: e.crack > 0, exposed: e.exposed > 0, barb: e.barb > 0, stuck: e.stuck > 0, flare: e.flare || 0, variant: e.variant, r: e.r, vx: e.vx, vy: e.vy })),
     cages: st.cages.map(c => ({ open: c.open, hpf: c.hp / 6 })), moss: st.moss.map(t => t <= 0),
-    ff: st.ff, cps: st.cps, beacon: st.beacon, doorOpen: st.doorOpen };
+    ff: st.ff, cps: st.cps, beacon: st.beacon, doorOpen: st.doorOpen, dim: st.dim };
 }
 
 function frame(now) {
   if (!running) return;
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (now - lastFrame) / 1000); lastFrame = now;
+  dlgTick(dt);
   let view = null;
   if (mode === 'host' || mode === 'solo') {
     const paused = (mode === 'host' && (!net.connected || partnerPaused)) || !$('s-menu').hidden || !$('s-refit').hidden;
@@ -2026,6 +2238,7 @@ $('btn-resume').onclick = () => { hideScreens(); if (mode === 'guest') net.send(
 $('btn-restart').onclick = () => { hideScreens(); if (mode === 'guest') { net.send({ t: 'cmd', c: 'restart' }); net.send({ t: 'cmd', c: 'resume' }); } else applyCommand('restart'); };
 $('btn-skip').onclick = () => { hideScreens(); if (mode === 'guest') { net.send({ t: 'cmd', c: 'skip' }); net.send({ t: 'cmd', c: 'resume' }); } else applyCommand('skip'); };
 $('btn-leave').onclick = endGame; $('btn-wait-leave').onclick = endGame; $('btn-end-leave').onclick = endGame;
+$('dlg').addEventListener('pointerdown', e => { e.stopPropagation(); dlgAdvance(); });
 $('btn-again').onclick = () => { if (mode === 'guest') net.send({ t: 'cmd', c: 'again' }); else applyCommand('again'); };
 
 $('btn-refit').onclick = () => { if (mode === 'guest') net.send({ t: 'cmd', c: 'refit' }); else openRefit(); };

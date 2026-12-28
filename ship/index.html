@@ -47,7 +47,13 @@
     color: var(--text); padding: 9px 16px; border-radius: 999px; font-size: 15px; font-weight: 600; opacity: 0; transition: opacity .35s, transform .35s; pointer-events: none; backdrop-filter: blur(6px); white-space: nowrap; }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   #toast { z-index: 9; }
-  #mini { position: absolute; left: auto; bottom: auto; right: 10px; top: 10px; width: 54px; height: 120px; border-radius: 8px; background: rgba(7,10,24,.55); border: 1px solid rgba(255,255,255,.08); opacity: .9; pointer-events: none; display: none; }
+  #dlg { position: absolute; left: 10px; right: 10px; top: 36px; background: rgba(7,10,24,.88); border: 1px solid rgba(255,255,255,.1); border-radius: 14px; padding: 9px 12px 10px 10px; display: flex; gap: 10px; align-items: flex-start; opacity: 0; transform: translateY(-6px); transition: opacity .25s, transform .25s; pointer-events: none; z-index: 8; font-size: 14px; line-height: 1.35; color: var(--text); }
+  #dlg.show { opacity: 1; transform: none; pointer-events: auto; }
+  #dlg .who { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 15px; color: #0b0a18; margin-top: 2px; }
+  #dlg .nm { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 2px; }
+  #dlg .tx { min-height: 1.35em; }
+  #dlg .more { position: absolute; right: 12px; bottom: 3px; font-size: 10px; color: var(--muted); }
+  #mini { position: absolute; left: auto; top: auto; right: 10px; bottom: 10px; border-radius: 8px; background: rgba(7,10,24,.55); border: 1px solid rgba(255,255,255,.08); opacity: .9; pointer-events: none; display: none; }
   #mini.on { display: block; }
   #hold { position: absolute; left: 10px; bottom: 10px; display: none; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 14px; background: rgba(7,10,24,.6); border: 1px solid rgba(255,255,255,.08); }
   #hold.on { display: flex; }
@@ -150,6 +156,7 @@
     <canvas id="c"></canvas>
     <div id="intro"><div class="n"></div><div class="t"></div><div class="h"></div></div>
     <div id="toast"></div>
+    <div id="dlg"><div class="who"></div><div><div class="nm"></div><div class="tx"></div></div><div class="more">tap</div></div>
     <canvas id="mini"></canvas>
     <div id="hold"><span class="lbl">Hold</span></div>
   </div>
@@ -199,7 +206,7 @@
       <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3c-2 4-6 6-6 11a6 6 0 0 0 12 0c0-5-4-7-6-11z"/></svg></div>
       <p>Shadows that touch the hull dim your lantern, and so does hitting rock hard. <span>Hunters dive where the shield isn't. Magpies steal fireflies: shoot them to get one back.</span></p>
       <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5.2 4.2L17.5 20 12 16.5 6.5 20l1.7-6.8L3 9l6.6-.4z"/></svg></div>
-      <p>Gather every firefly to open the nest. <span>Fly in together to finish.</span></p>
+      <p>Each sea is a wide field with five caves off it. Every cave is its own puzzle with a heart firefly at the end. <span>Gather every firefly and the sea's guardian rises. Beat it to open the nest, then fly in together.</span></p>
       <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l7 5v10l-7 5-7-5V7z"/></svg></div>
       <p>Gems go in the hold. Tap one, then a station, to fit it. <span>Metal, Ember and Amoeba each do something different at every station. Two of a kind make it stronger; two different kinds make a combo, and there are nine to find. You can refit between caves.</span></p>
     </div>
@@ -260,8 +267,8 @@
 
   <!-- End -->
   <section id="s-end" class="screen translucent" hidden>
-    <h2>Every firefly is home ✦</h2>
-    <p class="sub">The Big Dark is gone and the lantern never went out for good. You did that together.</p>
+    <h2>The lights come back on ✦</h2>
+    <p class="sub">Five seas, one small ship, two of you. The Dark is gone, every firefly is home, and the Keeper was right: that is how every light starts.</p>
     <button class="btn" id="btn-again">Sail again from the start</button>
     <button class="btn ghost small" id="btn-end-leave">Back to title</button>
   </section>
