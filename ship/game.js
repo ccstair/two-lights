@@ -1443,10 +1443,18 @@ function drawShip(g, v, t) {
   g.save(); g.translate(s.x, s.y); g.rotate(s.a);
   const hull = () => { g.beginPath(); g.moveTo(38, 0); g.quadraticCurveTo(26, -28, -10, -27); g.quadraticCurveTo(-34, -26, -34, 0); g.quadraticCurveTo(-34, 26, -10, 27); g.quadraticCurveTo(26, 28, 38, 0); g.closePath(); };
   if (s.inv > 0 && Math.floor(t * 12) % 2 === 0) g.globalAlpha = .55;
+  // the burner: a pilot flame at rest, a long tongue of fire under way, a blaze on a dash, in the helm gem's colour
+  {
+    const hg = v.gems && v.gems[0], G = hg ? GEMS[hg.k] : null, rgb = G ? G.rgb : '255,180,90', core = G ? G.col : '#ffe6a8';
+    const spd = Math.hypot(s.vx, s.vy), thr = clamp(spd / SHIP_MAX, 0, 1.3), dash = s.dash > 0;
+    const flick = .8 + .2 * Math.sin(t * 43) * Math.sin(t * 29 + 1.7), L = (15 + 30 * thr + (dash ? 26 : 0)) * flick, Wd = 8 + 4 * thr + (dash ? 3 : 0);
+    g.globalCompositeOperation = 'lighter'; glow(g, -36 - L * .35, 0, 20 + L * .7, rgb, .4 + .35 * thr + (dash ? .3 : 0)); g.globalCompositeOperation = 'source-over';
+    const tongue = (len, wd, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(-30, -wd); g.quadraticCurveTo(-34 - len * .45, -wd * .9, -34 - len, 0); g.quadraticCurveTo(-34 - len * .45, wd * .9, -30, wd); g.closePath(); g.fill(); };
+    g.globalAlpha *= .9; tongue(L, Wd, `rgba(${rgb},0.75)`); tongue(L * .55, Wd * .55, core); g.globalAlpha = s.inv > 0 && Math.floor(t * 12) % 2 === 0 ? .55 : 1;
+    if (thr > .25) for (let k = 0; k < 3; k++) { const u = ((t * 6 + k * .37) % 1); g.fillStyle = `rgba(${rgb},${(1 - u) * .7})`; g.beginPath(); g.arc(-34 - u * (L + 18), Math.sin(t * 17 + k * 2.1) * Wd * .6, 1.6 + (1 - u) * 1.4, 0, TAU); g.fill(); }
+  }
   hull(); g.fillStyle = '#211d40'; g.fill(); g.strokeStyle = '#9a8fe0'; g.lineWidth = 2; g.stroke();
   g.save(); g.scale(.8, .76); hull(); g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 1.5; g.stroke(); g.restore();
-  // engine wake, behind the stern
-  if (v.gems && v.gems[0]) { const gm = v.gems[0], G = GEMS[gm.k]; g.globalCompositeOperation = 'lighter'; glow(g, -42, 0, 14 + 4 * gm.tier, G.rgb, .35 + (s.dash > 0 ? .45 : 0)); g.globalCompositeOperation = 'source-over'; }
   // the lantern at the heart: small and steady
   g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(0, 0, 4, 0, TAU); g.fill();
   // station sockets, ringed in the colour of the gem fitted there
