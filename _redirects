@@ -1,2 +1,4 @@
-# the game counts an event by opening /ev/<path> in a hidden frame for a moment; every such path is this one small page
-/ev/*  /ev.html  200
+# the game counts an event by opening /ev/<path> in a hidden frame for a moment; every such path is the one small page in ev/
+/ev/*  /ev/  200
+# the front door is the ship (the older Two Lights game stays on GitHub Pages)
+/  /ship/  302
