@@ -1837,21 +1837,27 @@ function drawShip(g, v, t) {
   const at = [];
   v.crew.forEach((cm, i) => {
     if (cm.st < 0) return;
-    let [x, y] = ST_POS[cm.st], sq = 0, dirx = 1;
+    let [x, y] = ST_POS[cm.st], sq = 0, dirx = 1, walkA = 0;
     if (cm.travel > 0 && cm.from >= 0 && cm.from !== undefined) {
       // scurry through the hull: a curve past the lantern, a bob in the step, faint ghosts behind
       const [fx, fy] = ST_POS[cm.from], tx = x, ty = y, u0 = clamp(1 - cm.travel / WALK_T, 0, 1);
       const at_ = u => { const w = 1 - u, cx = -4 + (fy + ty) * .15, cy = (fy + ty) * .5 * .3; return [w * w * fx + 2 * w * u * cx + u * u * tx, w * w * fy + 2 * w * u * cy + u * u * ty]; };
       for (let k = 3; k >= 1; k--) { const uu = u0 - k * .09; if (uu <= 0) continue; const [gx, gy] = at_(uu); g.globalAlpha *= .22; g.fillStyle = CREW_COLORS[i]; g.beginPath(); g.arc(gx, gy, 6, 0, TAU); g.fill(); g.globalAlpha /= .22; }
-      [x, y] = at_(u0); const [nx, ny] = at_(Math.min(1, u0 + .05)); dirx = Math.sign(nx - x) || 1;
+      [x, y] = at_(u0); const [nx, ny] = at_(Math.min(1, u0 + .05)); dirx = Math.sign(nx - x) || 1; walkA = Math.atan2(ny - y, nx - x);
       sq = Math.sin(u0 * Math.PI * 5); y += sq * 1.4;
       // where they are headed
       g.strokeStyle = `rgba(255,255,255,${.35 + .35 * Math.sin(t * 14)})`; g.lineWidth = 1.5; g.beginPath(); g.arc(tx, ty, 12 + 2 * Math.sin(t * 14), 0, TAU); g.stroke();
     } else at[cm.st] = i;
-    const rx = 7.5 * (1 + .14 * Math.abs(sq)), ry = 7.5 * (1 - .14 * Math.abs(sq));
-    g.fillStyle = CREW_COLORS[i]; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.stroke();
-    if (sq) { g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(x + dirx * 3, y - 2, 1.8, 0, TAU); g.fill(); }
+    // a little bird head in the crew colour. The beak points where their station is aimed: ahead at the helm, along the beam at a light, where the shield faces; or the way they are walking
+    const walking = cm.travel > 0 && cm.from >= 0 && cm.from !== undefined;
+    const ba = walking ? walkA : cm.st === 0 ? 0 : cm.st === 3 ? s.shieldA - s.a : v.ship.lan[cm.st - 1] - s.a;
+    const hr = 7.5 * (1 - .1 * Math.abs(sq));
+    g.save(); g.translate(x, y); g.rotate(ba);
+    g.fillStyle = CREW_COLORS[i]; g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(hr - 1.5, -3.4); g.lineTo(hr + 7, 0); g.lineTo(hr - 1.5, 3.4); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.arc(0, 0, hr, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = '#0d0419'; g.beginPath(); g.arc(hr * .32, -hr * .3, 2, 0, TAU); g.fill(); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(hr * .32 + .8, -hr * .3 - .8, .8, 0, TAU); g.fill();
+    g.restore();
   });
   // station icons, drawn over whoever stands there: wheel, lantern beams, shield arc
   ST_POS.forEach(([x, y], i) => {
