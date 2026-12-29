@@ -1,0 +1,2 @@
+# the game counts an event by opening /ev/<path> in a hidden frame for a moment; every such path is this one small page
+/ev/*  /ev.html  200

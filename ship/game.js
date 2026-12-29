@@ -14,20 +14,23 @@ const FF_PICK_R = 85, CP_R = 95, WAVE_R = 230, BEACON_R = 24, BEACON_HIT = 0.07;
 const SNAP_MS = 50, INPUT_MS = 33;
 const PEER_PREFIX = 'lantern-ship-v3-';
 const SAVE_KEY = 'ls-save-v2', SLOTS = 3, WALL_HURT = 195;
-/* usage counts: anonymous events to a GoatCounter site (no cookies, no ids, nothing personal: a path like /sea-2/complete/10-15 and nothing else).
-   Off unless a site code is set; off anyway on Do Not Track, with ?nostats, or anywhere but the live site. Sim events count once, from the host */
-const STATS_SITE = '';
+/* usage counts: anonymous events for Cloudflare Web Analytics (no cookies, no ids, nothing personal: a path like /ev/sea-2/complete/10-15 and nothing else).
+   cf.js loads Cloudflare's beacon only on the live Cloudflare site with a token set, and never with Do Not Track or ?nostats; page views come from the beacon
+   itself. An event is counted by opening /ev/<path> in a hidden frame for a few seconds: the frame is the same small page with the same beacon, so each
+   event shows in the dashboard as a view of that path. Sim events count once, from the host */
 const stats = {
-  ok: !!STATS_SITE && location.hostname === 'ccstair.github.io' && !/[?&]nostats/.test(location.search) && navigator.doNotTrack !== '1' && !localStorage.getItem('ls-nostats'),
-  once: {},
+  get ok() { return !!window.CF_BEACON && !!document.body; },
+  once: {}, live: 0,
   send(path, title, once) {
-    if (!this.ok) return; if (once) { if (this.once[path]) return; this.once[path] = 1; }
-    const u = `https://${STATS_SITE}.goatcounter.com/count?` + new URLSearchParams({ p: path, t: title || path, e: 'true', r: '', rnd: String(Date.now()) });
-    try { fetch(u, { mode: 'no-cors', keepalive: true }).catch(() => {}); } catch (e) { try { new Image().src = u; } catch (e2) {} }
+    if (!this.ok || this.live >= 6) return; if (once) { if (this.once[path]) return; this.once[path] = 1; }
+    try {
+      const f = document.createElement('iframe'); f.src = '/ev' + path; f.hidden = true; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+      f.style.cssText = 'position:absolute;width:0;height:0;border:0;opacity:0;pointer-events:none';
+      document.body.appendChild(f); this.live++;
+      setTimeout(() => { this.live--; f.remove(); }, 7000);
+    } catch (e) {}
   },
-  view() { if (!this.ok) return; const u = `https://${STATS_SITE}.goatcounter.com/count?` + new URLSearchParams({ p: location.pathname, t: document.title, r: document.referrer, rnd: String(Date.now()) }); try { new Image().src = u; } catch (e) {} },
 };
-stats.view();
 window.addEventListener('error', e => stats.send('/error/' + String(e.message || 'unknown').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60), String(e.message || ''), true));
 window.addEventListener('unhandledrejection', e => stats.send('/error/promise-' + String(e.reason && e.reason.message || e.reason || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 50), '', true));
 window.addEventListener('pagehide', () => { if (typeof state !== 'undefined' && state && typeof running !== 'undefined' && running && !isRemote()) stats.send(`/leave/sea-${state.idx + 1}/${state.phase}`); });
@@ -2509,6 +2512,8 @@ const touch = { active: false, id: null, x: 0, y: 0 }; const keys = {};
 let mode = null, me = 0;
 // TV mode: ?tv=1 makes this page the big screen. It runs the sea; up to two phones join as controllers (mode 'ctrl')
 const TV = new URLSearchParams(location.search).get('tv') === '1';
+// the TV address shown in the menu follows wherever the game is served from
+try { $('tv-url').textContent = location.host + location.pathname.replace(/\/(index\.html)?$/, '') + '/tv'; } catch (e) {}
 const pad = { x: 0, y: 0, r: 120 };                        // the controller's pad: centre, and the radius that means full speed
 const ctl = { in: [null, null], ready: [false, false], paused: [false, false], holdKey: null, hold: false };   // the TV's view of its two controllers
 const ZERO = { x: 0, y: 0 };
