@@ -1395,19 +1395,19 @@ function woodPattern(g) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128; const w = c.getContext('2d'); w.lineCap = 'round';
   for (let i = 0; i < 110; i++) {
     const h1 = hash(i * 13, 7), h2 = hash(i * 29, 3), h3 = hash(i, 11), y = h1 * 128, amp = 1.5 + 5 * h2, ph = h3 * TAU;
-    w.strokeStyle = `rgba(255,200,130,${.035 + .11 * h3 * h3})`; w.lineWidth = .6 + 2.4 * h2;
+    w.strokeStyle = `rgba(255,200,130,${.015 + .045 * h3 * h3})`; w.lineWidth = .6 + 2.4 * h2;
     w.beginPath(); for (let x = 0; x <= 256; x += 6) w.lineTo(x, y + Math.sin(x / 256 * TAU + ph) * amp + Math.sin(x / 256 * TAU * 6 + ph * 3) * 1.3); w.stroke();
   }
-  for (let i = 0; i < 5; i++) { const h = hash(i * 3, 29); w.strokeStyle = 'rgba(0,0,0,.18)'; w.lineWidth = 1.2; w.beginPath(); for (let x = 0; x <= 256; x += 6) w.lineTo(x, h * 128 + Math.sin(x / 256 * TAU + h * 9) * 4); w.stroke(); }
+  for (let i = 0; i < 5; i++) { const h = hash(i * 3, 29); w.strokeStyle = 'rgba(0,0,0,.12)'; w.lineWidth = 1.2; w.beginPath(); for (let x = 0; x <= 256; x += 6) w.lineTo(x, h * 128 + Math.sin(x / 256 * TAU + h * 9) * 4); w.stroke(); }
   return woodPat = g.createPattern(c, 'repeat');
 }
 // a lacquer plaque: dark wood, a sheen across the top, grain, and its brass frame
 function plaque(g, x, y, w, h, a = 1) {
   g.save(); g.globalAlpha *= a;
-  const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(40,27,15,.96)'); gr.addColorStop(1, 'rgba(14,9,6,.98)');
+  const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(28,19,11,.975)'); gr.addColorStop(1, 'rgba(9,6,4,.985)');
   g.fillStyle = gr; g.fillRect(x, y, w, h);
   g.fillStyle = woodPattern(g); g.fillRect(x, y, w, h);
-  const sh = g.createLinearGradient(0, y, 0, y + h * .5); sh.addColorStop(0, 'rgba(255,220,160,.07)'); sh.addColorStop(1, 'rgba(255,220,160,0)'); g.fillStyle = sh; g.fillRect(x, y, w, h * .5);
+  const sh = g.createLinearGradient(0, y, 0, y + h * .5); sh.addColorStop(0, 'rgba(255,220,160,.045)'); sh.addColorStop(1, 'rgba(255,220,160,0)'); g.fillStyle = sh; g.fillRect(x, y, w, h * .5);
   g.restore(); brassFrame(g, x, y, w, h, a);
 }
 // a title rule: a hairline either side of a brass diamond
