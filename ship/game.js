@@ -183,7 +183,7 @@ function newState(idx, keepCrew, keep) {
     cages: lv.cages.map(() => ({ hp: 6, open: false })), moss: lv.moss.map(() => 0), spores: lv.spores.map(() => false),
     cps: lv.checkpoints.map(() => false), cp: { x: lv.start.x, y: lv.start.y },
     waves: lv.waves.map(() => false), beacon: lv.beacons.map(() => 0), doorOpen: Object.fromEntries(DOOR_GROUPS.map(g => [g, false])),
-    bossSpawned: false, bossDead: !lv.boss, nestOpen: false, dim: lv.dim, dark1: false, said: {}, cues: [],
+    bossSpawned: false, bossDead: !lv.boss, arena: null, arenaClosed: false, nestOpen: false, dim: lv.dim, dark1: false, said: {}, cues: [],
     ambientT: 8, shake: 0, hurtT: 0, events: [],
     stats: { hurt: 0, dark: 0, swaps: 0, kills: 0, dashes: 0, time: 0 }, log: keep.log ? JSON.parse(JSON.stringify(keep.log)) : {},
   };
@@ -257,7 +257,7 @@ function unfitGem(st, s, k) {
 function igniteSlime(st, sl, ct) { if (!sl.nap || sl.lit) return; sl.lit = true; sl.life = sl.life0 = 1.5 + .2 * (ct || 1); sl.dps = 4 + 2 * (ct || 1); sl.spread = .09; sl.r = sl.r * 1.3; st.events.push({ e: 'ignite', x: sl.x, y: sl.y }); }
 function igniteNear(st, x, y, extra, ct) { for (const sl of st.slime) if (sl.nap && !sl.lit && dist(sl.x, sl.y, x, y) < sl.r + (extra || 0)) igniteSlime(st, sl, ct); }
 function damageEnemy(st, e, dmg, x, y) {
-  if (e.mode === 'hide' || e.hp <= 0 || e.heart) return;   // nothing hurts an open heart; it is carried, not shot
+  if (e.mode === 'hide' || e.hp <= 0 || e.heart || e.lurk) return;   // nothing hurts an open heart, or a guardian still sunk in the nest
   if ((e.type === 'carapace' || e.variant === 'king') && e.crack <= 0) dmg *= .12;          // armoured until a blocked charge cracks it
   if ((e.type === 'siphon' || e.variant === 'mother') && e.mode !== 'open') dmg *= .25;       // tough while the maw is shut
   if (e.type === 'spore' && e.mode === 'bloom') return;            // too late once it has bloomed
@@ -274,6 +274,13 @@ function spawnEnemy(st, type, x, y) {
   st.enemies.push(e); return e;
 }
 function spawnRing(st, type, n, delay) { for (let i = 0; i < n; i++) st.queue.push({ type, t: delay * i }); }
+// the guardian rises at the nest and waits there, half-sunk and untouchable, until the ship comes into the ring
+function riseBoss(st) {
+  const { lv } = st, kind = lv.bossKind, D = BOSS_DEF[kind];
+  const e = spawnEnemy(st, 'boss', lv.boss.x, lv.boss.y); e.variant = kind; e.r = D.r; e.hp = D.hp; e.lurk = true; e.phase = 1; if (kind === 'mother') { e.mode = 'closed'; e.cool = 3; }
+  st.arena = { x: lv.boss.x, y: lv.boss.y - 60, r: 560, ex: lv.boss.x, ey: lv.boss.y + 700 }; st.arenaClosed = false;
+  return e;
+}
 function pickSpawnPoint(st, minD = 500, maxD = 820) {
   const { ship, lv } = st; let best = null;
   for (let i = 0; i < 60; i++) {
@@ -331,6 +338,7 @@ const SCRIPT = {
   boss_queen: ['pip', "A Hollow Mother… the Dark's first brood. Her children burst out of that goo!"],
   queenp2: ['keeper', "She's wounded and frightened. Hunters now. Keep the shield between you and them."],
   dead_queen: ['keeper', "She's not dead, loves. She's waking. The Dark hollowed her out and you just lit her up again."], dead_queen2: ['pip', "The nest is open! Fly home!"],
+  gate_again: ['keeper', "It threw you out of the ring, and it's whole again. So are you. Breathe, then fly back in, my loves."],
   dark_first: ['keeper', "The lantern went out. You're back at the crystal. Breathe, both of you. Then go again. I've got you."],
   nest: ['keeper', "The nest is open. Fly home, both of you."],
   w2a: ['keeper', "The Warrens. Honeycomb tunnels, barnacles on the bark, doors that close behind you. Mind each other in here."],
@@ -675,7 +683,7 @@ function step(st, inputs, dt) {
       st.ff.forEach(f => { if (f.st === 2 && f.by === e.id) { f.st = 0; f.x = e.x; f.y = e.y; f.by = -1; } });
       if (!e.faded && e.type !== 'mine' && e.type !== 'husk') st.stats.kills++;
       if (e.type === 'boss') {
-        st.bossDead = true; st.events.push({ e: 'bossdead', variant: e.variant, x: e.x, y: e.y }); st.shake = 1;
+        st.bossDead = true; st.arenaClosed = false; st.events.push({ e: 'bossdead', variant: e.variant, x: e.x, y: e.y }); st.shake = 1;
         if (e.variant === 'mother') { st.phase = 'theft'; st.completeT = 16; finishSea(st); st.enemies.forEach(z => { if (z !== e) z.hp = 0; }); st.blobs.length = 0; cueStory(st, 'theft'); }
         else if (e.variant === 'dark2') { st.phase = 'victory'; st.completeT = 14; finishSea(st); st.enemies.forEach(z => { if (z !== e) z.hp = 0; }); st.blobs.length = 0; cueStory(st, 'victory'); }
         else cueStory(st, 'bossdead');
@@ -783,6 +791,8 @@ function step(st, inputs, dt) {
           if (hd < 12) { e.mode = 'hide'; e.cool = 2.6; e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; }
           else { const s = seek(st, e, e.sx, e.sy); tx = s.x; ty = s.y; speed = 170; }
         }
+      } else if (e.type === 'boss' && e.lurk) {
+        tx = ty = 0; lock = true; e.tele = 0; e.vx = e.vy = 0; e.mouth = .1 + .05 * Math.sin(st.time * 1.5);
       } else if (e.type === 'boss' && e.heart) {
         // the heart is open: it stands still and throws everything it has inward. The ship must sit in the heart while the shield takes it
         tx = ty = 0; lock = true; e.roar = Math.max(0, e.roar - dt); e.mouth = .35 + .25 * Math.sin(st.time * 4); e.tele = 0;
@@ -928,7 +938,7 @@ function step(st, inputs, dt) {
     if (h) { const dot = e.vx * h.nx + e.vy * h.ny; if (dot < 0) { e.vx -= dot * h.nx; e.vy -= dot * h.ny; } e.vx += -h.ny * 20; e.vy += h.nx * 20; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; if (e.mode === 'charge') { if (e.type === 'carapace') { e.mode = 'stunned'; e.lungeT = 1.4; } else if (e.type === 'boss') { e.mode = 'stun'; e.lungeT = 1.2; } st.events.push({ e: 'bump' }); } }
     // contact with the ship
     const cd = dist(e.x, e.y, ship.x, ship.y);
-    if (cd < SHIP_R + e.r && !e.heart) {
+    if (cd < SHIP_R + e.r && !e.heart && !e.lurk) {
       const ax = (e.x - ship.x) / cd, ay = (e.y - ship.y) / cd;
       if (Math.abs(adiff(Math.atan2(ay, ax), ship.shieldA)) < arc / 2) {
         if (eatable(e)) { e.eng = .001; e.engA = adiff(Math.atan2(ay, ax), ship.shieldA); e.stun = 1; st.events.push({ e: 'grab', x: e.x, y: e.y }); continue; }
@@ -988,12 +998,15 @@ function step(st, inputs, dt) {
 
   /* going dark */
   if (ship.light <= 0) {
-    st.events.push({ e: 'dark' }); st.stats.dark++; if (!st.dark1) { st.dark1 = true; say(st, 'dark_first'); }
-    ship.x = st.cp.x; ship.y = st.cp.y; ship.vx = ship.vy = 0; ship.light = LIGHT_MAX; ship.inv = 2.5; ship.regen = 0;
+    const inRing = st.arena && st.arenaClosed && !st.bossDead;
+    st.events.push({ e: 'dark', ring: inRing ? 1 : 0 }); st.stats.dark++; if (inRing) say(st, 'gate_again'); else if (!st.dark1) { st.dark1 = true; say(st, 'dark_first'); }
+    if (inRing) { const A = st.arena, ok = !solidAt(st, A.ex, A.ey); ship.x = ok ? A.ex : A.x; ship.y = ok ? A.ey : A.y; } else { ship.x = st.cp.x; ship.y = st.cp.y; }
+    ship.vx = ship.vy = 0; ship.light = LIGHT_MAX; ship.inv = 2.5; ship.regen = 0;
     st.blobs.length = 0; st.bullets.length = 0; st.queue.length = 0; st.chunks.length = 0; st.slime.length = 0; st.webs.length = 0; st.torches.length = 0; ship.drone = null; ship.mass = 0; ship.dash = 0;
     st.enemies = st.enemies.filter(e => STATIC[e.type] || (e.type === 'magpie' && st.ff.some(f => f.st === 2 && f.by === e.id)));
     st.enemies.forEach(e => { if (STATIC[e.type]) { e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; e.tx = undefined; if (e.type === 'lurker') { e.mode = 'hide'; e.cool = 3; } if (e.type === 'carapace' || e.type === 'brood') { e.mode = 'sleep'; e.crack = 0; } if (e.type === 'siphon') { e.mode = 'closed'; e.cool = 5; e.v = 0; } if (e.type === 'boss') { e.mode = ''; e.exposed = 0; e.v = 5; } } });
     st.ambientT = 10;
+    if (inRing) { st.enemies = st.enemies.filter(e => e.type !== 'boss'); riseBoss(st); }   // the scenario is strung again: the guardian back in the nest, whole, the ring open
   }
 
   /* fireflies */
@@ -1015,6 +1028,11 @@ function step(st, inputs, dt) {
   lv.gems.forEach((g, i) => { if (!st.gemTaken[i] && dist(g.x, g.y, ship.x, ship.y) < FF_PICK_R) { if (st.hold.length >= HOLD_MAX) return; st.gemTaken[i] = true; st.hold.push(g.k); st.events.push({ e: 'gem', k: g.k, x: g.x, y: g.y }); } });
   for (let i = st.drops.length - 1; i >= 0; i--) { const d = st.drops[i]; d.t += dt; if (dist(d.x, d.y, ship.x, ship.y) < FF_PICK_R && st.hold.length < HOLD_MAX) { st.hold.push(d.k); st.events.push({ e: 'gem', k: d.k, x: d.x, y: d.y }); st.drops.splice(i, 1); } }
 
+  /* the closed ring: the roots will not let the ship out while the guardian stands */
+  if (st.arena && st.arenaClosed && !st.bossDead) {
+    const A = st.arena, lim = A.r - SHIP_R, d = dist(ship.x, ship.y, A.x, A.y);
+    if (d > lim) { const nx = (ship.x - A.x) / d, ny = (ship.y - A.y) / d; ship.x = A.x + nx * lim; ship.y = A.y + ny * lim; const vn = ship.vx * nx + ship.vy * ny; if (vn > 0) { ship.vx -= vn * 1.5 * nx; ship.vy -= vn * 1.5 * ny; st.shake = Math.max(st.shake, .15); } }
+  }
   /* checkpoints, waves, boss */
   lv.checkpoints.forEach((c, i) => { if (!st.cps[i] && dist(c.x, c.y, ship.x, ship.y) < CP_R) { st.cps[i] = true; st.cp = { x: c.x, y: c.y }; st.events.push({ e: 'checkpoint', x: c.x, y: c.y }); if (ship.light < LIGHT_MAX) ship.light = Math.min(LIGHT_MAX, ship.light + 1); } });
   lv.beacons.forEach((bc, k) => { if (!bc.timed) return; st.beacon[k] = Math.max(0, st.beacon[k] - dt * .11); });
@@ -1031,11 +1049,15 @@ function step(st, inputs, dt) {
       else { spawnRing(st, 'spitter', 2, .8); spawnRing(st, 'wisp', 2, .6); }
       st.events.push({ e: 'wave', type: w.type });
     });
-    if (lv.boss && !st.bossSpawned && got === st.ff.length && st.ff.length) {
-      st.bossSpawned = true; const kind = lv.bossKind, D = BOSS_DEF[kind];
-      const p = kind === 'mother' ? [lv.boss.x, lv.boss.y] : (pickSpawnPoint(st, 480, 720) || [lv.boss.x, lv.boss.y]);
-      const e = spawnEnemy(st, 'boss', p[0], p[1]); e.variant = kind; e.r = D.r; e.hp = D.hp; if (kind === 'mother') { e.mode = 'closed'; e.cool = 3; }
-      st.events.push({ e: 'boss', variant: kind }); st.shake = .8; cueStory(st, 'boss');
+    if (lv.boss && !st.bossSpawned && got === st.ff.length && st.ff.length) { st.bossSpawned = true; riseBoss(st); st.events.push({ e: 'rising' }); st.shake = .5; }
+    // the ring: once the ship is well inside, the roots close and the guardian wakes. The gate stays shut until the guardian falls
+    if (st.arena && !st.arenaClosed && !st.bossDead) {
+      const A = st.arena, b = st.enemies.find(e => e.type === 'boss');
+      if (b && b.lurk && dist(ship.x, ship.y, A.x, A.y) < A.r - 150) {
+        st.arenaClosed = true; const d = dist(ship.x, ship.y, A.x, A.y) || 1; A.ex = A.x + (ship.x - A.x) / d * (A.r + 150); A.ey = A.y + (ship.y - A.y) / d * (A.r + 150);
+        b.lurk = false; b.roar = 1.1; b.tele = 0; if (b.variant === 'mother') { b.mode = 'closed'; b.cool = 2.5; }
+        st.events.push({ e: 'boss', variant: b.variant }); st.events.push({ e: 'gate', x: A.x, y: A.y }); st.shake = .8; cueStory(st, 'boss');
+      }
     }
     st.ambientT -= dt;
     if (st.ambientT <= 0) { st.ambientT = rnd(7, 11); if (st.enemies.filter(e => e.type !== 'lurker').length < 2 && !st.nestOpen) st.queue.push({ type: 'wisp', t: 0 }); }
@@ -1079,11 +1101,11 @@ function snapshot(st) {
     cr: st.crew.map(c => [c.st, r2(c.travel), c.travel > 0 && c.from !== undefined ? c.from : -1]),
     bl: st.bullets.map(b => [b.id, r1(b.x), r1(b.y), r2(b.a), b.k || '']),
     bb: st.blobs.map(b => [b.id, r1(b.x), r1(b.y), b.ref ? 1 : 0, b.goo ? 1 : 0]),
-    en: st.enemies.map(e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.hp / (e.variant ? BOSS_DEF[e.variant].hp : ETYPES[e.type].hp)), e.flash > 0 ? 1 : 0, r2(e.mouth || 0), r2(e.t), e.mode || '', r2(e.eng || 0), e.slow > 0 ? 1 : 0, e.burn > 0 ? 1 : 0, r2(e.face || 0), r1(e.v || 0), e.crack > 0 ? 1 : 0, e.exposed > 0 ? 1 : 0, e.barb > 0 ? 1 : 0, e.stuck > 0 ? 1 : 0, r1(e.flare || 0), e.variant || '', r2(e.tele || 0), r2(e.roar || 0), r2(e.heartT || 0)]),
+    en: st.enemies.map(e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.hp / (e.variant ? BOSS_DEF[e.variant].hp : ETYPES[e.type].hp)), e.flash > 0 ? 1 : 0, r2(e.mouth || 0), r2(e.t), e.mode || '', r2(e.eng || 0), e.slow > 0 ? 1 : 0, e.burn > 0 ? 1 : 0, r2(e.face || 0), r1(e.v || 0), e.crack > 0 ? 1 : 0, e.exposed > 0 ? 1 : 0, e.barb > 0 ? 1 : 0, e.stuck > 0 ? 1 : 0, r1(e.flare || 0), e.variant || '', r2(e.tele || 0), r2(e.roar || 0), r2(e.heartT || 0), e.lurk ? 1 : 0]),
     cg: st.cages.map(c => c.open ? -1 : r2(c.hp / 6)), ms: st.moss.map(t => t <= 0 ? 1 : 0),
     ff: st.ff.map(f => [r1(f.x), r1(f.y), f.st]),
     cp: st.cps.map(b => b ? 1 : 0).join(''), bc: st.beacon.map(r2), dr: DOOR_GROUPS.map(g => st.doorOpen[g] ? 1 : 0), dm: st.dim ? 1 : 0,
-    no: st.nestOpen ? 1 : 0, bd: st.bossDead ? 1 : 0,
+    no: st.nestOpen ? 1 : 0, bd: st.bossDead ? 1 : 0, ar: st.arena ? [Math.round(st.arena.x), Math.round(st.arena.y), st.arena.r, st.arenaClosed ? 1 : 0] : 0,
     stt: st.phase !== 'play' ? [r1(st.stats.time), st.stats.hurt, st.stats.dark, st.stats.swaps, st.stats.kills, st.stats.dashes] : 0, jl: st.phase === 'end' ? logLine(st.log) : undefined,
     cu: cut && !cut.remote ? [cut.id, cut.i, cut.lines[cut.i][0], cut.lines[cut.i][1], cut.place, cut.lines.length] : 0,
     bi: (() => { const b = st.enemies.find(e => e.type === 'boss'); return b ? [r1(b.cool), r1(b.lungeT || 0), b.mode || '', b.variant, b.exposed > 0 ? 1 : 0, b.crack > 0 ? 1 : 0, r2(b.v || 0), r2(b.roar || 0)] : 0; })(),
@@ -1114,7 +1136,7 @@ const copilot = {
     lv.moss.forEach((m, i) => { if (st.moss[i] <= 0 && ship.light <= 2) consider(m, 'firefly', -100); });
     if (best) return best;
     if (lv.boss && !st.bossDead && lv.bossKind === 'mother') return { x: lv.boss.x, y: lv.boss.y + 260, why: 'boss' };
-    if (lv.boss && !st.bossDead) { const b = st.enemies.find(e => e.type === 'boss'); if (b) return { x: ship.x, y: ship.y, why: 'wait' }; }
+    if (lv.boss && !st.bossDead) { const b = st.enemies.find(e => e.type === 'boss'); if (b && !b.lurk) return { x: ship.x, y: ship.y, why: 'wait' }; }
     return { x: lv.nestC.x, y: lv.nestC.y + 120, why: 'wait' };
   },
   // Dijkstra over the cells, 8-connected, with a cost for hugging walls so the route keeps to the middle of corridors
@@ -1521,6 +1543,7 @@ function drawEnemy(g, e, t, shipx, shipy) {
   }
   if (e.type === 'boss' && e.variant && BOSS_DEF[e.variant].look !== 'boss') {
     const D = BOSS_DEF[e.variant], look = D.look, k = D.r / ETYPES[look].r;
+    if (e.lurk) { g.save(); g.globalAlpha *= .4; g.translate(e.x, e.y); g.scale(k * .9, k * .55); g.translate(-e.x, -e.y); drawEnemy(g, Object.assign({}, e, { type: look, variant: undefined, r: ETYPES[look].r, lurk: false }), t, shipx, shipy); g.restore(); glow(g, e.x, e.y, r * 1.4, '120,60,200', .2); return; }
     g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.2, '120,60,200', .45); g.globalCompositeOperation = 'source-over';
     g.save(); g.translate(e.x, e.y); g.scale(k, k); g.translate(-e.x, -e.y);
     drawEnemy(g, Object.assign({}, e, { type: look, variant: undefined, r: ETYPES[look].r }), t, shipx, shipy);
@@ -1883,6 +1906,20 @@ function render(v, now, dt) {
     ctx.fillStyle = lit ? 'rgba(255,230,170,0.9)' : 'rgba(201,184,255,0.8)'; ctx.font = '700 12px -apple-system, "Segoe UI", Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, b.x, b.y + 48);
   });
   // nest
+  if (v.arena && !v.bossDead) {
+    // the ring: a circle of roots around the nest clearing, loose and faint while open, knotted shut and glowing once the guardian wakes
+    const A = v.arena, closed = v.arenaClosed, N = 72, spin = closed ? t * .06 : 0;
+    if (closed) { ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(140,70,220,.35)'; ctx.lineWidth = 14; ctx.beginPath(); ctx.arc(A.x, A.y, A.r, 0, TAU); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
+    ctx.strokeStyle = closed ? `rgba(${P.bark[0]},.95)` : `rgba(${P.bark[0]},.45)`; ctx.lineCap = 'round';
+    for (let i = 0; i < N; i++) {
+      const a = i / N * TAU + spin, h1 = hash(i, 5), h2 = hash(i, 9), len = (closed ? 26 : 14) + 26 * h1, wob = Math.sin(t * 2 + i) * (closed ? 4 : 2);
+      const r0 = A.r + 10 + wob, r1 = A.r - len + wob, bend = (h2 - .5) * .12;
+      ctx.lineWidth = closed ? 3 + 2.5 * h2 : 1.5 + h2; ctx.beginPath(); ctx.moveTo(A.x + Math.cos(a) * r0, A.y + Math.sin(a) * r0); ctx.quadraticCurveTo(A.x + Math.cos(a + bend) * (r0 + r1) / 2, A.y + Math.sin(a + bend) * (r0 + r1) / 2, A.x + Math.cos(a) * r1, A.y + Math.sin(a) * r1); ctx.stroke();
+      if (closed && i % 3 === 0) { ctx.fillStyle = 'rgba(196,150,255,.8)'; ctx.beginPath(); ctx.arc(A.x + Math.cos(a) * (r1 + 6), A.y + Math.sin(a) * (r1 + 6), 1.8, 0, TAU); ctx.fill(); }
+    }
+    if (!closed) { ctx.setLineDash([4, 14]); ctx.lineDashOffset = -t * 12; ctx.strokeStyle = 'rgba(196,150,255,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(A.x, A.y, A.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.lineCap = 'butt';
+  }
   {
     const n = lv.nestC, open = v.nestOpen, pulse = 1 + Math.sin(t * 2.5) * .05;
     ctx.globalCompositeOperation = 'lighter'; glow(ctx, n.x, n.y, n.r * (open ? 2.2 : 1.3) * pulse, '255,214,150', open ? .5 : .12); ctx.globalCompositeOperation = 'source-over';
@@ -2088,7 +2125,7 @@ function render(v, now, dt) {
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cssW, cssH);
   drawCanopy(ctx, P, cam.x, cam.y, t);
   if (v.hurtT > 0) { const hg = ctx.createRadialGradient(cssW / 2, cssH / 2, cssH * .25, cssW / 2, cssH / 2, cssH * .75); hg.addColorStop(0, 'rgba(255,70,90,0)'); hg.addColorStop(1, `rgba(255,70,90,${v.hurtT * .9})`); ctx.fillStyle = hg; ctx.fillRect(0, 0, cssW, cssH); }
-  const boss = v.enemies.find(e => e.type === 'boss');
+  const boss = v.enemies.find(e => e.type === 'boss' && !e.lurk);
   if (boss) {
     const UI = TV ? 1.8 : 1, w = Math.min(300 * UI, cssW - 40), x = (cssW - w) / 2, y = 10 + 4 * UI;
     plaque(ctx, x - 12, y - 8, w + 24, 36 * UI);
@@ -2190,6 +2227,7 @@ function wrapText(g, text, x, y, maxW, lh) { let line = ''; for (const w of text
 // the guardian's tell, in words, for the lookout's phone
 function bossTell(b) {
   const D = BOSS_DEF[b.variant] || BOSS_DEF.dark, name = D.name.replace(/^the /, 'The '), k = b.variant;
+  if (b.lurk) return 'the guardian waits in the nest ring — fly in when you are ready';
   if (b.mode === 'heart') return 'the heart is open — one FLIES IN, one holds the SHIELD';
   if (b.roar > 0) return `${name} roars — brace`;
   if (b.exposed || b.crack) return `${name} is open — SHOOT IT`;
@@ -2766,7 +2804,7 @@ function handleEvents(evs) {
       case 'beacon': audio.beacon(); toast('Beacon charged'); spawnParticles(ev.x, ev.y, '#ffd27a', 30, 130, 2.2, 1.3); break;
       case 'door': audio.door(); toast(`Door ${ev.g.toUpperCase()} is open — check the map`, 3200); break;
       case 'nest': audio.nest(); toast('The nest is open. Fly home!', 3000); break;
-      case 'dark': audio.dark(); MUSIC.stinger('dark'); toast('The lantern went dark… back to the last crystal', 3200); break;
+      case 'dark': audio.dark(); MUSIC.stinger('dark'); toast(ev.ring ? 'The roots threw you out. The guardian is whole again.' : 'The lantern went dark… back to the last crystal', 3200); break;
       case 'complete': audio.complete(); break;
       case 'wave': audio.wave(); if (ev.type === 'b') toast('Hunters! They dive where the shield isn’t', 2600); else if (ev.type === 'm') toast('Magpies — guard the fireflies', 2600); break;
       case 'boss': audio.boss(); MUSIC.stinger('boss'); bossCard = { t: performance.now(), variant: ev.variant }; hitStop = Math.max(hitStop, .12); break;
@@ -2815,6 +2853,8 @@ function handleEvents(evs) {
       case 'crack': audio.crack(); toast('Its armour cracked — shoot it now!', 2600); spawnParticles(ev.x, ev.y, '#ff9ac0', 24, 150, 2.2, .9); ring(ev.x, ev.y, 20, 120, .5, '#ffd3e4', 3); hitStop = Math.max(hitStop, .14); break;
       case 'expose': audio.crack(); toast('The Big Dark reels — hit it!', 2600); spawnParticles(ev.x, ev.y, '#ff9ac0', 30, 170, 2.5, 1); ring(ev.x, ev.y, 30, 150, .55, '#ffd3e4', 3); hitStop = Math.max(hitStop, .14); break;
       case 'rear': audio.rear(); break;
+      case 'rising': audio.boss(); toast('Something stirs at the nest. Fly in when you are ready.', 3600); break;
+      case 'gate': audio.maw(); toast('The roots close. Face the guardian.', 3000); ring(ev.x, ev.y, 520, 560, .8, 'rgba(196,150,255,.7)', 6); break;
       case 'heart': audio.nest(); MUSIC.stinger('victory'); phaseCard = { t: performance.now(), variant: 'dark2', p: 'heart' }; hitStop = Math.max(hitStop, .25); ring(ev.x, ev.y, 40, 520, 1.4, 'rgba(255,224,170,.9)', 4); break;
       case 'maw': audio.maw(); toast('The siphon is open — hit it while it drags you', 2600); break;
       case 'husk': toast('It left a husk… it will wake again', 2200); break;
@@ -2904,7 +2944,7 @@ function guestView(now) {
   const byId = (arr) => { const m = new Map(); arr.forEach(x => m.set(x[0], x)); return m; };
   const Ab = byId(A.bl), Ae = byId(A.en), Abb = byId(A.bb);
   return {
-    lv: remote.lv, idx: L.idx, phase: L.ph, completeT: L.ct, introT: L.it, time: lerp(A.tm, B.tm, u), shake: L.sk, hurtT: L.ht, nestOpen: !!L.no, bossDead: !!L.bd,
+    lv: remote.lv, idx: L.idx, phase: L.ph, completeT: L.ct, introT: L.it, time: lerp(A.tm, B.tm, u), shake: L.sk, hurtT: L.ht, nestOpen: !!L.no, bossDead: !!L.bd, arena: L.ar ? { x: L.ar[0], y: L.ar[1], r: L.ar[2] } : null, arenaClosed: !!(L.ar && L.ar[3]),
     ship: { x: lerp(A.sh[0], B.sh[0], u), y: lerp(A.sh[1], B.sh[1], u), a: lerpAngle(A.sh[2], B.sh[2], u), vx: B.sh[3], vy: B.sh[4], shieldA: lerpAngle(A.sh[5], B.sh[5], u), lan: [lerpAngle(A.sh[6], B.sh[6], u), lerpAngle(A.sh[7], B.sh[7], u)], light: L.sh[8], inv: L.sh[9], mass: L.sh[10], dash: L.sh[11], arc: L.sh[12], podA: L.sh[13], podLen: L.sh[14], reach: L.sh[15], dashCool: L.sh[19] || 0, drone: L.sh[18] > 0 ? { x: lerp(A.sh[16] || L.sh[16], L.sh[16], u), y: lerp(A.sh[17] || L.sh[17], L.sh[17], u), z: L.sh[18] } : null },
     gems: (L.gm || []).map(g => g ? { k: g[0], tier: g[1], mix: g[2] || undefined } : null), hold: L.hd || [], gemTaken: [...(L.gt || '')].map(c => c === '1'),
     drops: (L.dp || []).map(d => ({ id: d[0], x: d[1], y: d[2], k: d[3] })), chunks: (L.ck || []).map(c => ({ id: c[0], x: c[1], y: c[2], hot: c[3] === 1, barb: c[3] === 2 })), slime: (L.sl || []).map(z => ({ id: z[0], x: z[1], y: z[2], r: z[3], life: z[4], nap: z[5] === 1, hot: z[5] === 2, lit: z[5] === 3 })),
@@ -2913,7 +2953,7 @@ function guestView(now) {
     bullets: B.bl.map(x => { const p = Ab.get(x[0]); return { x: p ? lerp(p[1], x[1], u) : x[1], y: p ? lerp(p[2], x[2], u) : x[2], a: x[3], k: x[4] }; }),
     blobs: B.bb.map(x => { const p = Abb.get(x[0]); return { x: p ? lerp(p[1], x[1], u) : x[1], y: p ? lerp(p[2], x[2], u) : x[2], ref: x[3], goo: x[4] }; }),
     cages: (L.cg || []).map(c => ({ open: c < 0, hpf: c < 0 ? 0 : c })), moss: (L.ms || []).map(m => !!m),
-    enemies: B.en.map(x => { const p = Ae.get(x[0]); return { id: x[0], type: x[1], x: p ? lerp(p[2], x[2], u) : x[2], y: p ? lerp(p[3], x[3], u) : x[3], hpf: x[4], flash: x[5], mouth: x[6], t: x[7], mode: x[8], eng: x[9], slow: x[10], burn: x[11], face: x[12], v: x[13], crack: x[14], exposed: x[15], barb: x[16], stuck: x[17], flare: x[18], variant: x[19] || undefined, tele: x[20] || 0, roar: x[21] || 0, heartT: x[22] || 0, r: x[19] ? BOSS_DEF[x[19]].r : ETYPES[x[1]].r, vx: p ? x[2] - p[2] : 0, vy: p ? x[3] - p[3] : 0 }; }),
+    enemies: B.en.map(x => { const p = Ae.get(x[0]); return { id: x[0], type: x[1], x: p ? lerp(p[2], x[2], u) : x[2], y: p ? lerp(p[3], x[3], u) : x[3], hpf: x[4], flash: x[5], mouth: x[6], t: x[7], mode: x[8], eng: x[9], slow: x[10], burn: x[11], face: x[12], v: x[13], crack: x[14], exposed: x[15], barb: x[16], stuck: x[17], flare: x[18], variant: x[19] || undefined, tele: x[20] || 0, roar: x[21] || 0, heartT: x[22] || 0, lurk: !!x[23], r: x[19] ? BOSS_DEF[x[19]].r : ETYPES[x[1]].r, vx: p ? x[2] - p[2] : 0, vy: p ? x[3] - p[3] : 0 }; }),
     ff: B.ff.map((x, i) => ({ x: A.ff[i] ? lerp(A.ff[i][0], x[0], u) : x[0], y: A.ff[i] ? lerp(A.ff[i][1], x[1], u) : x[1], st: x[2] })),
     cps: [...L.cp].map(c => c === '1'), beacon: L.bc, doorOpen: Object.fromEntries(DOOR_GROUPS.map((g, i) => [g, !!L.dr[i]])), dim: !!L.dm,
     stats: L.stt ? { time: L.stt[0], hurt: L.stt[1], dark: L.stt[2], swaps: L.stt[3], kills: L.stt[4], dashes: L.stt[5] } : null,
@@ -2921,11 +2961,11 @@ function guestView(now) {
   };
 }
 function hostView(st) {
-  return { lv: st.lv, idx: st.idx, phase: st.phase, completeT: st.completeT, introT: st.introT, time: st.time, shake: st.shake, hurtT: st.hurtT, nestOpen: st.nestOpen, bossDead: st.bossDead,
+  return { lv: st.lv, idx: st.idx, phase: st.phase, completeT: st.completeT, introT: st.introT, time: st.time, shake: st.shake, hurtT: st.hurtT, nestOpen: st.nestOpen, bossDead: st.bossDead, arena: st.arena, arenaClosed: st.arenaClosed,
     ship: { x: st.ship.x, y: st.ship.y, a: st.ship.a, vx: st.ship.vx, vy: st.ship.vy, shieldA: st.ship.shieldA, lan: [st.ship.lan[0].a, st.ship.lan[1].a], light: st.ship.light, inv: st.ship.inv, mass: st.ship.mass, dash: st.ship.dash, dashCool: st.ship.dashCool, arc: shieldArc(st), podA: st.ship.pod ? st.ship.pod.a : 0, podLen: st.ship.pod ? st.ship.pod.len : 0, reach: podReach(st), drone: st.ship.drone },
     crew: st.crew, bullets: st.bullets, blobs: st.blobs, gems: st.gems, hold: st.hold, gemTaken: st.gemTaken, drops: st.drops, chunks: st.chunks, slime: st.slime.map(z => ({ id: z.id, x: z.x, y: z.y, r: z.r, life: z.life / z.life0, nap: z.nap, hot: z.hot, lit: z.lit })),
     webs: st.webs.map(w => ({ id: w.id, x: w.x, y: w.y, life: w.life / w.life0 })), torches: st.torches.map(z => ({ id: z.id, x: z.x, y: z.y, life: z.life / z.life0 })),
-    enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / (e.variant ? BOSS_DEF[e.variant].hp : ETYPES[e.type].hp), flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, eng: e.eng, slow: e.slow > 0, burn: e.burn > 0, face: e.face, v: e.v || 0, crack: e.crack > 0, exposed: e.exposed > 0, barb: e.barb > 0, stuck: e.stuck > 0, flare: e.flare || 0, variant: e.variant, tele: e.tele || 0, roar: e.roar || 0, heartT: e.heartT || 0, r: e.r, vx: e.vx, vy: e.vy })),
+    enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / (e.variant ? BOSS_DEF[e.variant].hp : ETYPES[e.type].hp), flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, eng: e.eng, slow: e.slow > 0, burn: e.burn > 0, face: e.face, v: e.v || 0, crack: e.crack > 0, exposed: e.exposed > 0, barb: e.barb > 0, stuck: e.stuck > 0, flare: e.flare || 0, variant: e.variant, tele: e.tele || 0, roar: e.roar || 0, heartT: e.heartT || 0, lurk: !!e.lurk, r: e.r, vx: e.vx, vy: e.vy })),
     cages: st.cages.map(c => ({ open: c.open, hpf: c.hp / 6 })), moss: st.moss.map(t => t <= 0),
     ff: st.ff, cps: st.cps, beacon: st.beacon, doorOpen: st.doorOpen, dim: st.dim, stats: st.stats, boss: null };
 }
