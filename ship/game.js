@@ -1329,6 +1329,117 @@ function glow(g, x, y, r, rgb, a0) {
 }
 const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >> 13)) * 1274126177; h ^= h >> 16; return (h >>> 0) / 4294967296; };
 
+/* the Hollow: a flooded night forest, one palette per sea. sky top and bottom; bark body and its lit face; the rim light; moss; the far haze and the near canopy; the light shafts; the motes in the air; the darkness between lights; the water */
+const PAL = [
+  { sky: ['#0c1e21', '#050d0f'], bark: [36, 29, 18], lit: [112, 90, 54], rim: '222,196,140', moss: '126,206,110', haze: '70,130,120', canopy: '4,16,17', fg: '2,9,9', shaft: '190,236,206', mote: '222,255,170', dark: '3,8,8', water: '90,170,160' },
+  { sky: ['#1c130c', '#0a0605'], bark: [46, 32, 18], lit: [128, 92, 50], rim: '236,196,130', moss: '196,156,72', haze: '120,90,50', canopy: '20,12,7', fg: '8,5,3', shaft: '255,206,146', mote: '255,224,150', dark: '6,4,2', water: '170,130,70' },
+  { sky: ['#0b1822', '#040810'], bark: [30, 36, 42], lit: [88, 108, 120], rim: '176,214,232', moss: '96,186,206', haze: '70,110,130', canopy: '6,16,24', fg: '2,6,10', shaft: '166,214,242', mote: '196,242,255', dark: '2,5,9', water: '90,160,190' },
+  { sky: ['#120c26', '#050310'], bark: [38, 28, 52], lit: [98, 76, 134], rim: '206,176,255', moss: '156,116,226', haze: '80,60,130', canopy: '12,8,28', fg: '4,2,10', shaft: '176,146,246', mote: '216,196,255', dark: '3,2,8', water: '110,90,180' },
+  { sky: ['#1a0909', '#070303'], bark: [50, 24, 18], lit: [136, 64, 42], rim: '255,176,124', moss: '244,126,64', haze: '120,50,40', canopy: '26,8,6', fg: '8,3,2', shaft: '255,156,106', mote: '255,186,126', dark: '6,2,2', water: '170,70,50' },
+];
+const palFor = idx => PAL[Math.min(PAL.length - 1, Math.max(0, idx | 0))];
+const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Noto Serif", serif';
+const BRASS = '214,186,124';
+
+// a brass frame: two hairlines and a small flourish at each corner, the way a lacquer panel is edged
+function brassFrame(g, x, y, w, h, a = 1, col = BRASS) {
+  g.save(); g.globalAlpha *= a; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.strokeStyle = `rgba(${col},.7)`; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, w - 1, h - 1);
+  g.strokeStyle = `rgba(${col},.22)`; g.strokeRect(x + 4.5, y + 4.5, w - 9, h - 9);
+  g.strokeStyle = `rgba(${col},.9)`; g.lineWidth = 1.3; g.fillStyle = g.strokeStyle;
+  [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].forEach(([cx, cy, sx, sy]) => {
+    g.beginPath(); g.moveTo(cx + sx * 1.5, cy + sy * 13); g.lineTo(cx + sx * 1.5, cy + sy * 1.5); g.lineTo(cx + sx * 13, cy + sy * 1.5); g.stroke();
+    g.beginPath(); g.moveTo(cx + sx * 6, cy + sy * 6); g.quadraticCurveTo(cx + sx * 10, cy + sy * 6, cx + sx * 12, cy + sy * 11); g.stroke();
+    g.beginPath(); g.arc(cx + sx * 6, cy + sy * 6, 1.4, 0, TAU); g.fill();
+  });
+  g.restore();
+}
+// a lacquer plaque: dark wood, a sheen across the top, grain, and its brass frame
+function plaque(g, x, y, w, h, a = 1) {
+  g.save(); g.globalAlpha *= a;
+  const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(36,25,14,.95)'); gr.addColorStop(1, 'rgba(14,9,6,.97)');
+  g.fillStyle = gr; g.fillRect(x, y, w, h);
+  g.strokeStyle = 'rgba(255,205,150,.035)'; g.lineWidth = 1; for (let gx = x + 3; gx < x + w; gx += 7) { g.beginPath(); g.moveTo(gx, y); g.lineTo(gx + h * .05, y + h); g.stroke(); }
+  const sh = g.createLinearGradient(0, y, 0, y + h * .5); sh.addColorStop(0, 'rgba(255,220,160,.07)'); sh.addColorStop(1, 'rgba(255,220,160,0)'); g.fillStyle = sh; g.fillRect(x, y, w, h * .5);
+  g.restore(); brassFrame(g, x, y, w, h, a);
+}
+// a title rule: a hairline either side of a brass diamond
+function rule(g, cx, y, w, a = 1) {
+  g.save(); g.globalAlpha *= a; g.strokeStyle = `rgba(${BRASS},.55)`; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(cx - w / 2, y + .5); g.lineTo(cx - 12, y + .5); g.moveTo(cx + 12, y + .5); g.lineTo(cx + w / 2, y + .5); g.stroke();
+  g.fillStyle = `rgba(${BRASS},.9)`; g.beginPath(); g.moveTo(cx, y - 3.5); g.lineTo(cx + 4, y + .5); g.lineTo(cx, y + 4.5); g.lineTo(cx - 4, y + .5); g.closePath(); g.fill();
+  g.beginPath(); g.arc(cx - 8, y + .5, 1.2, 0, TAU); g.fill(); g.beginPath(); g.arc(cx + 8, y + .5, 1.2, 0, TAU); g.fill();
+  g.restore();
+}
+
+// a layer of trunks: tapering columns with a bend and a branch or two, seeded by their chunk, sliding with the camera
+function drawTrunks(g, camx, camy, factor, chunk, count, wScale, rgb, alpha, t) {
+  const ox = camx * factor, oy = camy * factor * .3;
+  const c0 = Math.floor((ox - cssW / 2) / chunk) - 1, c1 = Math.floor((ox + cssW / 2) / chunk) + 1;
+  g.fillStyle = `rgba(${rgb},${alpha})`; g.strokeStyle = g.fillStyle; g.lineCap = 'round';
+  for (let cx = c0; cx <= c1; cx++) for (let i = 0; i < count; i++) {
+    const h1 = hash(cx * 11 + i * 131, i * 17 + 3), h2 = hash(cx * 5 + i * 29, 101 + i), h3 = hash(cx + i * 7, 9 - i);
+    const x = cx * chunk + h1 * chunk - ox + cssW / 2, w = wScale * (.6 + h2 * .9), bend = (h2 - .5) * w * 1.6, sway = Math.sin(t * .25 + h3 * 6) * 2, top = -40 - oy * .5, base = cssH + 40 - oy * .5;
+    g.beginPath(); g.moveTo(x - w * .5 + sway, top); g.quadraticCurveTo(x - w * .8 + bend, (top + base) / 2, x - w * 1.15, base); g.lineTo(x + w * 1.15, base); g.quadraticCurveTo(x + w * .8 + bend, (top + base) / 2, x + w * .5 + sway, top); g.closePath(); g.fill();
+    g.lineWidth = w * .22;
+    for (let b = 0; b < 2; b++) {
+      const hy = hash(cx * 3 + b, i * 13 + b), dir = hash(b, cx * 7 + i) > .5 ? 1 : -1, y = top + (base - top) * (.1 + hy * .4), L = chunk * (.22 + .28 * hash(b + 5, cx * 3 + i + 1));
+      g.beginPath(); g.moveTo(x + dir * w * .5, y); g.quadraticCurveTo(x + dir * L * .5, y - L * .2, x + dir * L, y - L * .5); g.stroke();
+    }
+  }
+}
+// the motes: pollen and spore drifting in the air, rising slowly, each on its own slow breath
+function drawMotes(g, camx, camy, factor, chunk, count, size, rgb, alpha, t) {
+  const ox = camx * factor, oy = camy * factor;
+  const c0 = Math.floor((ox - cssW / 2) / chunk) - 1, c1 = Math.floor((ox + cssW / 2) / chunk) + 1;
+  const r0 = Math.floor((oy - cssH / 2) / chunk) - 1, r1 = Math.floor((oy + cssH / 2) / chunk) + 1;
+  g.globalCompositeOperation = 'lighter';
+  for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) for (let i = 0; i < count; i++) {
+    const h1 = hash(cx * 7 + i * 131, cy * 13 + i * 17), h2 = hash(cx * 3 + i * 29, cy * 5 + i * 101), h3 = hash(cx + i, cy - i);
+    const u = ((t * (5 + 8 * h3) / chunk + h2) % 1 + 1) % 1, dx = Math.sin(t * (.25 + h3 * .3) + h1 * 9) * 14;
+    const sx = cx * chunk + h1 * chunk - ox + cssW / 2 + dx, sy = cy * chunk + (1 - u) * chunk - oy + cssH / 2;
+    const a = alpha * Math.sin(u * Math.PI) * (.4 + .6 * (.5 + .5 * Math.sin(t * (1 + h3 * 2) + h1 * 20)));
+    g.fillStyle = `rgba(${rgb},${a})`; g.beginPath(); g.arc(sx, sy, size * (.6 + h3), 0, TAU); g.fill();
+    if (h3 > .72) { g.fillStyle = `rgba(${rgb},${a * .22})`; g.beginPath(); g.arc(sx, sy, size * 3.6, 0, TAU); g.fill(); }
+  }
+  g.globalCompositeOperation = 'source-over';
+}
+// light through gaps in the canopy: a few slanting shafts that breathe
+function drawShafts(g, rgb, strength, t, camx) {
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 4; i++) {
+    const h = hash(i * 7, 3), x0 = cssW * (.05 + h * .9) - camx * .03 + Math.sin(t * .11 + i) * 30, w = 30 + 60 * hash(i, 11), a = strength * (.55 + .45 * Math.sin(t * .23 + i * 2)), run = cssH * .32;
+    const gr = g.createLinearGradient(x0, 0, x0 + run, cssH); gr.addColorStop(0, `rgba(${rgb},${a * .22})`); gr.addColorStop(.6, `rgba(${rgb},${a * .06})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr; g.beginPath(); g.moveTo(x0 - w, 0); g.lineTo(x0 + w, 0); g.lineTo(x0 + w * 1.4 + run, cssH); g.lineTo(x0 - w * 1.8 + run, cssH); g.closePath(); g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+}
+// everything behind the water: sky, the gap in the canopy, far trunks in the haze, nearer trunks dark, light, motes
+function drawForest(g, P, camx, camy, t, dim) {
+  const sky = g.createLinearGradient(0, 0, 0, cssH); sky.addColorStop(0, P.sky[0]); sky.addColorStop(1, P.sky[1]); g.fillStyle = sky; g.fillRect(0, 0, cssW, cssH);
+  g.globalCompositeOperation = 'lighter'; glow(g, cssW * .78 - camx * .015, cssH * .04 - camy * .015, cssH * .6, P.shaft, dim ? .05 : .1); g.globalCompositeOperation = 'source-over';
+  drawTrunks(g, camx, camy, .08, 140, 1, 13, P.haze, .13, t);
+  drawTrunks(g, camx, camy, .16, 230, 1, 22, P.canopy, .55, t);
+  drawMotes(g, camx, camy, .2, 260, 3, 1.1, P.mote, .42, t);
+  drawTrunks(g, camx, camy, .3, 420, 1, 44, P.canopy, .85, t);
+  drawShafts(g, P.shaft, dim ? .35 : 1, t, camx);
+  drawMotes(g, camx, camy, .42, 320, 2, 1.7, P.mote, .6, t);
+}
+// leaves hanging into the top of the frame, nearer than anything: the Hollow closing over you
+function drawCanopy(g, P, camx, camy, t) {
+  const factor = 1.3, chunk = 230, ox = camx * factor, c0 = Math.floor((ox - cssW / 2) / chunk) - 1, c1 = Math.floor((ox + cssW / 2) / chunk) + 1;
+  g.fillStyle = `rgba(${P.fg},.9)`; g.strokeStyle = g.fillStyle; g.lineCap = 'round';
+  for (let cx = c0; cx <= c1; cx++) {
+    const h1 = hash(cx * 17, 5), h2 = hash(cx * 3, 77), h3 = hash(cx, 31); if (h3 < .3) continue;
+    const x = cx * chunk + h1 * chunk - ox + cssW / 2, L = 36 + 60 * h2, sway = Math.sin(t * .5 + h1 * 7) * 4;
+    g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, -10); g.quadraticCurveTo(x + sway * 2, L * .5, x + sway, L); g.stroke();
+    for (let k = 0; k < 5; k++) {
+      const u = .2 + k * .19, lx = x + sway * 2 * u, ly = L * u, side = k % 2 ? 1 : -1, ls = 8 + 8 * hash(cx + k, 9);
+      g.save(); g.translate(lx, ly); g.rotate(side * (.8 + .4 * h2)); g.beginPath(); g.ellipse(side * ls, 0, ls, ls * .4, 0, 0, TAU); g.fill(); g.restore();
+    }
+  }
+}
+
 function drawStars(g, camx, camy, factor, chunk, count, size, alpha) {
   const ox = camx * factor, oy = camy * factor;
   const c0 = Math.floor((ox - cssW / 2) / chunk) - 1, c1 = Math.floor((ox + cssW / 2) / chunk) + 1;
@@ -1489,7 +1600,7 @@ function drawShip(g, v, t) {
     g.globalAlpha *= .9; tongue(L, Wd, `rgba(${rgb},0.75)`); tongue(L * .55, Wd * .55, prime > .5 ? '#ffffff' : core); g.globalAlpha = s.inv > 0 && Math.floor(t * 12) % 2 === 0 ? .55 : 1;
     if (thr > .25) for (let k = 0; k < 3; k++) { const u = ((t * 6 + k * .37) % 1); g.fillStyle = `rgba(${rgb},${(1 - u) * .7})`; g.beginPath(); g.arc(-34 - u * (L + 18), Math.sin(t * 17 + k * 2.1) * Wd * .6, 1.6 + (1 - u) * 1.4, 0, TAU); g.fill(); }
   }
-  hull(); g.fillStyle = '#211d40'; g.fill(); g.strokeStyle = '#9a8fe0'; g.lineWidth = 2; g.stroke();
+  hull(); g.fillStyle = '#1a1727'; g.fill(); g.strokeStyle = '#d6ba7c'; g.lineWidth = 2; g.stroke();
   if (v.hurtT > .38) { g.globalAlpha = (v.hurtT - .38) / .12; g.fillStyle = '#ffffff'; hull(); g.fill(); g.globalAlpha = s.inv > 0 && Math.floor(t * 12) % 2 === 0 ? .55 : 1; }
   g.save(); g.scale(.8, .76); hull(); g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 1.5; g.stroke(); g.restore();
   // the lantern at the heart: small and steady
@@ -1578,10 +1689,8 @@ function render(v, now, dt) {
   shipScreen.x = (s.x - cam.x) * scale + cssW / 2; shipScreen.y = (s.y - cam.y) * scale + cssH / 2;
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const bg = ctx.createLinearGradient(0, 0, 0, cssH); bg.addColorStop(0, '#0a0d24'); bg.addColorStop(1, '#070a18');
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, cssW, cssH);
-  drawStars(ctx, cam.x, cam.y, .12, 220, 5, 1.1, .55);
-  drawStars(ctx, cam.x, cam.y, .3, 300, 2, 1.8, .35);
+  const P = palFor(lv.idx);
+  drawForest(ctx, P, cam.x, cam.y, t, lv.dim);
 
   const S = scale * dpr;
   const offx = (cssW / 2 - cam.x * scale + shx) * dpr, offy = (cssH / 2 - cam.y * scale + shy) * dpr;
@@ -1591,22 +1700,46 @@ function render(v, now, dt) {
   const rock = (c, r) => c < 0 || r < 0 || c >= lv.cols || r >= lv.rows || lv.grid[r][c] === '#';
   const edgeCell = (c, r) => !(rock(c - 1, r) && rock(c + 1, r) && rock(c, r - 1) && rock(c, r + 1) && rock(c - 1, r - 1) && rock(c + 1, r - 1) && rock(c - 1, r + 1) && rock(c + 1, r + 1));
 
-  // cave: rim, highlight, body, texture
+  // the banks of the Hollow: knotted root and bark bulging into the water, roots reaching out of it, grain and knots through the body, moss where the light falls
+  const bark = (f, a) => `rgba(${Math.round(P.bark[0] + (P.lit[0] - P.bark[0]) * f)},${Math.round(P.bark[1] + (P.lit[1] - P.bark[1]) * f)},${Math.round(P.bark[2] + (P.lit[2] - P.bark[2]) * f)},${a})`;
+  ctx.lineCap = 'round';
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     if (lv.grid[r][c] !== '#' || !edgeCell(c, r)) continue;
-    const x = (c + .5) * CELL, y = (r + .5) * CELL, f = clamp(1 - dist(x, y, s.x, s.y) / 560, 0, 1), hb = hash(c, r);
-    ctx.fillStyle = `rgba(${Math.round(70 + 90 * f)},${Math.round(72 + 70 * f)},${Math.round(140 + 60 * f)},${.5 + .5 * f})`;
-    ctx.beginPath(); ctx.arc(x + (hb - .5) * 8, y + (hash(r, c) - .5) * 8, CELL * (.6 + hb * .08), 0, TAU); ctx.fill();
-    ctx.strokeStyle = `rgba(200,205,255,${.06 + .22 * f})`; ctx.lineWidth = 1.5; ctx.stroke();
+    const x = (c + .5) * CELL, y = (r + .5) * CELL, f = clamp(1 - dist(x, y, s.x, s.y) / 560, 0, 1), hb = hash(c, r), hc = hash(r, c);
+    const bx = x + (hb - .5) * 8, by = y + (hc - .5) * 8, br = CELL * (.6 + hb * .08);
+    ctx.fillStyle = bark(.25 + .75 * f, .6 + .4 * f); blobPath(ctx, bx, by, br, 0, hb * 9, 5); ctx.fill();
+    ctx.strokeStyle = `rgba(${P.rim},${.05 + .3 * f})`; ctx.lineWidth = 1.5; ctx.stroke();
+    const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]].filter(([dc, dr]) => !rock(c + dc, r + dr));
+    if (dirs.length && hb > .3) {
+      const [dc, dr] = dirs[Math.floor(hc * dirs.length)], px = -dr, py = dc; ctx.strokeStyle = bark(.3 + .5 * f, .8);
+      for (let k = 0; k < 2; k++) {
+        const hk = hash(c * 7 + k, r * 3 + k), sx = bx + dc * br * .7 + px * (hk - .5) * 30, sy = by + dr * br * .7 + py * (hk - .5) * 30, L = 16 + 22 * hk, sw = (hk - .5) * 36;
+        ctx.lineWidth = 3 - 1.2 * k; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx + dc * L * .6 + px * sw * .5, sy + dr * L * .6 + py * sw * .5, sx + dc * L + px * sw, sy + dr * L + py * sw); ctx.stroke();
+      }
+    }
   }
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     if (lv.grid[r][c] !== '#') continue;
     const f = clamp(1 - dist((c + .5) * CELL, (r + .5) * CELL, s.x, s.y) / 600, 0, 1);
-    ctx.fillStyle = `rgb(${Math.round(22 + 26 * f)},${Math.round(25 + 24 * f)},${Math.round(58 + 40 * f)})`;
-    ctx.fillRect(c * CELL - 2, r * CELL - 2, CELL + 4, CELL + 4);
+    ctx.fillStyle = bark(.45 * f, 1); ctx.fillRect(c * CELL - 2, r * CELL - 2, CELL + 4, CELL + 4);
   }
-  ctx.fillStyle = 'rgba(255,255,255,0.025)';
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (lv.grid[r][c] === '#') { const h = hash(c * 3, r * 7); ctx.beginPath(); ctx.arc(c * CELL + 12 + h * 40, r * CELL + 12 + hash(r, c) * 40, 6 + h * 10, 0, TAU); ctx.fill(); }
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const h = hash(c * 3, r * 7), h2 = hash(r * 5, c * 13);
+    if (lv.grid[r][c] !== '#') {
+      // the water: a ripple here and there
+      if (h > .86) { ctx.strokeStyle = `rgba(${P.water},${.05 + .04 * Math.sin(t * 1.3 + h2 * 9)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(c * CELL + 10 + h2 * 44, r * CELL + 10 + h * 44, 12 + 10 * h2, 4 + 3 * h, 0, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
+      continue;
+    }
+    const x = c * CELL + 6 + h * 52, y = r * CELL + 6 + h2 * 52;
+    ctx.strokeStyle = `rgba(${P.lit.join(',')},${.07 + .05 * h2})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y - 10 - h * 16); ctx.quadraticCurveTo(x + (h2 - .5) * 10, y, x + (h - .5) * 4, y + 10 + h2 * 16); ctx.stroke();
+    if (h > .82) { ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y, 5 + h2 * 5, 3 + h * 4, h * 3, 0, TAU); ctx.stroke(); }
+    if (edgeCell(c, r) && !rock(c, r - 1)) {
+      const f = clamp(1 - dist((c + .5) * CELL, r * CELL, s.x, s.y) / 560, 0, 1);
+      ctx.fillStyle = `rgba(${P.moss},${.3 + .6 * f})`;
+      for (let k = 0; k < 4; k++) { const hk = hash(c * 5 + k, r * 11 - k); ctx.beginPath(); ctx.ellipse(c * CELL + 8 + k * 16 + (hk - .5) * 6, r * CELL - 2 + hk * 5, 9 + hk * 5, 4 + hk * 3, 0, 0, TAU); ctx.fill(); }
+      if (f > .4) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, (c + .5) * CELL, r * CELL, 44, P.moss, (f - .4) * .3); ctx.globalCompositeOperation = 'source-over'; }
+    }
+  }
 
   // currents
   lv.curCells.forEach(cc => {
@@ -1829,7 +1962,7 @@ function render(v, now, dt) {
 
   // darkness with holes of light
   dctx.setTransform(1, 0, 0, 1, 0, 0); dctx.globalCompositeOperation = 'source-over';
-  dctx.fillStyle = 'rgba(4,6,16,0.5)'; dctx.fillRect(0, 0, dark.width, dark.height);
+  dctx.fillStyle = `rgba(${P.dark},0.52)`; dctx.fillRect(0, 0, dark.width, dark.height);
   dctx.globalCompositeOperation = 'destination-out';
   dctx.setTransform(S, 0, 0, S, offx, offy);
   glow(dctx, s.x, s.y, v.dim ? 290 : 430, '0,0,0', 1);
@@ -1853,15 +1986,17 @@ function render(v, now, dt) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const vg = ctx.createRadialGradient(cssW / 2, cssH / 2, cssH * .3, cssW / 2, cssH / 2, cssH * .8);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cssW, cssH);
+  drawCanopy(ctx, P, cam.x, cam.y, t);
   if (v.hurtT > 0) { const hg = ctx.createRadialGradient(cssW / 2, cssH / 2, cssH * .25, cssW / 2, cssH / 2, cssH * .75); hg.addColorStop(0, 'rgba(255,70,90,0)'); hg.addColorStop(1, `rgba(255,70,90,${v.hurtT * .9})`); ctx.fillStyle = hg; ctx.fillRect(0, 0, cssW, cssH); }
   const boss = v.enemies.find(e => e.type === 'boss');
   if (boss) {
-    const w = Math.min(300, cssW - 40), x = (cssW - w) / 2, y = 14;
-    ctx.fillStyle = 'rgba(7,10,24,0.7)'; ctx.beginPath(); ctx.roundRect(x - 4, y - 4, w + 8, 16, 8); ctx.fill();
-    ctx.fillStyle = '#3a1a66'; ctx.beginPath(); ctx.roundRect(x, y, w, 8, 4); ctx.fill();
-    ctx.fillStyle = '#c496ff'; ctx.beginPath(); ctx.roundRect(x, y, w * clamp(boss.hpf, 0, 1), 8, 4); ctx.fill();
-    ctx.fillStyle = 'rgba(230,220,255,0.85)'; ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    const BD = BOSS_DEF[boss.variant]; ctx.fillText((BD ? BD.name : 'the Big Dark').replace(/^the /, 'The '), cssW / 2, y + 12);
+    const UI = TV ? 1.8 : 1, w = Math.min(300 * UI, cssW - 40), x = (cssW - w) / 2, y = 10 + 4 * UI;
+    plaque(ctx, x - 12, y - 8, w + 24, 36 * UI);
+    ctx.fillStyle = '#2a1538'; ctx.fillRect(x, y, w, 6 * UI);
+    ctx.fillStyle = '#c496ff'; ctx.fillRect(x, y, w * clamp(boss.hpf, 0, 1), 6 * UI);
+    ctx.strokeStyle = `rgba(${BRASS},.5)`; ctx.lineWidth = 1; ctx.strokeRect(x - .5, y - .5, w + 1, 6 * UI + 1);
+    ctx.fillStyle = 'rgba(241,230,207,0.9)'; ctx.font = `italic ${Math.round(12 * UI)}px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    const BD = BOSS_DEF[boss.variant]; ctx.fillText((BD ? BD.name : 'the Big Dark').replace(/^the /, 'The '), cssW / 2, y + 10 * UI);
   }
   {
     // a title card when a guardian rises or changes phase: letterbox bars, its name, a line about what comes next
@@ -1873,31 +2008,33 @@ function render(v, now, dt) {
       ctx.fillStyle = 'rgba(3,4,12,.92)'; ctx.fillRect(0, 0, cssW, bar); ctx.fillRect(0, cssH - bar, cssW, bar);
       const y = cssH * .42, F = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
       ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(7,10,24,.6)'; ctx.fillRect(0, y - 44 * UI, cssW, 88 * UI);
-      ctx.fillStyle = card.p ? 'rgba(255,154,192,.9)' : 'rgba(196,150,255,.9)'; ctx.font = `700 ${Math.round(11 * UI)}px ${F}`; try { ctx.letterSpacing = '4px'; } catch (e) {} ctx.fillText(card.p ? `PHASE ${card.p}` : 'GUARDIAN', cssW / 2, y - 28 * UI); try { ctx.letterSpacing = '0px'; } catch (e) {}
-      ctx.fillStyle = card.p ? '#ffd3e4' : '#ece0ff'; ctx.font = `800 ${Math.round(30 * UI)}px ${F}`; ctx.fillText(name, cssW / 2, y - 2 * UI);
-      ctx.fillStyle = 'rgba(230,220,255,.85)'; ctx.font = `500 ${Math.round(14 * UI)}px ${F}`; ctx.fillText(sub, cssW / 2, y + 26 * UI);
+      const pw = Math.min(cssW - 28, 440 * UI); plaque(ctx, cssW / 2 - pw / 2, y - 46 * UI, pw, 94 * UI, a); rule(ctx, cssW / 2, y + 15 * UI, 120 * UI, a);
+      ctx.fillStyle = card.p ? 'rgba(255,154,192,.9)' : `rgba(${BRASS},.95)`; ctx.font = `700 ${Math.round(11 * UI)}px ${SERIF}`; try { ctx.letterSpacing = '4px'; } catch (e) {} ctx.fillText(card.p ? `PHASE ${card.p}` : 'GUARDIAN', cssW / 2, y - 28 * UI); try { ctx.letterSpacing = '0px'; } catch (e) {}
+      ctx.fillStyle = card.p ? '#ffd3e4' : '#f6ecd6'; ctx.font = `600 ${Math.round(30 * UI)}px ${SERIF}`; ctx.fillText(name, cssW / 2, y - 2 * UI);
+      ctx.fillStyle = 'rgba(241,230,207,.85)'; ctx.font = `italic ${Math.round(14 * UI)}px ${SERIF}`; ctx.fillText(sub, cssW / 2, y + 31 * UI);
       ctx.globalAlpha = 1;
     }
   }
   if (v.phase === 'theft') {
     const a = clamp((16 - v.completeT) / 3, 0, 1), blow = v.completeT < 12 ? clamp((12 - v.completeT) / 1.5, 0, 1) : 0;
     ctx.fillStyle = `rgba(20,4,40,${a * .35 + blow * .3})`; ctx.fillRect(0, 0, cssW, cssH);
-    if (blow > 0) { ctx.globalAlpha = blow; ctx.fillStyle = '#e0c8ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.fillText('The Dark takes them', cssW / 2, cssH / 2 - 10); ctx.font = '14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.fillStyle = '#c9c2ff'; ctx.fillText('Every firefly. And most of your light.', cssW / 2, cssH / 2 + 18); ctx.globalAlpha = 1; }
+    if (blow > 0) { ctx.globalAlpha = blow; ctx.fillStyle = '#e0c8ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `600 26px ${SERIF}`; ctx.fillText('The Dark takes them', cssW / 2, cssH / 2 - 10); ctx.font = '14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.fillStyle = '#c9c2ff'; ctx.fillText('Every firefly. And most of your light.', cssW / 2, cssH / 2 + 18); ctx.globalAlpha = 1; }
   }
   if (v.phase === 'victory') {
     const a = clamp((14 - v.completeT) / 6, 0, 1);
     ctx.fillStyle = `rgba(255,236,190,${a * .35})`; ctx.fillRect(0, 0, cssW, cssH);
-    if (v.completeT < 9) { ctx.globalAlpha = clamp((9 - v.completeT) / 2, 0, 1); ctx.fillStyle = '#fff3cf'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.fillText('✦  The Dark is gone  ✦', cssW / 2, cssH / 2 - 12); ctx.font = '15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.fillStyle = '#5a4a2a'; ctx.fillText('The lights of the Deep come back on, one by one', cssW / 2, cssH / 2 + 18); ctx.globalAlpha = 1; }
+    if (v.completeT < 9) { ctx.globalAlpha = clamp((9 - v.completeT) / 2, 0, 1); ctx.fillStyle = '#fff3cf'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `600 28px ${SERIF}`; ctx.fillText('The Dark is gone', cssW / 2, cssH / 2 - 12); ctx.font = '15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.fillStyle = '#5a4a2a'; ctx.fillText('The lights of the Deep come back on, one by one', cssW / 2, cssH / 2 + 18); ctx.globalAlpha = 1; }
   }
   if (v.phase === 'complete') {
     // the tally: what this sea cost and what it gave, one line at a time
     const age = 7 - v.completeT, a = clamp(age * 2, 0, 1), UI = TV ? 1.8 : 1, F = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif', S = v.stats;
-    ctx.fillStyle = `rgba(7,10,24,${a * .72})`; ctx.fillRect(0, 0, cssW, cssH);
+    ctx.fillStyle = `rgba(${P.dark},${a * .6})`; ctx.fillRect(0, 0, cssW, cssH);
+    const top = cssH / 2 - 118 * UI, pw = Math.min(380 * UI, cssW - 20);
+    plaque(ctx, cssW / 2 - pw / 2, top - 36 * UI, pw, 340 * UI, a);
     ctx.globalAlpha = a; ctx.fillStyle = '#fff3cf'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const top = cssH / 2 - 118 * UI;
-    ctx.font = `700 ${Math.round(28 * UI)}px ${F}`; ctx.fillText('✦  Safe in the nest  ✦', cssW / 2, top);
-    ctx.font = `${Math.round(14 * UI)}px ${F}`; ctx.fillStyle = '#c9c2ff'; ctx.fillText(LEVELS[v.idx].name + ' is behind you', cssW / 2, top + 30 * UI);
+    ctx.font = `600 ${Math.round(28 * UI)}px ${SERIF}`; ctx.fillText('Safe in the nest', cssW / 2, top);
+    ctx.font = `italic ${Math.round(14 * UI)}px ${SERIF}`; ctx.fillStyle = 'rgba(241,230,207,.75)'; ctx.fillText(LEVELS[v.idx].name + ' is behind you', cssW / 2, top + 28 * UI);
+    rule(ctx, cssW / 2, top + 47 * UI, 150 * UI, a);
     if (S) {
       const got = v.ff.filter(f => f.st === 1).length;
       const rows = [['Time at sea', fmtT(S.time)], ['Fireflies', `${got} of ${v.ff.length}`], ['Lights lost', String(S.hurt)], ['Went dark', S.dark ? `${S.dark} time${S.dark === 1 ? '' : 's'}` : 'never'], ['Station swaps', String(S.swaps)], ['Shadows put out', String(S.kills)]];
@@ -1905,14 +2042,14 @@ function render(v, now, dt) {
       rows.forEach(([k, val], i) => {
         const ra = clamp((age - .6 - i * .28) * 3, 0, 1); if (ra <= 0) return;
         const y = top + (66 + i * 27) * UI; ctx.globalAlpha = a * ra;
-        ctx.font = `500 ${Math.round(14 * UI)}px ${F}`; ctx.fillStyle = 'rgba(201,194,255,.85)'; ctx.textAlign = 'left'; ctx.fillText(k, x0 + (1 - ra) * 14, y);
+        ctx.font = `500 ${Math.round(14 * UI)}px ${F}`; ctx.fillStyle = 'rgba(241,230,207,.72)'; ctx.textAlign = 'left'; ctx.fillText(k, x0 + (1 - ra) * 14, y);
         ctx.font = `700 ${Math.round(15 * UI)}px ${F}`; ctx.fillStyle = '#fff3cf'; ctx.textAlign = 'right'; ctx.fillText(val, x1 - (1 - ra) * 14, y);
-        ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y + 13 * UI); ctx.lineTo(x1, y + 13 * UI); ctx.stroke();
+        ctx.strokeStyle = `rgba(${BRASS},.16)`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y + 13 * UI); ctx.lineTo(x1, y + 13 * UI); ctx.stroke();
       });
       const verdict = S.dark === 0 && S.hurt <= 2 ? 'Not a flicker. The Keeper will hear of this.' : S.dark === 0 ? 'The lantern never went out.' : S.swaps >= 12 ? 'You two never stopped moving.' : S.hurt >= 14 ? 'A rough crossing. The nest is warm anyway.' : 'Another sea, together.';
-      const va = clamp((age - 2.6) * 2.5, 0, 1); ctx.globalAlpha = a * va; ctx.textAlign = 'center'; ctx.font = `italic ${Math.round(14 * UI)}px ${F}`; ctx.fillStyle = '#ffd27a'; ctx.fillText(verdict, cssW / 2, top + (66 + rows.length * 27 + 12) * UI);
+      const va = clamp((age - 2.6) * 2.5, 0, 1); ctx.globalAlpha = a * va; ctx.textAlign = 'center'; ctx.font = `italic ${Math.round(14 * UI)}px ${SERIF}`; ctx.fillStyle = '#e9c67c'; ctx.fillText(verdict, cssW / 2, top + (66 + rows.length * 27 + 12) * UI);
     }
-    const oa = clamp((age - 3.4) * 2, 0, 1); ctx.globalAlpha = a * oa; ctx.textAlign = 'center'; ctx.font = `${Math.round(14 * UI)}px ${F}`; ctx.fillStyle = '#c9c2ff';
+    const oa = clamp((age - 3.4) * 2, 0, 1); ctx.globalAlpha = a * oa; ctx.textAlign = 'center'; ctx.font = `600 ${Math.round(13 * UI)}px ${SERIF}`; ctx.fillStyle = `rgba(${BRASS},.95)`;
     ctx.fillText(v.idx + 1 < LEVELS.length ? 'Onward: ' + LEVELS[v.idx + 1].name : 'That was the last of it', cssW / 2, top + (66 + 6 * 27 + 44) * UI);
     ctx.globalAlpha = 1;
   }
@@ -1964,8 +2101,10 @@ function bossTell(b) {
 function renderCtrl(v, now, dt) {
   const t = now / 1000, R = pad.r, px = pad.x, py = pad.y;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const bg = ctx.createLinearGradient(0, 0, 0, cssH); bg.addColorStop(0, '#0a0d24'); bg.addColorStop(1, '#070a18'); ctx.fillStyle = bg; ctx.fillRect(0, 0, cssW, cssH);
-  drawStars(ctx, t * 6, t * 2.5, .12, 220, 5, 1.1, .45);
+  const P = v ? palFor(v.lv.idx) : PAL[0];
+  const bg = ctx.createLinearGradient(0, 0, 0, cssH); bg.addColorStop(0, P.sky[0]); bg.addColorStop(1, P.sky[1]); ctx.fillStyle = bg; ctx.fillRect(0, 0, cssW, cssH);
+  drawTrunks(ctx, t * 6, 0, .16, 230, 1, 20, P.canopy, .5, t);
+  drawMotes(ctx, t * 6, t * 2.5, .2, 260, 3, 1.1, P.mote, .38, t);
   const myCol = CREW_COLORS[me], myRgb = me ? '95,227,217' : '255,179,71';
   if (!v) { ctx.fillStyle = '#9aa1c4'; ctx.font = `500 15px ${CTRL_FONT}`; ctx.textAlign = 'center'; ctx.fillText('Waiting for the TV…', px, py); ctx.textAlign = 'left'; return; }
   const s = v.ship, meC = v.crew[me], st = meC ? meC.st : -1, walking = !!(meC && meC.travel > 0), g = st >= 0 ? v.gems[st] : null;
@@ -1973,23 +2112,25 @@ function renderCtrl(v, now, dt) {
   // a wash of red when the lantern takes a hit
   if (v.hurtT > 0) { ctx.fillStyle = `rgba(255,96,120,${.28 * clamp(v.hurtT / .5, 0, 1)})`; ctx.fillRect(0, 0, cssW, cssH); }
   // who you are, where you are
+  plaque(ctx, 10, 10, cssW - 20, 108);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = myCol; ctx.font = `700 11px ${CTRL_FONT}`; try { ctx.letterSpacing = '3px'; } catch (e) {} ctx.fillText(`PLAYER ${me + 1}`, 18, 30); try { ctx.letterSpacing = '0px'; } catch (e) {}
-  ctx.fillStyle = '#f3ecd8'; ctx.font = `700 30px ${CTRL_FONT}`; ctx.fillText(st >= 0 ? STATIONS[st] : 'Between stations', 18, 64);
-  ctx.fillStyle = '#9aa1c4'; ctx.font = `500 14px ${CTRL_FONT}`;
-  wrapText(ctx, (g ? gemLabel(g) + ' · ' : '') + (st >= 0 ? ST_HINT[st] : 'Tap a station below to take it.'), 18, 88, cssW - 36, 19);
+  ctx.fillStyle = myCol; ctx.font = `700 11px ${SERIF}`; try { ctx.letterSpacing = '3px'; } catch (e) {} ctx.fillText(`PLAYER ${me + 1}`, 26, 36); try { ctx.letterSpacing = '0px'; } catch (e) {}
+  ctx.fillStyle = '#f1e6cf'; ctx.font = `600 28px ${SERIF}`; ctx.fillText(st >= 0 ? STATIONS[st] : 'Between stations', 26, 68);
+  ctx.fillStyle = '#a79d86'; ctx.font = `500 13px ${CTRL_FONT}`;
+  wrapText(ctx, (g ? gemLabel(g) + ' · ' : '') + (st >= 0 ? ST_HINT[st] : 'Tap a station below to take it.'), 26, 90, cssW - 52, 18);
   // the pad
   ctx.globalCompositeOperation = 'lighter'; glow(ctx, px, py, R * 1.7, aRgb, .09 + .03 * Math.sin(t * 1.4)); ctx.globalCompositeOperation = 'source-over';
-  const disc = ctx.createRadialGradient(px, py - R * .3, R * .1, px, py, R); disc.addColorStop(0, 'rgba(32,38,74,.96)'); disc.addColorStop(1, 'rgba(12,16,40,.96)');
+  const disc = ctx.createRadialGradient(px, py - R * .3, R * .1, px, py, R); disc.addColorStop(0, 'rgba(44,31,18,.97)'); disc.addColorStop(1, 'rgba(12,8,5,.97)');
   ctx.fillStyle = disc; ctx.beginPath(); ctx.arc(px, py, R, 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.09)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px, py, R, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = `rgba(${BRASS},.6)`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px, py, R, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = `rgba(${BRASS},.2)`; ctx.beginPath(); ctx.arc(px, py, R - 5, 0, TAU); ctx.stroke();
   ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.setLineDash([2, 6]); ctx.beginPath(); ctx.arc(px, py, R * .5, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-  ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1.2;
+  ctx.strokeStyle = `rgba(${BRASS},.4)`; ctx.lineWidth = 1.2;
   for (let k = 0; k < 36; k++) { const a = k / 36 * TAU, L = k % 9 === 0 ? 9 : 4; ctx.beginPath(); ctx.moveTo(px + Math.cos(a) * (R - 3), py + Math.sin(a) * (R - 3)); ctx.lineTo(px + Math.cos(a) * (R - 3 - L), py + Math.sin(a) * (R - 3 - L)); ctx.stroke(); }
   // what only this phone can see. Player 1 carries the sonar: fireflies, gems, the nest. Player 2 is the lookout: every shadow, and the guardian's tells.
   if (st >= 0 || walking) {
     const BR = Math.min(R * 1.18 + 30, cssW / 2 - 10);
-    ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px, py, BR, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = `rgba(${BRASS},.18)`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px, py, BR, 0, TAU); ctx.stroke();
     const mark = (wx, wy, col, size, hot) => {
       const dx = wx - s.x, dy = wy - s.y, d = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx), near = clamp(1 - d / 1500, .2, 1);
       const x = px + Math.cos(a) * BR, y = py + Math.sin(a) * BR;
@@ -2026,7 +2167,7 @@ function renderCtrl(v, now, dt) {
     ctx.strokeStyle = `rgba(${aRgb},.45)`; ctx.lineWidth = 2; ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(R * .7, 0); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = `rgba(${aRgb},.95)`; ctx.beginPath(); ctx.moveTo(R * .7 + 7, 0); ctx.lineTo(R * .7 - 5, -5.5); ctx.lineTo(R * .7 - 5, 5.5); ctx.closePath(); ctx.fill();
     if (sp > .02) { ctx.fillStyle = `rgba(${aRgb},.85)`; ctx.beginPath(); ctx.moveTo(-12, -4); ctx.lineTo(-20 - 28 * sp, 0); ctx.lineTo(-12, 4); ctx.closePath(); ctx.fill(); }
-    ctx.fillStyle = '#211d40'; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 0, 13, 9, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#1a1727'; ctx.strokeStyle = 'rgba(214,186,124,.85)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 0, 13, 9, 0, 0, TAU); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(2, 0, 3, 0, TAU); ctx.fill();
     ctx.restore();
   } else if (st === 1 || st === 2) {
@@ -2037,7 +2178,7 @@ function renderCtrl(v, now, dt) {
     ctx.restore();
   } else if (st === 3) {
     ctx.strokeStyle = `rgba(${aRgb},.9)`; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(px, py, R * .86, s.shieldA - s.arc / 2, s.shieldA + s.arc / 2); ctx.stroke(); ctx.lineCap = 'butt';
-    ctx.fillStyle = '#211d40'; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(px, py, 13, 9, s.a, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#1a1727'; ctx.strokeStyle = 'rgba(214,186,124,.85)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(px, py, 13, 9, s.a, 0, TAU); ctx.fill(); ctx.stroke();
   }
   // the dash ring, for a dashing helm gem
   const hg = v.gems[0];
