@@ -569,7 +569,7 @@ function prepPocket(def, W, groups) {
   const ns = []; for (let r = 0; r < H; r++) for (let c = 0; c < Wd; c++) if (g[r][c] === 'N') { ns.push([c, r]); g[r][c] = '.'; }
   if (ns.length) {
     const cx = Math.round(ns.reduce((s, p) => s + p[0], 0) / ns.length), cy = Math.round(ns.reduce((s, p) => s + p[1], 0) / ns.length);
-    g[cy][cx] = W.caged ? 'F' : 'g'; if (g[cy + 1] && g[cy + 1][cx] === '.') g[cy + 1][cx] = 'c';
+    g[cy][cx] = W.caged ? 'F' : 'g';
   }
   // door groups: give each pocket its own letters so two pockets never share a door
   const map = {};
@@ -599,7 +599,7 @@ function composeWorld(W) {
   const ncx = hx0 + Math.floor(cx), ncy = hy0 + Math.floor(cy) - 2;
   clear(ncx - 5, ncy - 4, ncx + 4, ncy + 5); for (let c = ncx - 2; c <= ncx + 1; c++) { g[ncy - 1][c] = 'N'; g[ncy][c] = 'N'; }
   g[ncy + 4][ncx] = 'B';
-  const sx = hx0 + Math.floor(cx), sy = hy0 + HUB_H - 4; clear(sx - 4, sy - 3, sx + 3, sy + 2); g[sy][sx] = 'S'; g[sy - 3][sx - 2] = 'c';
+  const sx = hx0 + Math.floor(cx), sy = hy0 + HUB_H - 4; clear(sx - 4, sy - 3, sx + 3, sy + 2); g[sy][sx] = 'S';
   // what the ship can reach from the start before any pocket is attached: channels must end in this
   const open = (c, r) => { const ch = g[r] && g[r][c]; return !!ch && ch !== '#'; };
   const wide = (c, r) => [[0, 0], [-1, 0], [0, -1], [-1, -1]].some(([dc, dr]) => open(c + dc, r + dr) && open(c + dc + 1, r + dr) && open(c + dc, r + dr + 1) && open(c + dc + 1, r + dr + 1));
@@ -618,7 +618,7 @@ function composeWorld(W) {
     else if (pd.side === 'R') { x0 = hx0 + HUB_W - ec; y0 = hy0 + Math.round(pd.at * HUB_H) - er; }
     else { y0 = hy0 - 1 - er; x0 = hx0 + Math.round(pd.at * HUB_W) - ec; }
     x0 = Math.max(0, Math.min(cols - w, x0)); y0 = Math.max(0, Math.min(rows - h, y0));
-    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (pg[r][c] !== '#') g[y0 + r][x0 + c] = pg[r][c];
+    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (pg[r][c] !== '#') g[y0 + r][x0 + c] = pg[r][c] === 'c' ? '.' : pg[r][c];
     const E = { c: x0 + ec, r: y0 + er, side: pd.side }; entrances.push(E);
     // a channel from the mouth into the field: carve inward until the field itself is open, then a crystal just inside
     const dc = pd.side === 'L' ? 1 : pd.side === 'R' ? -1 : 0, dr = pd.side === 'T' ? 1 : 0;
