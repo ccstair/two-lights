@@ -374,8 +374,8 @@ const SCRIPT = {
   // Sea 2: the Warrens
   w2a: ['keeper', "The Warrens. Tight tunnels, barnacles on the bark, doors that shut behind you. Stay close to each other."],
   w2b: ['dark', "Two small lights in my halls. Come deeper. There is room."],
-  w2c: ['wren', "Did you hear that?"], w2d: ['keeper', "I heard it. It wants you frightened. Fly anyway."],
-  f2: ['pip', "Got one. She says the big one down here has a shell like a mountain."],
+  w2c: ['wren', "Did you hear that?"], w2d: ['keeper', "I heard it. It wants you frightened. Fly anyway."], w2e: ['pip', "I wasn't frightened. That was a brave noise."],
+  f2: ['pip', "Got one. She says the big one down here has a shell like a mountain and a temper like a wasp."],
   all2: ['keeper', "That's all of them. The Shell King waits at the nest, and bolts won't hurt him. This fight belongs to the shield."],
   boss_king: ['keeper', "Armour front and back. Let him charge, block it with the shield, then shoot the crack."],
   king_crack: ['pip', "The shell split! Lights, now!"],
@@ -383,7 +383,7 @@ const SCRIPT = {
   dead_king: ['keeper', "The shell's open and he's blinking at you. That took both of you."], dead_king2: ['robin', "Everything does."],
   // Sea 3: Undertow
   w3a: ['keeper', "Undertow. The currents carry you where they like. Lean into them. Don't fight them."],
-  w3b: ['pip', "There's a hum in the water. Like something singing under us."],
+  w3b: ['pip', "There's a hum in the water. Like something singing under us. Badly."],
   w3c: ['dark', "The Siren Mother keeps my gate. Sing with her, little lights."],
   f3: ['pip', "One more aboard. She won't stop staring at the deep water."],
   all3: ['keeper', "Every firefly. The Siren Mother waits at the nest. She can only be hurt while her mouth is open. Be quick."],
@@ -399,7 +399,7 @@ const SCRIPT = {
   w4a: ['keeper', "I can hardly see your lamp from here. It took the fireflies, and most of your light with them."],
   w4b: ['keeper', "The lantern isn't the light. You two are. Shoot the cages open, find the glow moss, keep moving."],
   w4c: ['dark', "So dim. So brave. Come closer. I will keep you warm."],
-  f4: ['pip', "Is that you? I knew you'd come. The others are in cages all over this sea."],
+  f4: ['pip', "Is that you? I knew you'd come. The others are in cages all over this sea. Rubbish cages. I've been heckling."],
   all4: ['keeper', "That's all of them back aboard. And it's waiting at the nest. It came for them."],
   boss_dark: ['dark', "Mine. You carried them for me."],
   darkp2: ['keeper', "It's rearing up. Block the charge with the shield. When it reels, give it everything."],
@@ -408,7 +408,7 @@ const SCRIPT = {
   // Sea 5: the Heartwood
   w5a: ['keeper', "The Heartwood. Every shadow it ever made is in there. So is someone I need you to bring home."],
   w5b: ['pip', "I'm not scared."], w5c: ['pip', "I'm a bit scared."], w5d: ['keeper', "Good. Scared and still flying is what brave is."],
-  f5: ['pip', "She was hiding right in its halls. Brave little thing."],
+  f5: ['pip', "She was hiding right in its halls. Brave little thing. Or lost. Brave sounds better."],
   all5: ['dark', "Enough. Come to me, lanterns. We finish where it began."],
   boss_dark2: ['keeper', "This is it. Shield for the charges, lights when it reels. Trade stations when you need to. Together."],
   dark2p2: ['dark', "You cannot block forever."], dark2p2b: ['robin', "Watch us."],
@@ -427,7 +427,7 @@ function cueStory(st, when) {
   const w = st.idx + 1, k = st.lv.bossKind;
   if (when === 'start') {
     if (w === 1) cue(st, [[2.5, 'w1a'], [5.5, 'w1b'], [5, 'w1c'], [5, 'w1d'], [3, 'w1e']]);
-    if (w === 2) cue(st, [[2.5, 'w2a'], [5.5, 'w2b'], [5, 'w2c'], [2.5, 'w2d']]);
+    if (w === 2) cue(st, [[2.5, 'w2a'], [5.5, 'w2b'], [5, 'w2c'], [2.5, 'w2d'], [3, 'w2e']]);
     if (w === 3) cue(st, [[2.5, 'w3a'], [5.5, 'w3b'], [5, 'w3c']]);
     if (w === 4) cue(st, [[2.5, 'w4a'], [6, 'w4b'], [6, 'w4c']]);
     if (w === 5) cue(st, [[2.5, 'w5a'], [5, 'w5b'], [2.5, 'w5c'], [2.5, 'w5d']]);
