@@ -178,8 +178,11 @@
   .sub { color: var(--muted); font-size: 15px; margin: 0 0 10px; max-width: 320px; line-height: 1.4; }
   .btn { appearance: none; padding: 15px 26px; font-family: var(--serif); font-size: 18px; font-weight: 600; letter-spacing: .3px; color: var(--gold); min-width: 250px; cursor: pointer; text-shadow: 0 0 14px rgba(233,198,124,.35); box-shadow: 0 0 0 1px #0a0704, 0 8px 22px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,230,180,.16), inset 0 0 0 1px rgba(0,0,0,.55), inset 0 0 26px rgba(255,190,110,.07); transition: transform .12s, box-shadow .2s; }
   .btn.teal { color: var(--teal); text-shadow: 0 0 14px rgba(95,227,217,.35); }
-  .btn.ghost { color: var(--muted); text-shadow: none; box-shadow: 0 0 0 1px #0a0704, 0 6px 16px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,230,180,.1), inset 0 0 0 1px rgba(0,0,0,.55); }
-  .btn.ghost, .btn.ghost::after { filter: saturate(.7) brightness(.8); }
+  .btn.ghost { color: var(--text); text-shadow: none; font-weight: 500; background: rgba(6,4,2,.35); border: 1px solid rgba(var(--brass-rgb), .5); border-image: none; box-shadow: 0 0 0 1px rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.35); padding: 13px 26px; }
+  .btn.ghost::after, .btn.ghost::before { display: none; }
+  .btn.ghost:active { border-color: var(--gold); background: rgba(var(--brass-rgb), .12); box-shadow: 0 0 0 1px rgba(0,0,0,.5), 0 0 14px rgba(233,198,124,.15); }
+  .btn.ghost.small { background: none; border-color: transparent; box-shadow: none; padding: 10px 14px; min-width: 0; font-size: 12px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--brass); opacity: .85; }
+  .btn.ghost.small:active { opacity: 1; color: var(--gold); background: none; box-shadow: none; }
   .btn.small { padding: 11px 18px; font-size: 15px; min-width: 0; }
   .btn:active { transform: scale(.985); border-image: var(--brassbright) 1; box-shadow: 0 0 0 1px #0a0704, 0 8px 22px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,230,180,.2), inset 0 0 0 1px rgba(0,0,0,.55), inset 0 0 36px rgba(255,190,110,.18), 0 0 18px rgba(233,198,124,.2); }
   .code { font-family: var(--serif); font-size: 52px; letter-spacing: 14px; font-weight: 700; color: var(--gold); text-shadow: 0 0 22px rgba(233,198,124,.4); padding: 14px 10px 14px 28px; margin: 6px 0; }
@@ -225,6 +228,7 @@
   body.tv #s-refit .rrow { max-width: 720px; padding: 14px 18px; } body.tv #s-refit .rname { width: 160px; font-size: 22px; } body.tv .chip { font-size: 18px; padding: 8px 14px; } body.tv #refit-hold { max-width: 720px; }
   body.tv .code { font-size: 96px; letter-spacing: 24px; padding: 18px 20px 18px 44px; }
   body.tv .btn { font-size: 26px; padding: 22px 40px; }
+  body.tv .btn.ghost.small { font-size: 16px; }
   body.tv .btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 5px; }
   body.tv .btn::after, body.tv .tvp::after, body.tv .code::after, body.tv #dlg::after, body.tv .card::after { background-size: 32px 32px; }
   body.tv .btn, body.tv .tvp, body.tv .code, body.tv #dlg, body.tv .card, body.tv #hud, body.tv #stations { border-width: 2px; }
@@ -349,12 +353,8 @@
   <section id="s-howto" class="screen translucent" hidden>
     <h2>How it works</h2>
     <div class="cards" id="howto-cards">
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5"/></svg></div><h3>Tap a station to take it</h3><p>Four stations, two of you. Only one of you can be at each, so trade as the fight turns.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><circle cx="14" cy="10" r="3.5"/></svg></div><h3>Hold a finger down</h3><p>The ship flies toward it, faster the further from the ship (or from the pad’s centre, on a TV controller). At a light or the shield, it aims there instead.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3c-2 4-6 6-6 11a6 6 0 0 0 12 0c0-5-4-7-6-11z"/></svg></div><h3>Shadows dim your lantern</h3><p>So does hitting rock hard. Hunters dive where the shield isn't. Magpies steal fireflies: shoot them to get one back.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5.2 4.2L17.5 20 12 16.5 6.5 20l1.7-6.8L3 9l6.6-.4z"/></svg></div><h3>Five caves off every sea</h3><p>Each cave is a puzzle with a heart firefly at the end. Gather them all and the guardian rises. Beat it, then fly into the nest together.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l7 5v10l-7 5-7-5V7z"/></svg></div><h3>Gems go in the hold</h3><p>Tap a gem, then a station. Two of a kind make it stronger. Two kinds make a combo. Tap ✕ to jettison one you don't want.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg></div><h3>Apart? Tap the mic</h3><p>Your voice goes phone to phone over the same connection. Nothing is recorded. Tap again to go quiet.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5"/></svg></div><h3>One ship, four stations</h3><p>Tap a station to take it: the helm, a light, or the shield. Hold a finger down and the ship flies toward it, faster the further away; at a light or the shield, it aims there instead. Only one of you per station, so trade as the fight turns.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2l7 5v10l-7 5-7-5V7z"/></svg></div><h3>Gems upgrade a station</h3><p>Tap a gem in the hold, then a station. Two of a kind make it stronger. Two different kinds make something new.</p></div>
     </div>
     <div class="dots" id="howto-dots"></div>
     <button class="btn" id="btn-howto-go">Next</button>
