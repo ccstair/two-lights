@@ -19,13 +19,16 @@
     --sans: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
     /* the material: dark lacquered wood, a little grain, brass at the edges */
     --lacquer: linear-gradient(180deg, rgba(36,25,14,.97), rgba(14,9,6,.985));
-    --wood: repeating-linear-gradient(93deg, rgba(255,205,150,.035) 0 1px, transparent 1px 7px);
-    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .84 0 0 0 0 .6 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-    --orn-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='rgb(214,186,124)' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M1.5 13V1.5H13'/%3E%3Cpath d='M6 6q4 0 6 5'/%3E%3Ccircle cx='6' cy='6' r='1.4' fill='rgb(214,186,124)' stroke='none'/%3E%3C/svg%3E");
-    --orn-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='rgb(214,186,124)' stroke-width='1.3' stroke-linecap='round'%3E%3Cg transform='translate(18 0) scale(-1 1)'%3E%3Cpath d='M1.5 13V1.5H13'/%3E%3Cpath d='M6 6q4 0 6 5'/%3E%3Ccircle cx='6' cy='6' r='1.4' fill='rgb(214,186,124)' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
-    --orn-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='rgb(214,186,124)' stroke-width='1.3' stroke-linecap='round'%3E%3Cg transform='translate(0 18) scale(1 -1)'%3E%3Cpath d='M1.5 13V1.5H13'/%3E%3Cpath d='M6 6q4 0 6 5'/%3E%3Ccircle cx='6' cy='6' r='1.4' fill='rgb(214,186,124)' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
-    --orn-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='rgb(214,186,124)' stroke-width='1.3' stroke-linecap='round'%3E%3Cg transform='translate(18 18) scale(-1 -1)'%3E%3Cpath d='M1.5 13V1.5H13'/%3E%3Cpath d='M6 6q4 0 6 5'/%3E%3Ccircle cx='6' cy='6' r='1.4' fill='rgb(214,186,124)' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
-    --rule: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 10' fill='none'%3E%3Cpath d='M0 5h64M96 5h64' stroke='rgba(214,186,124,.55)' stroke-width='1'/%3E%3Cpath d='M80 .8l4.2 4.2L80 9.2 75.8 5z' fill='rgb(214,186,124)'/%3E%3Ccircle cx='70' cy='5' r='1.3' fill='rgba(214,186,124,.8)'/%3E%3Ccircle cx='90' cy='5' r='1.3' fill='rgba(214,186,124,.8)'/%3E%3C/svg%3E");
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='160'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .42' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 .78  0 0 0 0 .5  0 0 0 .62 -.2'/%3E%3C/filter%3E%3Crect width='320' height='160' filter='url(%23w)'/%3E%3C/svg%3E");
+    --figure: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='160'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .05' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2  0 0 0 0 .12  0 0 0 0 .05  0 0 0 .9 -.3'/%3E%3C/filter%3E%3Crect width='320' height='160' filter='url(%23f)'/%3E%3C/svg%3E");
+    --brassgrad: linear-gradient(135deg, #f3dc9c 0%, #a8853f 26%, #ecd08a 50%, #7a5c24 74%, #d9b86a 100%);
+    --brassbright: linear-gradient(135deg, #fff3c8 0%, #d2ad5e 26%, #fff0bd 50%, #a98538 74%, #f3dc9c 100%);
+    --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .84 0 0 0 0 .6 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+    --orn-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f6e2a8'/%3E%3Cstop offset='.5' stop-color='%23c9a55c'/%3E%3Cstop offset='1' stop-color='%238a6a2e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform='translate(0 0)'%3E%3Cg stroke='url(%23b)'%3E%3Cpath d='M2 21V2h19' stroke-width='2.2'/%3E%3Cpath d='M5.5 17V5.5H17' stroke-width='.9' opacity='.75'/%3E%3Cpath d='M8 8c5 0 7 2.5 8 7' stroke-width='1.5'/%3E%3Cpath d='M8 8c0 5 2.5 7 7 8' stroke-width='1.5'/%3E%3Cpath d='M12 12c1.5-1.8 4-1.6 5 .8' stroke-width='1'/%3E%3C/g%3E%3Ccircle cx='8' cy='8' r='2' fill='url(%23b)'/%3E%3Ccircle cx='15.6' cy='15.3' r='1.2' fill='%23fff0c0'/%3E%3C/g%3E%3C/svg%3E");
+    --orn-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f6e2a8'/%3E%3Cstop offset='.5' stop-color='%23c9a55c'/%3E%3Cstop offset='1' stop-color='%238a6a2e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform='translate(24 0) scale(-1 1)'%3E%3Cg stroke='url(%23b)'%3E%3Cpath d='M2 21V2h19' stroke-width='2.2'/%3E%3Cpath d='M5.5 17V5.5H17' stroke-width='.9' opacity='.75'/%3E%3Cpath d='M8 8c5 0 7 2.5 8 7' stroke-width='1.5'/%3E%3Cpath d='M8 8c0 5 2.5 7 7 8' stroke-width='1.5'/%3E%3Cpath d='M12 12c1.5-1.8 4-1.6 5 .8' stroke-width='1'/%3E%3C/g%3E%3Ccircle cx='8' cy='8' r='2' fill='url(%23b)'/%3E%3Ccircle cx='15.6' cy='15.3' r='1.2' fill='%23fff0c0'/%3E%3C/g%3E%3C/svg%3E");
+    --orn-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f6e2a8'/%3E%3Cstop offset='.5' stop-color='%23c9a55c'/%3E%3Cstop offset='1' stop-color='%238a6a2e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform='translate(0 24) scale(1 -1)'%3E%3Cg stroke='url(%23b)'%3E%3Cpath d='M2 21V2h19' stroke-width='2.2'/%3E%3Cpath d='M5.5 17V5.5H17' stroke-width='.9' opacity='.75'/%3E%3Cpath d='M8 8c5 0 7 2.5 8 7' stroke-width='1.5'/%3E%3Cpath d='M8 8c0 5 2.5 7 7 8' stroke-width='1.5'/%3E%3Cpath d='M12 12c1.5-1.8 4-1.6 5 .8' stroke-width='1'/%3E%3C/g%3E%3Ccircle cx='8' cy='8' r='2' fill='url(%23b)'/%3E%3Ccircle cx='15.6' cy='15.3' r='1.2' fill='%23fff0c0'/%3E%3C/g%3E%3C/svg%3E");
+    --orn-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f6e2a8'/%3E%3Cstop offset='.5' stop-color='%23c9a55c'/%3E%3Cstop offset='1' stop-color='%238a6a2e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform='translate(24 24) scale(-1 -1)'%3E%3Cg stroke='url(%23b)'%3E%3Cpath d='M2 21V2h19' stroke-width='2.2'/%3E%3Cpath d='M5.5 17V5.5H17' stroke-width='.9' opacity='.75'/%3E%3Cpath d='M8 8c5 0 7 2.5 8 7' stroke-width='1.5'/%3E%3Cpath d='M8 8c0 5 2.5 7 7 8' stroke-width='1.5'/%3E%3Cpath d='M12 12c1.5-1.8 4-1.6 5 .8' stroke-width='1'/%3E%3C/g%3E%3Ccircle cx='8' cy='8' r='2' fill='url(%23b)'/%3E%3Ccircle cx='15.6' cy='15.3' r='1.2' fill='%23fff0c0'/%3E%3C/g%3E%3C/svg%3E");
+    --rule: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 12' fill='none'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%238a6a2e'/%3E%3Cstop offset='.3' stop-color='%23f6e2a8'/%3E%3Cstop offset='.5' stop-color='%23c9a55c'/%3E%3Cstop offset='.7' stop-color='%23f6e2a8'/%3E%3Cstop offset='1' stop-color='%238a6a2e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 6h58M102 6h58' stroke='url(%23b)' stroke-width='1.4'/%3E%3Cpath d='M0 8h58M102 8h58' stroke='rgba(0,0,0,.5)' stroke-width='1'/%3E%3Cpath d='M80 1l5 5-5 5-5-5z' fill='url(%23b)'/%3E%3Cpath d='M80 3.4l2.6 2.6-2.6 2.6-2.6-2.6z' fill='%23fff0c0'/%3E%3Ccircle cx='66' cy='6' r='1.8' fill='url(%23b)'/%3E%3Ccircle cx='94' cy='6' r='1.8' fill='url(%23b)'/%3E%3Ccircle cx='70.5' cy='6' r='1' fill='%23f6e2a8'/%3E%3Ccircle cx='89.5' cy='6' r='1' fill='%23f6e2a8'/%3E%3C/svg%3E");
     --roots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 240' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='rgba(2,9,9,.6)' stroke-linecap='round'%3E%3Cpath d='M-20 240C60 190 120 205 180 240' stroke-width='26'/%3E%3Cpath d='M100 240C160 160 260 185 330 240' stroke-width='20'/%3E%3Cpath d='M280 240C340 180 420 195 470 240' stroke-width='24'/%3E%3Cpath d='M420 240C480 170 560 195 620 240' stroke-width='22'/%3E%3Cpath d='M0 170C40 150 60 200 40 240' stroke-width='14'/%3E%3Cpath d='M600 160C560 150 540 200 570 240' stroke-width='14'/%3E%3C/g%3E%3Cpath d='M0 240h600v-28c-100-14-200 16-300-2S100 198 0 218z' fill='rgba(2,9,9,.6)'/%3E%3C/svg%3E");
     --canopy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 120' preserveAspectRatio='none'%3E%3Cpath d='M0 0h600v34c-40 30-80-10-120 18s-80-20-120 4-80-26-120-2-80-24-120 0S30 42 0 50z' fill='rgba(2,9,9,.6)'/%3E%3Cg fill='none' stroke='rgba(2,9,9,.6)' stroke-linecap='round'%3E%3Cpath d='M90 30c6 30-6 50 4 80' stroke-width='5'/%3E%3Cpath d='M430 28c-8 26 6 48-2 76' stroke-width='4'/%3E%3C/g%3E%3C/svg%3E");
     --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
@@ -38,22 +41,24 @@
 
   /* The material. Every panel is a lacquered plaque: dark wood, grain, two brass hairlines, a flourish in each corner. */
   .btn, .slots .slot, #s-refit .rrow, .card, .tvp, .code, #dlg, #toast, #hold, .st, input.codein, #save-row button, .badge, #mini, #tv-qr {
-    position: relative; border: 1px solid rgba(var(--brass-rgb), .55); border-radius: 3px;
-    background: var(--grain), var(--wood), var(--lacquer);
-    box-shadow: 0 0 0 1px rgba(0,0,0,.55), 0 8px 22px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,225,170,.08);
+    position: relative; border: 1.5px solid transparent; border-image: var(--brassgrad) 1; border-radius: 0;
+    background: var(--grain), var(--figure), var(--lacquer);
+    box-shadow: 0 0 0 1px #0a0704, 0 8px 22px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,230,180,.16), inset 0 0 0 1px rgba(0,0,0,.55), inset 0 -1px 0 rgba(0,0,0,.6);
   }
+  /* the states that borrow a colour: they drop the brass image and tint the frame instead */
+  .st.mine, .st.partner, .st.fit, .slots .slot.sel, #s-refit .rrow.fit, #save-row button.sel, #tvp0.on, #tvp1.on, input.codein:focus { border-image: none; }
   .btn::after, .slots .slot::after, #s-refit .rrow::after, .card::after, .tvp::after, .code::after, #dlg::after, #hold::after, .st::after, input.codein::after {
-    content: ''; position: absolute; inset: -1px; pointer-events: none;
-    background: var(--orn-tl) left top / 16px 16px no-repeat, var(--orn-tr) right top / 16px 16px no-repeat, var(--orn-bl) left bottom / 16px 16px no-repeat, var(--orn-br) right bottom / 16px 16px no-repeat;
+    content: ''; position: absolute; inset: -1.5px; pointer-events: none; filter: drop-shadow(0 1px 0 rgba(0,0,0,.7));
+    background: var(--orn-tl) left top / 20px 20px no-repeat, var(--orn-tr) right top / 20px 20px no-repeat, var(--orn-bl) left bottom / 20px 20px no-repeat, var(--orn-br) right bottom / 20px 20px no-repeat;
   }
-  .btn::before, .card::before, .code::before, #dlg::before, .tvp::before { content: ''; position: absolute; inset: 4px; pointer-events: none; border: 1px solid rgba(var(--brass-rgb), .2); }
+  .btn::before, .card::before, .code::before, #dlg::before, .tvp::before { content: ''; position: absolute; inset: 5px; pointer-events: none; border: 1px solid rgba(var(--brass-rgb), .3); box-shadow: inset 0 0 0 1px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.45); }
   .kicker, .tvkicker, #intro .n, .badge, #dlg .nm, .slots .slot .n { font-family: var(--serif); font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--brass); }
   h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: .2px; color: var(--text); text-shadow: 0 0 26px rgba(233,198,124,.28); }
   h1::after, h2::after, #intro .t::after { content: ''; display: block; width: 160px; height: 10px; margin: 10px auto 0; background: var(--rule) center / contain no-repeat; }
   h1::after { width: 220px; }
 
   /* HUD */
-  #hud { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 46px; padding: 0 8px 0 14px; font-size: 15px; color: var(--muted); flex: none; background: linear-gradient(180deg, rgba(30,21,12,.9), rgba(10,7,5,.75)); border-bottom: 1px solid rgba(var(--brass-rgb), .3); box-shadow: inset 0 -1px 0 rgba(0,0,0,.6); }
+  #hud { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 46px; padding: 0 8px 0 14px; font-size: 15px; color: var(--muted); flex: none; background: var(--grain), linear-gradient(180deg, rgba(30,21,12,.92), rgba(10,7,5,.8)); border-bottom: 1.5px solid transparent; border-image: var(--brassgrad) 1; box-shadow: inset 0 -1px 0 rgba(0,0,0,.6); }
   #hud[hidden] { display: none; }
   #hud .name { color: var(--text); font-family: var(--serif); font-weight: 600; font-size: 16px; white-space: nowrap; }
   #hud-mid { display: flex; align-items: center; gap: 12px; }
@@ -61,7 +66,7 @@
   #hud-ff.bump { animation: bump .4s ease-out; }
   @keyframes bump { 0% { transform: scale(1); } 30% { transform: scale(1.4); color: #d8ff7a; } 100% { transform: scale(1); } }
   #pips { display: flex; gap: 7px; padding: 0 3px; }
-  .pip { width: 9px; height: 9px; border-radius: 1px; transform: rotate(45deg); background: #2a2016; border: 1px solid rgba(var(--brass-rgb), .35); transition: background .25s, box-shadow .25s; }
+  .pip { width: 9px; height: 9px; border-radius: 1px; transform: rotate(45deg); background: #2a2016; border: 1px solid #a8853f; box-shadow: inset 0 0 0 1px rgba(0,0,0,.5); transition: background .25s, box-shadow .25s; }
   .pip.on { background: var(--gold); border-color: #fff1c8; box-shadow: 0 0 9px var(--gold); }
   #hud-right { display: flex; align-items: center; gap: 2px; }
   #hud button { background: none; border: 0; color: var(--brass); font-size: 18px; width: 40px; height: 40px; border-radius: 3px; display: grid; place-items: center; cursor: pointer; }
@@ -106,8 +111,8 @@
   .st .gemdot::after { content: attr(data-t); position: absolute; left: 12px; top: -4px; font-size: 10px; color: var(--g); font-weight: 700; }
   .st.fit { border-style: dashed; border-color: var(--text); }
   .slots { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 12px; width: 100%; max-width: 320px; }
-  .slots .slot { display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: left; }
-  .slots .slot.sel { border-color: var(--gold); color: var(--text); box-shadow: 0 0 0 1px rgba(0,0,0,.55), 0 8px 22px rgba(0,0,0,.4), inset 0 0 28px rgba(233,198,124,.1); }
+  .slots .slot { display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: #cdbfa3; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: left; }
+  .slots .slot.sel { border-color: var(--gold); color: var(--text); box-shadow: 0 0 0 1px #0a0704, 0 8px 22px rgba(0,0,0,.4), inset 0 0 0 1px rgba(0,0,0,.55), inset 0 0 28px rgba(233,198,124,.12); }
   .slots .slot .n { width: 22px; height: 22px; border-radius: 50%; background: #2a2016; border: 1px solid rgba(var(--brass-rgb), .5); display: grid; place-items: center; font-size: 11px; letter-spacing: 0; flex: none; }
   .slots .slot.sel .n { background: var(--gold); color: #1a1208; border-color: #fff1c8; }
   .slots .slot .d { flex: 1; min-width: 0; font-family: var(--serif); font-size: 15px; }
@@ -138,12 +143,12 @@
   #intro .h { color: var(--text); opacity: .85; font-family: var(--serif); font-style: italic; font-size: 15px; line-height: 1.45; text-shadow: 0 1px 8px rgba(0,0,0,.9); }
 
   /* Stations */
-  #stations { display: none; gap: 8px; padding: 9px 10px 8px; flex: none; background: linear-gradient(0deg, rgba(30,21,12,.9), rgba(10,7,5,.6)); border-top: 1px solid rgba(var(--brass-rgb), .3); }
+  #stations { display: none; gap: 8px; padding: 9px 10px 8px; flex: none; background: var(--grain), linear-gradient(0deg, rgba(30,21,12,.92), rgba(10,7,5,.7)); border-top: 1.5px solid transparent; border-image: var(--brassgrad) 1; }
   #stations.on { display: flex; }
   .st { flex: 1; height: 72px; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-family: var(--serif); font-size: 10.5px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 700; cursor: pointer; transition: border-color .2s, box-shadow .2s, transform .1s; padding: 0; }
   .st svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .st:active { transform: scale(.96); }
-  .st.mine { border-color: var(--me); color: var(--text); box-shadow: 0 0 0 1px rgba(0,0,0,.55), 0 0 20px color-mix(in srgb, var(--me) 40%, transparent), inset 0 0 22px color-mix(in srgb, var(--me) 22%, transparent); }
+  .st.mine { border-color: var(--me); color: var(--text); box-shadow: 0 0 0 1px #0a0704, 0 0 20px color-mix(in srgb, var(--me) 40%, transparent), inset 0 0 0 1px rgba(0,0,0,.55), inset 0 0 22px color-mix(in srgb, var(--me) 22%, transparent); }
   .st.mine svg { color: var(--me); }
   .st.partner { border-color: color-mix(in srgb, var(--partner) 60%, rgba(214,186,124,.4)); color: var(--text); }
   .st .who { position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 1px; transform: rotate(45deg); display: none; }
@@ -163,19 +168,19 @@
   .dots i { width: 6px; height: 6px; transform: rotate(45deg); border-radius: 1px; background: rgba(var(--brass-rgb), .28); transition: background .2s, transform .2s; }
   .dots i.on { background: var(--gold); transform: rotate(45deg) scale(1.35); box-shadow: 0 0 8px var(--gold); }
   .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 24px; gap: 14px; text-align: center; z-index: 5; overflow-y: auto;
-    background: var(--canopy) top / 100% auto no-repeat, var(--roots) bottom / 100% auto no-repeat, var(--grain), radial-gradient(ellipse 90% 60% at 50% 0%, #0f2224 0%, rgba(15,34,36,0) 70%), linear-gradient(180deg, #091416, var(--bg) 70%); }
+    background: var(--canopy) top / 100% auto no-repeat, var(--roots) bottom / 100% auto no-repeat, var(--noise), radial-gradient(ellipse 90% 60% at 50% 0%, #0f2224 0%, rgba(15,34,36,0) 70%), linear-gradient(180deg, #091416, var(--bg) 70%); }
   .screen::before, .screen::after { content: ''; flex: none; margin: auto 0; }   /* centred when it fits, scrollable when it does not */
   .screen.translucent { background: rgba(6,9,11,.86); backdrop-filter: blur(10px); }
   .screen[hidden] { display: none; }
   h1 { font-size: 42px; margin: 6px 0 0; }
   h2 { font-size: 26px; margin: 0; }
   .sub { color: var(--muted); font-size: 15px; margin: 0 0 10px; max-width: 320px; line-height: 1.4; }
-  .btn { appearance: none; padding: 15px 26px; font-family: var(--serif); font-size: 18px; font-weight: 600; letter-spacing: .3px; color: var(--gold); min-width: 250px; cursor: pointer; text-shadow: 0 0 14px rgba(233,198,124,.35); border-color: rgba(var(--brass-rgb), .7); box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 8px 22px rgba(0,0,0,.45), inset 0 0 26px rgba(255,190,110,.07); transition: transform .12s, box-shadow .2s, border-color .2s; }
+  .btn { appearance: none; padding: 15px 26px; font-family: var(--serif); font-size: 18px; font-weight: 600; letter-spacing: .3px; color: var(--gold); min-width: 250px; cursor: pointer; text-shadow: 0 0 14px rgba(233,198,124,.35); box-shadow: 0 0 0 1px #0a0704, 0 8px 22px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,230,180,.16), inset 0 0 0 1px rgba(0,0,0,.55), inset 0 0 26px rgba(255,190,110,.07); transition: transform .12s, box-shadow .2s; }
   .btn.teal { color: var(--teal); text-shadow: 0 0 14px rgba(95,227,217,.35); }
-  .btn.ghost { color: var(--muted); border-color: rgba(var(--brass-rgb), .32); text-shadow: none; box-shadow: 0 0 0 1px rgba(0,0,0,.5), 0 6px 16px rgba(0,0,0,.35); }
-  .btn.ghost::after { opacity: .55; }
+  .btn.ghost { color: var(--muted); text-shadow: none; box-shadow: 0 0 0 1px #0a0704, 0 6px 16px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,230,180,.1), inset 0 0 0 1px rgba(0,0,0,.55); }
+  .btn.ghost, .btn.ghost::after { filter: saturate(.7) brightness(.8); }
   .btn.small { padding: 11px 18px; font-size: 15px; min-width: 0; }
-  .btn:active { transform: scale(.985); border-color: rgba(var(--brass-rgb), 1); box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 8px 22px rgba(0,0,0,.45), inset 0 0 36px rgba(255,190,110,.18), 0 0 18px rgba(233,198,124,.18); }
+  .btn:active { transform: scale(.985); border-image: var(--brassbright) 1; box-shadow: 0 0 0 1px #0a0704, 0 8px 22px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,230,180,.2), inset 0 0 0 1px rgba(0,0,0,.55), inset 0 0 36px rgba(255,190,110,.18), 0 0 18px rgba(233,198,124,.2); }
   .code { font-family: var(--serif); font-size: 52px; letter-spacing: 14px; font-weight: 700; color: var(--gold); text-shadow: 0 0 22px rgba(233,198,124,.4); padding: 14px 10px 14px 28px; margin: 6px 0; }
   .status { color: var(--muted); font-size: 15px; min-height: 22px; max-width: 320px; }
   .status.err { color: #ff8b8b; }
@@ -207,7 +212,8 @@
   body.tv .code { font-size: 96px; letter-spacing: 24px; padding: 18px 20px 18px 44px; }
   body.tv .btn { font-size: 26px; padding: 22px 40px; }
   body.tv .btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 5px; }
-  body.tv .btn::after, body.tv .tvp::after, body.tv .code::after, body.tv #dlg::after, body.tv .card::after { background-size: 26px 26px; }
+  body.tv .btn::after, body.tv .tvp::after, body.tv .code::after, body.tv #dlg::after, body.tv .card::after { background-size: 32px 32px; }
+  body.tv .btn, body.tv .tvp, body.tv .code, body.tv #dlg, body.tv .card, body.tv #hud, body.tv #stations { border-width: 2px; }
   body.tv h1::after, body.tv h2::after { width: 300px; height: 16px; }
   .tvwrap { display: flex; gap: 72px; align-items: center; justify-content: center; }
   .tvcol { display: flex; flex-direction: column; align-items: center; gap: 14px; }

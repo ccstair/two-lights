@@ -1342,33 +1342,62 @@ const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
 const BRASS = '214,186,124';
 
 // a brass frame: two hairlines and a small flourish at each corner, the way a lacquer panel is edged
-function brassFrame(g, x, y, w, h, a = 1, col = BRASS) {
+// brass that catches the light: a gradient across the panel, so each corner sits in a different tone
+function brassGrad(g, x, y, w, h, bright) {
+  const gr = g.createLinearGradient(x, y, x + w, y + h);
+  const c = bright ? ['#fff3c8', '#d2ad5e', '#fff0bd', '#a98538', '#f3dc9c'] : ['#f3dc9c', '#a8853f', '#ecd08a', '#7a5c24', '#d9b86a'];
+  [0, .26, .5, .74, 1].forEach((o, i) => gr.addColorStop(o, c[i])); return gr;
+}
+function brassFrame(g, x, y, w, h, a = 1, bright) {
   g.save(); g.globalAlpha *= a; g.lineCap = 'round'; g.lineJoin = 'round';
-  g.strokeStyle = `rgba(${col},.7)`; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, w - 1, h - 1);
-  g.strokeStyle = `rgba(${col},.22)`; g.strokeRect(x + 4.5, y + 4.5, w - 9, h - 9);
-  g.strokeStyle = `rgba(${col},.9)`; g.lineWidth = 1.3; g.fillStyle = g.strokeStyle;
+  g.strokeStyle = 'rgba(0,0,0,.65)'; g.lineWidth = 1; g.strokeRect(x - .5, y - .5, w + 1, h + 1);   // the dark seat the brass sits in
+  const gr = brassGrad(g, x, y, w, h, bright);
+  g.strokeStyle = gr; g.lineWidth = 1.5; g.strokeRect(x + .75, y + .75, w - 1.5, h - 1.5);
+  g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 1; g.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5);
+  g.strokeStyle = `rgba(${BRASS},.3)`; g.strokeRect(x + 6.5, y + 6.5, w - 13, h - 13);
+  // the corners: a double bracket, two curls meeting at a bead, a leaf, a highlight
   [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].forEach(([cx, cy, sx, sy]) => {
-    g.beginPath(); g.moveTo(cx + sx * 1.5, cy + sy * 13); g.lineTo(cx + sx * 1.5, cy + sy * 1.5); g.lineTo(cx + sx * 13, cy + sy * 1.5); g.stroke();
-    g.beginPath(); g.moveTo(cx + sx * 6, cy + sy * 6); g.quadraticCurveTo(cx + sx * 10, cy + sy * 6, cx + sx * 12, cy + sy * 11); g.stroke();
-    g.beginPath(); g.arc(cx + sx * 6, cy + sy * 6, 1.4, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 3.2; g.beginPath(); g.moveTo(cx + sx * 2.5, cy + sy * 20); g.lineTo(cx + sx * 2.5, cy + sy * 2.5); g.lineTo(cx + sx * 20, cy + sy * 2.5); g.stroke();
+    g.strokeStyle = gr; g.lineWidth = 2.2; g.beginPath(); g.moveTo(cx + sx * 2.5, cy + sy * 20); g.lineTo(cx + sx * 2.5, cy + sy * 2.5); g.lineTo(cx + sx * 20, cy + sy * 2.5); g.stroke();
+    g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx + sx * 8.5, cy + sy * 8.5); g.quadraticCurveTo(cx + sx * 14, cy + sy * 8.5, cx + sx * 16.5, cy + sy * 15.5); g.stroke();
+    g.beginPath(); g.moveTo(cx + sx * 8.5, cy + sy * 8.5); g.quadraticCurveTo(cx + sx * 8.5, cy + sy * 14, cx + sx * 15.5, cy + sy * 16.5); g.stroke();
+    g.lineWidth = 1; g.beginPath(); g.moveTo(cx + sx * 12.5, cy + sy * 12.5); g.quadraticCurveTo(cx + sx * 14.5, cy + sy * 10.5, cx + sx * 17.5, cy + sy * 13.5); g.stroke();
+    g.fillStyle = gr; g.beginPath(); g.arc(cx + sx * 8.5, cy + sy * 8.5, 2.1, 0, TAU); g.fill();
+    g.fillStyle = '#fff0c0'; g.beginPath(); g.arc(cx + sx * 16.1, cy + sy * 15.9, 1.2, 0, TAU); g.fill();
+    g.beginPath(); g.arc(cx + sx * 7.7, cy + sy * 7.7, .8, 0, TAU); g.fill();
   });
   g.restore();
+}
+// the wood under the brass: a tile of warm wavy streaks, drawn once
+let woodPat = null;
+function woodPattern(g) {
+  if (woodPat) return woodPat;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const w = c.getContext('2d'); w.lineCap = 'round';
+  for (let i = 0; i < 110; i++) {
+    const h1 = hash(i * 13, 7), h2 = hash(i * 29, 3), h3 = hash(i, 11), y = h1 * 128, amp = 1.5 + 5 * h2, ph = h3 * TAU;
+    w.strokeStyle = `rgba(255,200,130,${.035 + .11 * h3 * h3})`; w.lineWidth = .6 + 2.4 * h2;
+    w.beginPath(); for (let x = 0; x <= 256; x += 6) w.lineTo(x, y + Math.sin(x / 256 * TAU + ph) * amp + Math.sin(x / 256 * TAU * 6 + ph * 3) * 1.3); w.stroke();
+  }
+  for (let i = 0; i < 5; i++) { const h = hash(i * 3, 29); w.strokeStyle = 'rgba(0,0,0,.18)'; w.lineWidth = 1.2; w.beginPath(); for (let x = 0; x <= 256; x += 6) w.lineTo(x, h * 128 + Math.sin(x / 256 * TAU + h * 9) * 4); w.stroke(); }
+  return woodPat = g.createPattern(c, 'repeat');
 }
 // a lacquer plaque: dark wood, a sheen across the top, grain, and its brass frame
 function plaque(g, x, y, w, h, a = 1) {
   g.save(); g.globalAlpha *= a;
-  const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(36,25,14,.95)'); gr.addColorStop(1, 'rgba(14,9,6,.97)');
+  const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(40,27,15,.96)'); gr.addColorStop(1, 'rgba(14,9,6,.98)');
   g.fillStyle = gr; g.fillRect(x, y, w, h);
-  g.strokeStyle = 'rgba(255,205,150,.035)'; g.lineWidth = 1; for (let gx = x + 3; gx < x + w; gx += 7) { g.beginPath(); g.moveTo(gx, y); g.lineTo(gx + h * .05, y + h); g.stroke(); }
+  g.fillStyle = woodPattern(g); g.fillRect(x, y, w, h);
   const sh = g.createLinearGradient(0, y, 0, y + h * .5); sh.addColorStop(0, 'rgba(255,220,160,.07)'); sh.addColorStop(1, 'rgba(255,220,160,0)'); g.fillStyle = sh; g.fillRect(x, y, w, h * .5);
   g.restore(); brassFrame(g, x, y, w, h, a);
 }
 // a title rule: a hairline either side of a brass diamond
 function rule(g, cx, y, w, a = 1) {
-  g.save(); g.globalAlpha *= a; g.strokeStyle = `rgba(${BRASS},.55)`; g.lineWidth = 1;
-  g.beginPath(); g.moveTo(cx - w / 2, y + .5); g.lineTo(cx - 12, y + .5); g.moveTo(cx + 12, y + .5); g.lineTo(cx + w / 2, y + .5); g.stroke();
-  g.fillStyle = `rgba(${BRASS},.9)`; g.beginPath(); g.moveTo(cx, y - 3.5); g.lineTo(cx + 4, y + .5); g.lineTo(cx, y + 4.5); g.lineTo(cx - 4, y + .5); g.closePath(); g.fill();
-  g.beginPath(); g.arc(cx - 8, y + .5, 1.2, 0, TAU); g.fill(); g.beginPath(); g.arc(cx + 8, y + .5, 1.2, 0, TAU); g.fill();
+  g.save(); g.globalAlpha *= a; const gr = brassGrad(g, cx - w / 2, y - 6, w, 12);
+  g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx - w / 2, y + 2); g.lineTo(cx - 14, y + 2); g.moveTo(cx + 14, y + 2); g.lineTo(cx + w / 2, y + 2); g.stroke();
+  g.strokeStyle = gr; g.lineWidth = 1.4; g.beginPath(); g.moveTo(cx - w / 2, y + .5); g.lineTo(cx - 14, y + .5); g.moveTo(cx + 14, y + .5); g.lineTo(cx + w / 2, y + .5); g.stroke();
+  g.fillStyle = gr; g.beginPath(); g.moveTo(cx, y - 4.5); g.lineTo(cx + 5, y + .5); g.lineTo(cx, y + 5.5); g.lineTo(cx - 5, y + .5); g.closePath(); g.fill();
+  g.fillStyle = '#fff0c0'; g.beginPath(); g.moveTo(cx, y - 2); g.lineTo(cx + 2.5, y + .5); g.lineTo(cx, y + 3); g.lineTo(cx - 2.5, y + .5); g.closePath(); g.fill();
+  g.fillStyle = gr; g.beginPath(); g.arc(cx - 9.5, y + .5, 1.7, 0, TAU); g.fill(); g.beginPath(); g.arc(cx + 9.5, y + .5, 1.7, 0, TAU); g.fill();
   g.restore();
 }
 
