@@ -196,6 +196,14 @@
   a { color: var(--teal); text-decoration: none; }
   .spacer { height: 8px; }
 
+  /* the rating under the tally */
+  #rate { position: absolute; left: 0; right: 0; top: calc(50% + 194px); z-index: 6; text-align: center; pointer-events: none; }
+  #rate .rq { font-family: var(--serif); font-style: italic; font-size: 13px; color: rgba(241,230,207,.8); margin-bottom: 4px; }
+  #rate .rd { display: inline-flex; gap: 6px; pointer-events: auto; }
+  #rate button { appearance: none; background: none; border: 0; font-size: 26px; line-height: 1; padding: 6px 4px; color: rgba(var(--brass-rgb), .35); text-shadow: 0 1px 0 rgba(0,0,0,.7); cursor: pointer; transition: color .15s, transform .15s; }
+  #rate button.on { color: var(--gold); text-shadow: 0 0 12px rgba(233,198,124,.6), 0 1px 0 rgba(0,0,0,.7); transform: scale(1.12); }
+  #rate.done .rq { color: var(--gold); }
+
   /* a scene */
   #s-cut { gap: 12px; }
   .cut-place { font-family: var(--serif); font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--brass); }
@@ -272,6 +280,7 @@
     <div id="toast"></div>
     <audio id="voice-out" autoplay playsinline></audio>
     <canvas id="mini"></canvas>
+    <div id="rate" hidden><div class="rq">How was that sea?</div><div class="rd"><button data-r="1" aria-label="1 of 5">◆</button><button data-r="2" aria-label="2 of 5">◆</button><button data-r="3" aria-label="3 of 5">◆</button><button data-r="4" aria-label="4 of 5">◆</button><button data-r="5" aria-label="5 of 5">◆</button></div></div>
     <div id="hold"><span class="lbl">Hold</span></div>
   </div>
 

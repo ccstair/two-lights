@@ -14,6 +14,34 @@ const FF_PICK_R = 85, CP_R = 95, WAVE_R = 230, BEACON_R = 24, BEACON_HIT = 0.07;
 const SNAP_MS = 50, INPUT_MS = 33;
 const PEER_PREFIX = 'lantern-ship-v3-';
 const SAVE_KEY = 'ls-save-v2', SLOTS = 3, WALL_HURT = 195;
+/* usage counts: anonymous events to a GoatCounter site (no cookies, no ids, nothing personal: a path like /sea-2/complete/10-15 and nothing else).
+   Off unless a site code is set; off anyway on Do Not Track, with ?nostats, or anywhere but the live site. Sim events count once, from the host */
+const STATS_SITE = '';
+const stats = {
+  ok: !!STATS_SITE && location.hostname === 'ccstair.github.io' && !/[?&]nostats/.test(location.search) && navigator.doNotTrack !== '1' && !localStorage.getItem('ls-nostats'),
+  once: {},
+  send(path, title, once) {
+    if (!this.ok) return; if (once) { if (this.once[path]) return; this.once[path] = 1; }
+    const u = `https://${STATS_SITE}.goatcounter.com/count?` + new URLSearchParams({ p: path, t: title || path, e: 'true', r: '', rnd: String(Date.now()) });
+    try { fetch(u, { mode: 'no-cors', keepalive: true }).catch(() => {}); } catch (e) { try { new Image().src = u; } catch (e2) {} }
+  },
+  view() { if (!this.ok) return; const u = `https://${STATS_SITE}.goatcounter.com/count?` + new URLSearchParams({ p: location.pathname, t: document.title, r: document.referrer, rnd: String(Date.now()) }); try { new Image().src = u; } catch (e) {} },
+};
+stats.view();
+window.addEventListener('error', e => stats.send('/error/' + String(e.message || 'unknown').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60), String(e.message || ''), true));
+window.addEventListener('unhandledrejection', e => stats.send('/error/promise-' + String(e.reason && e.reason.message || e.reason || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 50), '', true));
+window.addEventListener('pagehide', () => { if (typeof state !== 'undefined' && state && typeof running !== 'undefined' && running && !isRemote()) stats.send(`/leave/sea-${state.idx + 1}/${state.phase}`); });
+const minBucket = sec => { const m = sec / 60; return m < 5 ? 'under-5' : m < 10 ? '5-10' : m < 15 ? '10-15' : m < 25 ? '15-25' : m < 40 ? '25-40' : '40-plus'; };
+// what a sim event is worth counting (host side only, so a pair of phones counts once)
+function statsEvent(ev) {
+  if (isRemote() || !state) return; const n = state.idx + 1;
+  if (ev.e === 'complete') { const S = state.stats; stats.send(`/sea-${n}/complete/${minBucket(S.time)}`); stats.send(`/sea-${n}/dark-count/${S.dark === 0 ? '0' : S.dark === 1 ? '1' : S.dark <= 3 ? '2-3' : '4-plus'}`); }
+  else if (ev.e === 'dark') stats.send(ev.ring ? `/guardian-${n}/ring-death` : `/sea-${n}/dark`);
+  else if (ev.e === 'gate') stats.send(`/guardian-${n}/ring`);
+  else if (ev.e === 'bossdead' || ev.e === 'bossflee') { stats.send(`/guardian-${n}/down`); if (ev.variant === 'dark2') stats.send('/win'); }
+  else if (ev.e === 'drop') stats.send('/gem/jettison');
+  else if (ev.e === 'heart') stats.send('/guardian-5/heart');
+}
 const DOOR_GROUPS = ['u', 'v', 't', 'x', 'y', 'z', 'o', 'j'], TIMED = { o: 1, j: 1 }, DOOR_CH = 'UVTXYZOJ';
 // the guardians: one per world, each a bigger, meaner cousin of a shadow you have already met
 const BOSS_DEF = {
@@ -23,20 +51,21 @@ const BOSS_DEF = {
   dark:   { name: 'the Big Dark',      r: 72, hp: 90,  look: 'boss',     ep: 'Everything the lights left behind', ph: { 2: 'It rears. Meet the charge with the shield.' } },
   dark2:  { name: 'the Big Dark',      r: 78, hp: 150, look: 'boss',     ep: 'Where it all began',                ph: { 2: 'It rears. Meet the charge with the shield.', 3: 'Everything it has, all at once. Hold on.' } },
 };
-const GEMS = { metal: { name: 'Metal', col: '#d6dcea', rgb: '214,220,234' }, ember: { name: 'Ember', col: '#ff9a3c', rgb: '255,154,60' }, mire: { name: 'Amoeba', col: '#8dff6a', rgb: '141,255,106' } };
+// three gems of the Hollow: river Stone, hearth Ember, and the Flytrap. (Keys are older than the names: metal is Stone, mire is the Flytrap)
+const GEMS = { metal: { name: 'Stone', col: '#c9c2b2', rgb: '201,194,178' }, ember: { name: 'Ember', col: '#ff9a3c', rgb: '255,154,60' }, mire: { name: 'Flytrap', col: '#8dff6a', rgb: '141,255,106' } };
 const GEM_CH = { M: 'metal', E: 'ember', A: 'mire' };
 const GEM_KINDS = ['metal', 'ember', 'mire'];
 // two kinds in one station make a combo; a third gem of either kind raises it to II
 const COMBOS = {
-  barnacle: { name: 'Barnacle', pair: 'metal+mire',  at: 'shield', col: '#b8f0c8', rgb: '184,240,200', desc: 'a spiked amoeba orbits the shield side and bites whatever comes near' },
-  gut:      { name: 'Gut',      pair: 'ember+mire',  at: 'shield', col: '#ffc46a', rgb: '255,196,106', desc: 'the amoeba spits every meal back out as a homing fireball' },
-  forge:    { name: 'Forge',    pair: 'ember+metal', at: 'shield', col: '#ffb08a', rgb: '255,176,138', desc: 'red-hot spikes: rams burst, blocked bolts drop as slag' },
+  barnacle: { name: 'Bramble',  pair: 'metal+mire',  at: 'shield', col: '#b8f0c8', rgb: '184,240,200', desc: 'a thorned trap prowls the shield side and bites whatever comes near' },
+  gut:      { name: 'Pitcher',  pair: 'ember+mire',  at: 'shield', col: '#ffc46a', rgb: '255,196,106', desc: 'the trap digests every meal into a homing fireball' },
+  forge:    { name: 'Kiln',     pair: 'ember+metal', at: 'shield', col: '#ffb08a', rgb: '255,176,138', desc: 'red-hot flint: rams burst, blocked bolts drop as slag' },
   phoenix:  { name: 'Phoenix',  pair: 'ember+mire',  at: 'helm',   col: '#ffb46a', rgb: '255,180,106', desc: 'the dash is a fireball, and every shadow it burns through feeds the lantern' },
-  caltrops: { name: 'Caltrops', pair: 'metal+mire',  at: 'helm',   col: '#9fe0b0', rgb: '159,224,176', desc: 'sticky chunks latch on to shadows and bleed them' },
+  caltrops: { name: 'Burr',     pair: 'metal+mire',  at: 'helm',   col: '#9fe0b0', rgb: '159,224,176', desc: 'sticky burrs latch on to shadows and bleed them' },
   comet:    { name: 'Comet',    pair: 'ember+metal', at: 'helm',   col: '#ffd0a0', rgb: '255,208,160', desc: 'the dash leaves a line of burning shrapnel' },
-  net:      { name: 'Net',      pair: 'metal+mire',  at: 'light',  col: '#a8f0d0', rgb: '168,240,208', desc: 'sticky globs web a corridor and hold shadows fast' },
-  flare:    { name: 'Flare',    pair: 'ember+mire',  at: 'light',  col: '#ffe08a', rgb: '255,224,138', desc: 'a lantern that draws shadows to it, keeps the dark off, then bursts' },
-  flak:     { name: 'Flak',     pair: 'ember+metal', at: 'light',  col: '#ffc8a0', rgb: '255,200,160', desc: 'a bolt that shatters into hot shards' },
+  net:      { name: 'Web',      pair: 'metal+mire',  at: 'light',  col: '#a8f0d0', rgb: '168,240,208', desc: 'sticky dew webs a corridor and holds shadows fast' },
+  flare:    { name: 'Lure',     pair: 'ember+mire',  at: 'light',  col: '#ffe08a', rgb: '255,224,138', desc: 'a lantern that draws shadows to it, keeps the dark off, then bursts' },
+  flak:     { name: 'Shale',    pair: 'ember+metal', at: 'light',  col: '#ffc8a0', rgb: '255,200,160', desc: 'a bolt that shatters into hot shards' },
 };
 Object.keys(COMBOS).forEach(k => { GEMS[k] = { name: COMBOS[k].name, col: COMBOS[k].col, rgb: COMBOS[k].rgb, combo: true }; });
 const stClass = s => s === 0 ? 'helm' : s === 3 ? 'shield' : 'light';
@@ -58,7 +87,7 @@ function helmProfile(hg) {
 }
 // seconds between dashes. Three Embers is meant to feel like you can dash whenever you like
 function dashCooldown(hg) { const T = gTier(hg), k = hg ? hg.k : ''; return k === 'ember' ? [3.2, 3.2, 1.8, .5][Math.min(3, T)] : k === 'phoenix' ? (T >= 2 ? 1.1 : 2.2) : (T >= 2 ? 1.6 : 3); }
-const HELM_FEEL = { metal: 'heavy: slow to turn, fast once it is rolling, and it keeps rolling. It drops chunks behind', ember: 'snappy, and a flick of the finger dashes. More Embers, less wait between dashes', mire: 'turns on a dime and stops dead; currents barely move it. It leaves a slick' };
+const HELM_FEEL = { metal: 'heavy: slow to turn, fast once it is rolling, and it keeps rolling. It drops flint behind', ember: 'snappy, and a flick of the finger dashes. More Embers, less wait between dashes', mire: 'turns on a dime and stops dead; currents barely move it. It leaves a trail of dew' };
 const HOLD_MAX = 3, DASH_SPEED = 640, DASH_T = .32, WALK_T = .5;
 const CREW_COLORS = ['#ffb347', '#5fe3d9'];
 const STATIONS = ['Helm', 'Front light', 'Back light', 'Shield'];
@@ -623,9 +652,9 @@ function step(st, inputs, dt) {
     });
   }
   const eatable = e => (sgk === 'mire' || sgk === 'gut') && e.mode !== 'hide' && e.hp > 0 && e.eng <= 0 && (e.type === 'wisp' || e.type === 'hunter' || (e.type === 'magpie' && sgt >= 2) || (e.type === 'spitter' && sgt >= 3));
-  // the amoeba hunts: a pseudopod stretches out toward a shadow near the shield and drags it in, thinning the shield meanwhile
+  // the flytrap hunts: a trap on a stalk reaches out toward a shadow near the shield and drags it in, thinning the shield meanwhile
   if (sgk === 'barnacle') {
-    // the Barnacle: a spiked amoeba that patrols the shield side and bites whatever enters its strike zone
+    // the Bramble: a thorned trap that patrols the shield side and bites whatever enters its strike zone
     const dr = ship.drone || (ship.drone = { x: ship.x, y: ship.y, bite: 0 });
     dr.bite = Math.max(0, dr.bite - dt);
     const ta = ship.shieldA + Math.sin(st.time * 1.7) * .55; let R = SHIELD_R + 62;
@@ -702,7 +731,7 @@ function step(st, inputs, dt) {
     const dx = ship.x - e.x, dy = ship.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
     let tx = 0, ty = 0, speed = T.speed, lock = false;
     if (e.eng > 0) {
-      // being digested by the amoeba shield
+      // being digested by the flytrap
       e.eng += dt / (.6 - .12 * (sgt - 1)); e.stun = .2;
       const an = ship.shieldA + e.engA; const px = ship.x + Math.cos(an) * (SHIELD_R + 6), py = ship.y + Math.sin(an) * (SHIELD_R + 6);
       e.x = lerp(e.x, px, Math.min(1, dt * 6)); e.y = lerp(e.y, py, Math.min(1, dt * 6)); e.vx = e.vy = 0;
@@ -1726,6 +1755,16 @@ function drawShip(g, v, t) {
   g.restore();
 }
 
+// a one-tap rating under the tally: five brass diamonds, one event, nothing typed
+const rated = {}; let rateFor = -1, rateHideT = 0;
+function rateShow(v) {
+  const el = $('rate'); if (!el) return;
+  const want = v.phase === 'complete' && 7 - v.completeT > 1.2 && !rated[v.idx] && mode !== 'tv' && mode !== 'ctrl';
+  if (want && rateFor !== v.idx) { rateFor = v.idx; rateHideT = performance.now() + 16000; el.querySelector('.rq').textContent = 'How was that sea?'; el.classList.remove('done'); el.querySelectorAll('button').forEach(b => b.classList.remove('on')); }
+  const show = rateFor >= 0 && !rated[rateFor] && performance.now() < rateHideT || (rated[rateFor] && performance.now() < rateHideT);
+  if (el.hidden === show) el.hidden = !show;
+  if (!show && rateFor >= 0 && performance.now() >= rateHideT) rateFor = -1;
+}
 let miniStatic = null, miniKey = '', dashPrime = 0;   // dashPrime: how close the helm finger is to a ready dash, for the burner
 // fog of war: the minimap only shows where this ship has been. Cells near the ship are revealed as it flies; the host keeps the fog in the save
 const fog = { idx: -1, cols: 0, rows: 0, seen: null, mask: null, dirty: true, pending: null };
@@ -1960,6 +1999,7 @@ function render(v, now, dt) {
       ctx.globalAlpha = a * .9; ctx.fillStyle = '#fff1c0'; blobPath(ctx, z.x, z.y - 4 * fl, rr * .45, t * 4, z.id, 3); ctx.fill(); ctx.globalAlpha = 1; return;
     }
     ctx.globalAlpha = a * .55; ctx.fillStyle = z.nap ? '#9ab83a' : '#5ad94a'; blobPath(ctx, z.x, z.y, rr, t * .3, z.id, 4); ctx.fill();
+    ctx.globalAlpha = a * .7; ctx.fillStyle = '#e8ffe0'; ctx.beginPath(); ctx.arc(z.x - rr * .3, z.y - rr * .3, Math.max(1, rr * .18), 0, TAU); ctx.fill();
     ctx.globalAlpha = a * .25; ctx.fillStyle = z.nap ? '#e8ff9a' : '#c6ffb0'; ctx.beginPath(); ctx.arc(z.x - z.r * .3, z.y - z.r * .3, z.r * .3, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
   });
   (v.webs || []).forEach((w, i) => {
@@ -1980,7 +2020,7 @@ function render(v, now, dt) {
   (v.chunks || []).forEach(c => {
     if (c.hot) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, c.x, c.y, 22, '255,150,60', .6 + .2 * Math.sin(t * 20 + c.id)); ctx.globalCompositeOperation = 'source-over'; }
     if (c.barb) { ctx.globalAlpha = .35; ctx.fillStyle = '#5ad94a'; blobPath(ctx, c.x, c.y, 11, t * .5, c.id, 4); ctx.fill(); ctx.globalAlpha = 1; }
-    ctx.fillStyle = c.hot ? '#ffb070' : c.barb ? '#9fe0b0' : '#b9c2d6'; ctx.strokeStyle = c.hot ? '#fff1d0' : '#eef2ff'; ctx.lineWidth = 1; ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.id * 1.3 + t * 2);
+    ctx.fillStyle = c.hot ? '#ffb070' : c.barb ? '#9fe0b0' : '#a39b8b'; ctx.strokeStyle = c.hot ? '#fff1d0' : '#e6dfd0'; ctx.lineWidth = 1; ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.id * 1.3 + t * 2);
     ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(5, -6); ctx.lineTo(7, 3); ctx.lineTo(-2, 6); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
   });
   v.blobs.forEach(b => {
@@ -2047,14 +2087,17 @@ function render(v, now, dt) {
     const k = gk === 'gut' ? 'mire' : gk === 'forge' ? 'metal' : gk === 'barnacle' ? '' : gk, hot = gk === 'gut' || gk === 'forge', gtier = gTier(gm);
     const a0 = s.shieldA - arc / 2, a1 = s.shieldA + arc / 2;
     if (k === 'mire') {
-      // the amoeba: a wobbling blob hugging the shield arc, fatter with mass
+      // the flytrap: a fleshy green lip hugging the shield arc, fatter with each meal
       const thick = 14 + 10 * (s.mass || 0) + 3 * gtier;
       ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = hot ? `rgba(255,196,106,${manned ? .4 : .22})` : `rgba(141,255,106,${manned ? .35 : .2})`; ctx.lineWidth = thick + 10; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(s.x, s.y, SHIELD_R, a0, a1); ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = hot ? (manned ? 'rgba(230,170,70,.85)' : 'rgba(230,170,70,.55)') : manned ? 'rgba(120,230,90,.85)' : 'rgba(120,230,90,.55)'; ctx.beginPath();
       const N = 22; for (let i = 0; i <= N; i++) { const a = a0 + (a1 - a0) * i / N, rr = SHIELD_R + thick / 2 + Math.sin(a * 7 + t * 6) * 3 * (1 + s.mass); ctx.lineTo(s.x + Math.cos(a) * rr, s.y + Math.sin(a) * rr); }
       for (let i = N; i >= 0; i--) { const a = a0 + (a1 - a0) * i / N, rr = SHIELD_R - thick / 2 + Math.sin(a * 5 - t * 4) * 2; ctx.lineTo(s.x + Math.cos(a) * rr, s.y + Math.sin(a) * rr); }
       ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(220,255,200,.8)'; ctx.lineWidth = 1.5; ctx.stroke();
-      for (let i = 0; i < 3; i++) { const a = a0 + (a1 - a0) * ((i + .5) / 3 + Math.sin(t * 1.3 + i) * .08); ctx.fillStyle = 'rgba(30,80,20,.6)'; ctx.beginPath(); ctx.arc(s.x + Math.cos(a) * SHIELD_R, s.y + Math.sin(a) * SHIELD_R, 2.5 + 1.5 * (s.mass || 0), 0, TAU); ctx.fill(); }
+      // the trap's lining and its trigger hairs: pink inside, fine spines along the outer lip
+      ctx.strokeStyle = hot ? 'rgba(255,120,90,.55)' : 'rgba(255,120,150,.55)'; ctx.lineWidth = Math.max(2, thick * .35); ctx.beginPath(); ctx.arc(s.x, s.y, SHIELD_R - 1, a0 + .08, a1 - .08); ctx.stroke();
+      ctx.strokeStyle = 'rgba(220,255,200,.75)'; ctx.lineWidth = 1.2;
+      for (let i = 0; i < 9; i++) { const a = a0 + (a1 - a0) * (i + .5) / 9, r0 = SHIELD_R + thick / 2 + 1, len = 6 + 3 * gtier + Math.sin(t * 5 + i * 1.7) * 1.5; ctx.beginPath(); ctx.moveTo(s.x + Math.cos(a) * r0, s.y + Math.sin(a) * r0); ctx.lineTo(s.x + Math.cos(a + .04) * (r0 + len), s.y + Math.sin(a + .04) * (r0 + len)); ctx.stroke(); }
       if (s.podLen > 0.01) {
         // the pseudopod: a tapering tongue from the shield ring to a bulb at the tip
         const L = SHIELD_R + s.podLen * (s.reach || 100), pa = s.podA, cx = Math.cos(pa), cy = Math.sin(pa), nx = -cy, ny = cx;
@@ -2064,14 +2107,18 @@ function render(v, now, dt) {
         const N = 10; for (let i = 0; i <= N; i++) { const u = i / N, r = SHIELD_R - 6 + (L - SHIELD_R + 6) * u, w = lerp(w0, w1, u) + Math.sin(u * 9 + t * 8) * 2; ctx.lineTo(s.x + cx * r + nx * w, s.y + cy * r + ny * w); }
         for (let i = N; i >= 0; i--) { const u = i / N, r = SHIELD_R - 6 + (L - SHIELD_R + 6) * u, w = lerp(w0, w1, u) + Math.sin(u * 7 - t * 6) * 2; ctx.lineTo(s.x + cx * r - nx * w, s.y + cy * r - ny * w); }
         ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(220,255,200,.8)'; ctx.lineWidth = 1.5; ctx.stroke();
-        ctx.fillStyle = 'rgba(200,255,170,.9)'; ctx.beginPath(); ctx.arc(s.x + cx * L, s.y + cy * L, w1 + 3, 0, TAU); ctx.fill();
+        // the jaws at the tip: open on the way out, snapping shut as it drags a meal back
+        const jr = w1 + 5, gape = .25 + .75 * clamp(s.podLen, 0, 1) * (s.mass > 0 ? .35 : 1), hx = s.x + cx * L, hy = s.y + cy * L;
+        ctx.fillStyle = 'rgba(255,120,150,.8)'; ctx.beginPath(); ctx.arc(hx, hy, jr * .8, 0, TAU); ctx.fill();
+        ctx.fillStyle = manned ? 'rgba(120,230,90,.95)' : 'rgba(120,230,90,.7)'; ctx.strokeStyle = 'rgba(220,255,200,.9)'; ctx.lineWidth = 1.2;
+        for (const sgn of [1, -1]) { ctx.save(); ctx.translate(hx, hy); ctx.rotate(pa + sgn * gape); ctx.beginPath(); ctx.ellipse(jr * .35, 0, jr * .95, jr * .5, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.strokeStyle = 'rgba(240,255,220,.9)'; for (let k = 0; k < 4; k++) { const ax = jr * .35 + jr * .9 * Math.cos(-.9 + k * .6), ay = jr * .5 * Math.sin(-.9 + k * .6); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax * 1.18, ay * 1.5); ctx.stroke(); } ctx.restore(); }
       }
     } else {
-      const rgb = k === 'metal' ? '214,220,234' : k === 'ember' ? '255,154,60' : '159,243,236';
+      const rgb = k === 'metal' ? '201,194,178' : k === 'ember' ? '255,154,60' : '159,243,236';
       ctx.globalCompositeOperation = 'lighter';
       ctx.strokeStyle = `rgba(${rgb},${manned ? .35 : .18})`; ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(s.x, s.y, SHIELD_R, a0, a1); ctx.stroke();
       ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = manned ? (k === 'metal' ? '#f1f4fb' : k === 'ember' ? '#ffd9a8' : '#c9fffa') : `rgba(${rgb},0.6)`; ctx.lineWidth = k === 'ember' ? 5 : 4; ctx.beginPath(); ctx.arc(s.x, s.y, SHIELD_R, a0, a1); ctx.stroke();
+      ctx.strokeStyle = manned ? (k === 'metal' ? '#ece6d8' : k === 'ember' ? '#ffd9a8' : '#c9fffa') : `rgba(${rgb},0.6)`; ctx.lineWidth = k === 'ember' ? 5 : 4; ctx.beginPath(); ctx.arc(s.x, s.y, SHIELD_R, a0, a1); ctx.stroke();
       if (hot) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, s.x + Math.cos(s.shieldA) * SHIELD_R, s.y + Math.sin(s.shieldA) * SHIELD_R, 60, '255,120,50', .35 + .15 * Math.sin(t * 11)); ctx.globalCompositeOperation = 'source-over'; }
       if (k === 'metal') { const n = 4 + 2 * gtier; ctx.fillStyle = hot ? '#ffb08a' : '#e6ebf7'; for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (i + .5) / n, L = 10 + 3 * gtier; ctx.beginPath(); ctx.moveTo(s.x + Math.cos(a - .06) * SHIELD_R, s.y + Math.sin(a - .06) * SHIELD_R); ctx.lineTo(s.x + Math.cos(a) * (SHIELD_R + L), s.y + Math.sin(a) * (SHIELD_R + L)); ctx.lineTo(s.x + Math.cos(a + .06) * SHIELD_R, s.y + Math.sin(a + .06) * SHIELD_R); ctx.closePath(); ctx.fill(); } }
       if (k === 'ember') { ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,220,160,${.3 + .2 * Math.sin(t * 9)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.x, s.y, SHIELD_R + 7, a0, a1); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
@@ -2163,6 +2210,7 @@ function render(v, now, dt) {
     ctx.fillStyle = `rgba(255,236,190,${a * .35})`; ctx.fillRect(0, 0, cssW, cssH);
     if (v.completeT < 9) { ctx.globalAlpha = clamp((9 - v.completeT) / 2, 0, 1); ctx.fillStyle = '#fff3cf'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `600 28px ${SERIF}`; ctx.fillText('The Dark is lit', cssW / 2, cssH / 2 - 12); ctx.font = '15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.fillStyle = '#5a4a2a'; ctx.fillText('The Hollow remembers itself, one lamp at a time', cssW / 2, cssH / 2 + 18); ctx.globalAlpha = 1; }
   }
+  rateShow(v);
   if (v.phase === 'complete') {
     // the tally: what this sea cost and what it gave, one line at a time
     const age = 7 - v.completeT, a = clamp(age * 2, 0, 1), UI = TV ? 1.8 : 1, F = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif', S = v.stats;
@@ -2518,7 +2566,7 @@ const screens = ['s-title', 's-howto', 's-host', 's-join', 's-menu', 's-wait', '
 let cut = null, cutAfter = null, freshStart = false;
 let refitArmed = null;
 function jettison(k) { if (isRemote()) net.send({ t: 'cmd', c: 'drop', k }); else if (state) dropGem(state, k); }
-function openRefit() { refitArmed = null; show('s-refit'); hudCache = ''; }
+function openRefit() { refitArmed = null; show('s-refit'); hudCache = ''; stats.send('/refit'); }
 function renderRefit(v) {
   if ($('s-refit').hidden || !v) return;
   const chip = (k, cls) => { const el = document.createElement('span'); el.className = 'chip' + (cls || ''); el.style.setProperty('--g', GEMS[k].col); el.innerHTML = `<i></i>${GEMS[k].name}`; return el; };
@@ -2567,7 +2615,7 @@ function cutAdvance() {
   if (cut.shown < text.length) { cut.shown = text.length; $('cut-tx').textContent = text; $('s-cut').classList.add('done'); return; }
   cut.i++; if (cut.i >= cut.lines.length) closeCut(); else cutRender();
 }
-function closeCut() { cut = null; if (!$('s-cut').hidden) hideScreens(); const f = cutAfter; cutAfter = null; if (f) f(); }
+function closeCut(skipped) { if (cut && !cut.remote) stats.send(`/scene/${cut.id}/${skipped ? 'skip' : 'read'}`); cut = null; if (!$('s-cut').hidden) hideScreens(); const f = cutAfter; cutAfter = null; if (f) f(); }
 function cutTap() { if (!cut) return; if (cut.remote) net.send({ t: 'cmd', c: 'cutnext' }); else cutAdvance(); }
 function cutRemote(cu) {
   if (!cu) { if (cut && cut.remote) { cut = null; if (!$('s-cut').hidden) hideScreens(); } return; }
@@ -2669,7 +2717,7 @@ function refreshSaveRow() {
   }
 }
 function startGame(asMode) {
-  mode = asMode; me = asMode === 'guest' ? 1 : asMode === 'ctrl' ? ctrlMe : 0; applyCrewColors();
+  mode = asMode; me = asMode === 'guest' ? 1 : asMode === 'ctrl' ? ctrlMe : 0; applyCrewColors(); stats.send('/play/' + asMode);
   document.body.classList.toggle('ctrl', mode === 'ctrl');
   hideScreens(); $('hud').hidden = false; $('stations').classList.add('on'); mini.classList.toggle('on', mode !== 'ctrl'); $('btn-voice').hidden = mode === 'solo' || mode === 'tv' || mode === 'ctrl'; voice.updateBtn();
   particles.length = 0; rings.length = 0; hitStop = 0; zoom = 1; kick = 0; bossCard = phaseCard = null; cam.init = false; hudCache = ''; introShownFor = -1; armed = null; lastSaveJson = ''; saveT = 0; fog.idx = -1; fog.pending = null;
@@ -2678,7 +2726,7 @@ function startGame(asMode) {
     state = sv ? newState(sv.idx, null, { gems: sv.gems, hold: sv.hold, resume: sv, log: sv.log }) : newState(0);
     fog.pending = sv && sv.fog ? sv.fog : null;
     if (mode === 'solo' || (mode === 'tv' && !net.has(1))) { state.crew[1].st = -1; copilot.reset(); copilotTip = mode === 'solo'; }
-    freshStart = !sv; showIntro(state.idx); if (!sv) writeSave(null); persistSave(true);
+    freshStart = !sv; showIntro(state.idx); if (!sv) writeSave(null); persistSave(true); stats.send(sv ? `/sea-${state.idx + 1}/resume` : '/sea-1/start');
   }
   else remote = { snaps: [], lv: null, idx: -1 };
   running = true; lastFrame = performance.now(); acc = 0;
@@ -2691,7 +2739,7 @@ function loadLevel(idx) {
   const prev = state.phase;
   if (idx >= LEVELS.length) { if (prev === 'victory') { state.phase = 'finale'; openCut('finale', finishEnd); } else finishEnd(); return; }
   const crew = state.crew.map(c => ({ st: c.st, travel: 0 }));
-  state = newState(idx, crew, { gems: state.gems, hold: state.hold, log: state.log }); cam.init = false; showIntro(idx); copilot.reset(); dlgReset(); state.events.push({ e: 'level', idx }); armed = null; persistSave(true);
+  state = newState(idx, crew, { gems: state.gems, hold: state.hold, log: state.log }); cam.init = false; showIntro(idx); stats.send(`/sea-${idx + 1}/start`); copilot.reset(); dlgReset(); state.events.push({ e: 'level', idx }); armed = null; persistSave(true);
   // a scene first, when there is one: the nest after a sea, the drift after the theft, the dock on a fresh start. Then the refit
   const scene = prev === 'complete' ? { 1: 'nest1', 2: 'nest2', 4: 'nest4' }[idx] : prev === 'theft' ? 'theft' : prev === 'end' ? 'intro' : null;
   const refit = () => { if (idx > 0 && (state.gems.some(Boolean) || state.hold.length)) setTimeout(() => { if (running && state && state.idx === idx && $('s-menu').hidden && $('s-howto').hidden && $('s-wait').hidden && $('s-cut').hidden) openRefit(); }, scene ? 400 : 1200); };
@@ -2792,6 +2840,7 @@ const BUZZ = { hurt: [60, 40, 60], wallhit: 50, dash: 18, firefly: 12, heart: [2
 function handleEvents(evs) {
   if (mode === 'ctrl') evs.forEach(ev => { const b = BUZZ[ev.e]; if (b) buzz(b); });
   evs.forEach(ev => {
+    statsEvent(ev);
     switch (ev.e) {
       case 'shoot': audio.shoot(); break;
       case 'spark': spawnParticles(ev.x, ev.y, '#ffe9a8', 5, 90, 1.6, .5); break;
@@ -2904,7 +2953,7 @@ function onMessage(d, i) {
     else if (d.c === 'resume') { if (tv) ctl.paused[who] = false; else setPartnerPaused(false); }
     else if (d.c === 'ready') ctl.ready[who] = true;
     else if (d.c === 'cutnext') cutAdvance();
-    else if (d.c === 'cutskip') closeCut();
+    else if (d.c === 'cutskip') closeCut(true);
     else if (tv && d.c === 'start') tvStart();
     else if (tv && d.c === 'slot' && !running) { selectSlot(d.i | 0); tvLobbyRender(); sendLobby(); }
     else if (tv && d.c === 'clear' && !running) { writeSave(null, d.i | 0); tvLobbyRender(); sendLobby(); }
@@ -3042,8 +3091,8 @@ const howto = { el: $('howto-cards'), dots: $('howto-dots'), n: 0, i: 0,
 };
 howto.init();
 function leaveHowto() { audio.ensure(); hideScreens(); if (copilotTip) { copilotTip = false; setTimeout(() => { if (running && mode === 'solo') toast('Your copilot takes whichever station you leave free. Tap one to take it over.', 4200); }, 5200); } }
-$('btn-howto-go').onclick = () => { if (!howto.next()) leaveHowto(); };
-$('btn-howto-skip').onclick = leaveHowto;
+$('btn-howto-go').onclick = () => { if (!howto.next()) { stats.send('/howto/read'); leaveHowto(); } };
+$('btn-howto-skip').onclick = () => { stats.send('/howto/skip'); leaveHowto(); };
 $('btn-host-cancel').onclick = () => { net.leave(); setConn(''); show('s-title'); };
 $('btn-join-cancel').onclick = () => { net.leave(); setConn(''); show('s-title'); };
 $('btn-join-go').onclick = () => {
@@ -3055,7 +3104,7 @@ $('join-code').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-
 $('join-code').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); });
 $('btn-sound').onclick = () => audio.toggle();
 $('btn-music').onclick = () => { if (mode === 'ctrl') { net.send({ t: 'cmd', c: 'music' }); toast('Music switched on the TV', 1600); } else audio.toggleMusic(); };
-$('btn-voice').onclick = () => voice.toggle();
+$('btn-voice').onclick = () => { if (!voice.on) stats.send('/voice/on', '', true); voice.toggle(); };
 $('btn-menu').onclick = () => { if (!running) return; show('s-menu'); if (isRemote()) net.send({ t: 'cmd', c: 'pause' }); };
 $('btn-resume').onclick = () => { hideScreens(); if (isRemote()) net.send({ t: 'cmd', c: 'resume' }); };
 $('btn-restart').onclick = () => { hideScreens(); if (isRemote()) { net.send({ t: 'cmd', c: 'restart' }); net.send({ t: 'cmd', c: 'resume' }); } else applyCommand('restart'); };
@@ -3066,7 +3115,11 @@ $('btn-ctrl-start').onclick = () => { audio.ensure(); net.send({ t: 'cmd', c: 's
 $('btn-ctrl-leave').onclick = endGame;
 $('dlg').addEventListener('pointerdown', e => { e.stopPropagation(); dlgAdvance(); });
 $('s-cut').addEventListener('pointerdown', e => { if (e.target.closest('#btn-cut-skip')) return; cutTap(); });
-$('btn-cut-skip').onclick = () => { if (!cut) return; if (cut.remote) net.send({ t: 'cmd', c: 'cutskip' }); else closeCut(); };
+$('btn-cut-skip').onclick = () => { if (!cut) return; if (cut.remote) net.send({ t: 'cmd', c: 'cutskip' }); else closeCut(true); };
+document.querySelectorAll('#rate button').forEach(b => b.addEventListener('pointerdown', e => {
+  e.preventDefault(); if (rateFor < 0 || rated[rateFor]) return; const r = +b.dataset.r; rated[rateFor] = r; stats.send(`/rate/sea-${rateFor + 1}/${r}`);
+  document.querySelectorAll('#rate button').forEach(x => x.classList.toggle('on', +x.dataset.r <= r)); $('rate').classList.add('done'); $('rate').querySelector('.rq').textContent = 'Thank you, loves.'; rateHideT = performance.now() + 1400; audio.pop(true);
+}));
 $('btn-again').onclick = () => { if (isRemote()) net.send({ t: 'cmd', c: 'again' }); else applyCommand('again'); };
 
 $('btn-refit').onclick = () => { if (isRemote()) { hideScreens(); net.send({ t: 'cmd', c: 'resume' }); net.send({ t: 'cmd', c: 'refit' }); } else openRefit(); };   // the refit opens here when the sim says so
