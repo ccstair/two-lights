@@ -622,12 +622,12 @@ function composeWorld(W) {
     const E = { c: x0 + ec, r: y0 + er, side: pd.side }; entrances.push(E);
     // a channel from the mouth into the field: carve inward until the field itself is open, then a crystal just inside
     const dc = pd.side === 'L' ? 1 : pd.side === 'R' ? -1 : 0, dr = pd.side === 'T' ? 1 : 0;
-    let c = E.c, r = E.r;
+    let c = E.c, r = E.r, crystal = false;
     for (let i = 0; i < 40; i++) {
       c += dc; r += dr; if (c < 1 || r < 1 || c >= cols - 1 || r >= rows - 1) break;
       const reached = core[r * cols + c];
       clear(c - (dr ? 1 : 0), r - (dc ? 1 : 0), c + (dr ? 1 : 0), r + (dc ? 1 : 0));
-      if (i === 3) g[r][c] = 'c';
+      if (i === 3 || (reached && !crystal)) { g[r][c] = 'c'; crystal = true; }   // one crystal per cave, just inside its mouth, even when the mouth opens straight onto the field
       if (reached) break;
     }
   });
