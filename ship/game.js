@@ -257,7 +257,7 @@ function unfitGem(st, s, k) {
 function igniteSlime(st, sl, ct) { if (!sl.nap || sl.lit) return; sl.lit = true; sl.life = sl.life0 = 1.5 + .2 * (ct || 1); sl.dps = 4 + 2 * (ct || 1); sl.spread = .09; sl.r = sl.r * 1.3; st.events.push({ e: 'ignite', x: sl.x, y: sl.y }); }
 function igniteNear(st, x, y, extra, ct) { for (const sl of st.slime) if (sl.nap && !sl.lit && dist(sl.x, sl.y, x, y) < sl.r + (extra || 0)) igniteSlime(st, sl, ct); }
 function damageEnemy(st, e, dmg, x, y) {
-  if (e.mode === 'hide' || e.hp <= 0) return;
+  if (e.mode === 'hide' || e.hp <= 0 || e.heart) return;   // nothing hurts an open heart; it is carried, not shot
   if ((e.type === 'carapace' || e.variant === 'king') && e.crack <= 0) dmg *= .12;          // armoured until a blocked charge cracks it
   if ((e.type === 'siphon' || e.variant === 'mother') && e.mode !== 'open') dmg *= .25;       // tough while the maw is shut
   if (e.type === 'spore' && e.mode === 'bloom') return;            // too late once it has bloomed
@@ -321,63 +321,63 @@ function lightNear(st, x, y, R) { return st.torches.some(tc => dist(tc.x, tc.y, 
 /* ------------------------------------------------------------------ the story */
 // Three voices on the radio: the Keeper of the last lighthouse, Pip the first firefly who rides in the lantern, and the Dark.
 const SCRIPT = {
-  w1a: ['keeper', "Lantern Ship, this is the Keeper. The lights of the Deep went out one by one. Yours is the last still moving."],
-  w1b: ['pip', "And I'm Pip! First firefly aboard. The others scattered into the caves when the Dark came."],
-  w1c: ['keeper', "Five caves open off this field. Bring every firefly home and the nest will carry you deeper."],
-  w1d: ['pip', "We're one small ship, Keeper."], w1e: ['keeper', "One small ship is how every light starts."],
-  f1: ['pip', "There's one! Hold still, little one… got her. She's shaking."],
-  heart1: ['pip', "That's the heart of this cave. Nothing left in here but echoes."],
-  heart2: ['keeper', "Cave cleared. Mark it on the chart and move on."],
-  heart3: ['pip', "Another one safe. I can feel the lantern getting warmer."],
-  half: ['keeper', "Halfway. The Dark will have noticed you by now."],
-  all1: ['keeper', "That's every firefly in the Shallows. Now listen: something is coming up from below."],
+  w1a: ['keeper', "Lantern Ship, can you hear me? It's the Keeper. Oh, it is good to see a light moving out there."],
+  w1b: ['pip', "And it's Pip! First firefly aboard. The others scattered into the caves when the Dark came through."],
+  w1c: ['keeper', "Five caves open off this field. Bring every firefly home to the nest and it will carry you deeper."],
+  w1d: ['wren', "We're one small ship, Keeper."], w1e: ['keeper', "One small ship is how every light starts. I should know."],
+  f1: ['pip', "There's one! Hold still, little one… got her. She's shaking. Robin, keep us steady."],
+  half: ['keeper', "Halfway there. The Dark will have noticed you by now. That's all right. Let it look."],
+  all1: ['keeper', "That's every firefly in the Shallows. Now listen, both of you: something is coming up from below."],
   boss_queen: ['pip', "A Hollow Mother… the Dark's first brood. Her children burst out of that goo!"],
-  queenp2: ['keeper', "She's wounded and angry. Hunters now. Keep the shield between you and them."],
-  dead_queen: ['keeper', "First of its brood. It will send worse."], dead_queen2: ['pip', "Let it. The nest is open!"],
-  dark_first: ['keeper', "The lantern went out. You're back at the crystal. Breathe. Then go again."],
+  queenp2: ['keeper', "She's wounded and frightened. Hunters now. Keep the shield between you and them."],
+  dead_queen: ['keeper', "She's not dead, loves. She's waking. The Dark hollowed her out and you just lit her up again."], dead_queen2: ['pip', "The nest is open! Fly home!"],
+  dark_first: ['keeper', "The lantern went out. You're back at the crystal. Breathe, both of you. Then go again. I've got you."],
   nest: ['keeper', "The nest is open. Fly home, both of you."],
-  w2a: ['keeper', "The Warrens. Honeycomb tunnels, barnacles on the rock, doors that close behind you."],
+  w2a: ['keeper', "The Warrens. Honeycomb tunnels, barnacles on the bark, doors that close behind you. Mind each other in here."],
   w2b: ['dark', "…two little lights, in my halls. Come deeper. I have so much room."],
-  w2c: ['pip', "Did you hear that?"], w2d: ['keeper', "I heard it. It wants you afraid. Fly anyway."],
+  w2c: ['wren', "Did you hear that?"], w2d: ['keeper', "I heard it. It wants you afraid. Fly anyway. I'm right here."],
   f2: ['pip', "Got one. She says the big one down here has a shell like a mountain."],
-  all2: ['keeper', "All of them. Now the Shell King comes, and he cannot be shot."],
+  all2: ['keeper', "All of them. Now the Shell King comes, and he cannot be shot. This one is about the shield."],
   boss_king: ['keeper', "Armour front and back. Let him charge, meet it with the shield, then shoot the crack."],
   king_crack: ['pip', "The shell split! Lights, now, now, now!"],
-  kingp2: ['pip', "He's calling hunters! Helm, keep us off the rock. Shield, hold!"],
-  dead_king: ['keeper', "The shell is broken. That took both of you."], dead_king2: ['pip', "Everything does."],
-  w3a: ['keeper', "Undertow. The currents carry you where they like. Lean into them, don't fight them."],
+  kingp2: ['pip', "He's calling hunters! Helm, keep us off the bark. Shield, hold!"],
+  dead_king: ['keeper', "The shell's open and he's blinking at you. That took both of you."], dead_king2: ['robin', "Everything does."],
+  w3a: ['keeper', "Undertow. The currents carry you where they like. Lean into them, don't fight them. Like most things."],
   w3b: ['pip', "There's a hum in the water. Like something singing underneath us."],
   w3c: ['dark', "The Siren Mother keeps my gate. Sing with her, little lights."],
   f3: ['pip', "One more aboard. She won't stop looking at the dark water."],
-  all3: ['keeper', "Every firefly. Her lair is by the nest. She only bleeds while her maw is open."],
+  all3: ['keeper', "Every firefly. Her lair is by the nest. She only bleeds while her maw is open. Be brave, be quick."],
   boss_mother: ['pip', "She's pulling us in! Helm, fight it! Lights, hit her while she's open!"],
   motherp2: ['keeper', "She's spitting now. Shield up between pulls. You're nearly through."],
   theft1: ['pip', "She's gone! Keeper, we did it, the gate's—"],
   theft2: ['dark', "Thank you. You gathered them so neatly."],
   theft3: ['pip', "It's got me— Keeper, it's got all of us—"],
   theft4: ['dark', "Keep your little ember. Come and find them in the Night Sea. If you can see."],
-  theft5: ['keeper', "Lantern Ship? Lantern Ship, answer me."],
-  theft6: ['keeper', "…Two lights left. Then two lights is what we have. Get up."],
+  theft5: ['keeper', "Lantern Ship? Robin? Wren? Answer me."],
+  theft6: ['keeper', "…Two lights left. Then two lights is what we have. Get up, my loves. Get up."],
   w4a: ['keeper', "I can barely see your lamp from here. It took the fireflies and most of your light with them."],
   w4b: ['keeper', "A lantern is not the light. You two are. Shoot the cages, hunt the moss, keep moving."],
-  w4c: ['dark', "So dim. So brave. Come closer. I'll warm you."],
+  w4c: ['dark', "So dim. So brave. Come closer. I'll keep you warm."],
   f4: ['pip', "…is that you? I knew you'd come. The others are in cages all over this sea."],
   all4: ['keeper', "That's all of them back aboard. And it's here. It came for them."],
   boss_dark: ['dark', "Mine. You carry them so I don't have to."],
   darkp2: ['keeper', "It's rearing. Block the charge! When it reels, give it everything!"],
   flee1: ['dark', "…not yet. Not here."], flee2: ['pip', "It's running! And look, the lantern—"],
-  flee3: ['keeper', "Your light's back. Now you know where it lives. Go and end it."],
-  w5a: ['keeper', "The Heart of the Dark. Every shadow it ever made is in there."],
+  flee3: ['keeper', "Your light's back. Now you know where it lives. Go and wake it."],
+  w5a: ['keeper', "The Heartwood. Every shadow it ever made is in there. And so is someone I need you to bring home."],
   w5b: ['pip', "I'm not scared."], w5c: ['pip', "I'm a little scared."], w5d: ['keeper', "Good. Scared and flying is what brave is."],
   f5: ['pip', "She was hiding in its own halls. Brave little thing."],
   all5: ['dark', "Enough. Come to me, lanterns. Let's finish in the dark where we began."],
   boss_dark2: ['keeper', "This is it. Shield for the charges, lights when it reels. Trade stations when you must. Together."],
-  dark2p2: ['dark', "You cannot block forever."], dark2p2b: ['pip', "Watch us."],
+  dark2p2: ['dark', "You cannot block forever."], dark2p2b: ['robin', "Watch us."],
   dark2p3: ['keeper', "It's tearing itself apart. Mines, spores, everything it has. Hold on, it's almost done!"],
+  heart1: ['keeper', "Stop shooting. Stop. Do you see it? There's a heart in there, and it's one of ours."],
+  heart2: ['wick', "…Linnet?"],
+  heart3: ['keeper', "Carry the lantern in. One of you flies, one keeps the wind off. That's all it ever took. That's what I couldn't do alone."],
   win1: ['pip', "…is it gone?"], win2: ['keeper', "Look up."], win3: ['pip', "The lights. Keeper, the lights are coming back on!"],
-  win4: ['keeper', "One small ship. I told you that's how every light starts."],
+  win4: ['wick', "Linnet. I'm so sorry. I thought I could do it by myself."], win5: ['keeper', "I know, you daft old bird. Come home."],
 };
-const WHO = { keeper: { name: 'The Keeper', col: '#ffd27a', ini: 'K' }, pip: { name: 'Pip', col: '#d8ff7a', ini: '✦' }, dark: { name: 'The Dark', col: '#c496ff', ini: '●' } };
+const WHO = window.CAST;   // see cast.js: who everyone is, and their faces
 function say(st, id, once) { if (!SCRIPT[id]) return; if (st.said[id]) return; st.said[id] = 1; st.events.push({ e: 'say', id }); }
 function cue(st, lines) { let t = 0; lines.forEach(([dt, id]) => { t += dt; st.cues.push({ t, id }); }); }
 function runCues(st, dt) { for (let i = st.cues.length - 1; i >= 0; i--) { st.cues[i].t -= dt; if (st.cues[i].t <= 0) { say(st, st.cues[i].id); st.cues.splice(i, 1); } } }
@@ -394,7 +394,8 @@ function cueStory(st, when) {
   if (when === 'bossdead') cue(st, [[1, 'dead_' + k], [4, 'dead_' + k + '2']]);
   if (when === 'theft') cue(st, [[.5, 'theft1'], [3, 'theft2'], [3.2, 'theft3'], [3.2, 'theft4'], [3.4, 'theft5'], [2.6, 'theft6']]);
   if (when === 'flee') cue(st, [[.5, 'flee1'], [2.5, 'flee2'], [3, 'flee3']]);
-  if (when === 'victory') cue(st, [[1, 'win1'], [2.5, 'win2'], [2.5, 'win3'], [4, 'win4']]);
+  if (when === 'heart') cue(st, [[.8, 'heart1'], [4.2, 'heart2'], [2.6, 'heart3']]);
+  if (when === 'victory') cue(st, [[1, 'win1'], [2.5, 'win2'], [2.5, 'win3'], [3.5, 'win4'], [4, 'win5']]);
 }
 // a guardian crosses into a new phase: it roars, shrugs the ship off, and for a breath nothing hurts it
 function bossPhase(st, e) {
@@ -663,6 +664,12 @@ function step(st, inputs, dt) {
   for (let i = st.enemies.length - 1; i >= 0; i--) {
     const e = st.enemies[i], T = ETYPES[e.type];
     if (e.hp <= 0 && e.type === 'barnacle' && e.husky) { e.type = 'husk'; e.hp = ETYPES.husk.hp; e.cool = 7; e.mode = ''; e.husky = false; st.events.push({ e: 'pop', x: e.x, y: e.y, big: false }); st.events.push({ e: 'husk', x: e.x, y: e.y }); continue; }
+    if (e.hp <= 0 && e.variant === 'dark2' && !e.heart) {
+      // the last of its strength is gone, and what is left is a heart, and the heart is someone: the lantern has to be carried in
+      e.heart = 1; e.hp = 1; e.mode = 'heart'; e.heartT = 0; e.exposed = 0; e.roar = 1.1; e.tele = 0; e.cool = 2.5; e.vx = e.vy = 0; st.shake = 1; st.blobs.length = 0;
+      st.enemies.forEach(z => { if (z !== e && z.type !== 'hunter') z.hp = 0; });
+      st.events.push({ e: 'heart', x: e.x, y: e.y }); cueStory(st, 'heart'); continue;
+    }
     if (e.hp <= 0) {
       if (!e.faded) st.events.push({ e: 'pop', x: e.x, y: e.y, big: e.type === 'boss' || e.type === 'spitter' || e.type === 'lurker' || e.type === 'carapace' || e.type === 'siphon' || e.type === 'brood' || e.type === 'mine' });
       st.ff.forEach(f => { if (f.st === 2 && f.by === e.id) { f.st = 0; f.x = e.x; f.y = e.y; f.by = -1; } });
@@ -776,6 +783,18 @@ function step(st, inputs, dt) {
           if (hd < 12) { e.mode = 'hide'; e.cool = 2.6; e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; }
           else { const s = seek(st, e, e.sx, e.sy); tx = s.x; ty = s.y; speed = 170; }
         }
+      } else if (e.type === 'boss' && e.heart) {
+        // the heart is open: it stands still and throws everything it has inward. The ship must sit in the heart while the shield takes it
+        tx = ty = 0; lock = true; e.roar = Math.max(0, e.roar - dt); e.mouth = .35 + .25 * Math.sin(st.time * 4); e.tele = 0;
+        const inside = d < e.r * .6; e.heartT = inside ? e.heartT + dt : Math.max(0, e.heartT - dt * .5);
+        e.cool -= dt;
+        if (e.cool <= 0) {
+          e.cool = e.heartT > 1.5 ? .85 : 1.15;
+          for (let k = 0; k < 5; k++) { const a = Math.random() * TAU, sx = e.x + Math.cos(a) * e.r * 1.7, sy = e.y + Math.sin(a) * e.r * 1.7, ang = Math.atan2(ship.y - sy, ship.x - sx); st.blobs.push({ id: st.nextId++, x: sx, y: sy, vx: Math.cos(ang) * 190, vy: Math.sin(ang) * 190, life: 4 }); }
+          st.events.push({ e: 'spit', x: e.x, y: e.y });
+          if (st.enemies.filter(z => z.type === 'hunter').length < 3) { const a = Math.random() * TAU; spawnEnemy(st, 'hunter', e.x + Math.cos(a) * 320, e.y + Math.sin(a) * 320); }
+        }
+        if (e.heartT >= 3.5) e.hp = 0;
       } else if (e.type === 'boss' && (e.roar > 0 || bossPhase(st, e))) {
         e.roar = Math.max(0, e.roar - dt); tx = ty = 0; lock = true; e.mouth = .6;
       } else if (e.type === 'boss' && e.variant === 'queen') {
@@ -909,7 +928,7 @@ function step(st, inputs, dt) {
     if (h) { const dot = e.vx * h.nx + e.vy * h.ny; if (dot < 0) { e.vx -= dot * h.nx; e.vy -= dot * h.ny; } e.vx += -h.ny * 20; e.vy += h.nx * 20; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; if (e.mode === 'charge') { if (e.type === 'carapace') { e.mode = 'stunned'; e.lungeT = 1.4; } else if (e.type === 'boss') { e.mode = 'stun'; e.lungeT = 1.2; } st.events.push({ e: 'bump' }); } }
     // contact with the ship
     const cd = dist(e.x, e.y, ship.x, ship.y);
-    if (cd < SHIP_R + e.r) {
+    if (cd < SHIP_R + e.r && !e.heart) {
       const ax = (e.x - ship.x) / cd, ay = (e.y - ship.y) / cd;
       if (Math.abs(adiff(Math.atan2(ay, ax), ship.shieldA)) < arc / 2) {
         if (eatable(e)) { e.eng = .001; e.engA = adiff(Math.atan2(ay, ax), ship.shieldA); e.stun = 1; st.events.push({ e: 'grab', x: e.x, y: e.y }); continue; }
@@ -1060,12 +1079,13 @@ function snapshot(st) {
     cr: st.crew.map(c => [c.st, r2(c.travel), c.travel > 0 && c.from !== undefined ? c.from : -1]),
     bl: st.bullets.map(b => [b.id, r1(b.x), r1(b.y), r2(b.a), b.k || '']),
     bb: st.blobs.map(b => [b.id, r1(b.x), r1(b.y), b.ref ? 1 : 0, b.goo ? 1 : 0]),
-    en: st.enemies.map(e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.hp / (e.variant ? BOSS_DEF[e.variant].hp : ETYPES[e.type].hp)), e.flash > 0 ? 1 : 0, r2(e.mouth || 0), r2(e.t), e.mode || '', r2(e.eng || 0), e.slow > 0 ? 1 : 0, e.burn > 0 ? 1 : 0, r2(e.face || 0), r1(e.v || 0), e.crack > 0 ? 1 : 0, e.exposed > 0 ? 1 : 0, e.barb > 0 ? 1 : 0, e.stuck > 0 ? 1 : 0, r1(e.flare || 0), e.variant || '', r2(e.tele || 0), r2(e.roar || 0)]),
+    en: st.enemies.map(e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.hp / (e.variant ? BOSS_DEF[e.variant].hp : ETYPES[e.type].hp)), e.flash > 0 ? 1 : 0, r2(e.mouth || 0), r2(e.t), e.mode || '', r2(e.eng || 0), e.slow > 0 ? 1 : 0, e.burn > 0 ? 1 : 0, r2(e.face || 0), r1(e.v || 0), e.crack > 0 ? 1 : 0, e.exposed > 0 ? 1 : 0, e.barb > 0 ? 1 : 0, e.stuck > 0 ? 1 : 0, r1(e.flare || 0), e.variant || '', r2(e.tele || 0), r2(e.roar || 0), r2(e.heartT || 0)]),
     cg: st.cages.map(c => c.open ? -1 : r2(c.hp / 6)), ms: st.moss.map(t => t <= 0 ? 1 : 0),
     ff: st.ff.map(f => [r1(f.x), r1(f.y), f.st]),
     cp: st.cps.map(b => b ? 1 : 0).join(''), bc: st.beacon.map(r2), dr: DOOR_GROUPS.map(g => st.doorOpen[g] ? 1 : 0), dm: st.dim ? 1 : 0,
     no: st.nestOpen ? 1 : 0, bd: st.bossDead ? 1 : 0,
     stt: st.phase !== 'play' ? [r1(st.stats.time), st.stats.hurt, st.stats.dark, st.stats.swaps, st.stats.kills, st.stats.dashes] : 0, jl: st.phase === 'end' ? logLine(st.log) : undefined,
+    cu: cut && !cut.remote ? [cut.id, cut.i, cut.lines[cut.i][0], cut.lines[cut.i][1], cut.place, cut.lines.length] : 0,
     bi: (() => { const b = st.enemies.find(e => e.type === 'boss'); return b ? [r1(b.cool), r1(b.lungeT || 0), b.mode || '', b.variant, b.exposed > 0 ? 1 : 0, b.crack > 0 ? 1 : 0, r2(b.v || 0), r2(b.roar || 0)] : 0; })(),
     sk: r2(st.shake), ht: r2(st.hurtT), pz: !$('s-refit').hidden ? 2 : mode === 'tv' ? (!net.has(0) ? 4 : ctl.paused.some(Boolean) ? 1 : [0, 1].some(k => net.has(k) && !ctl.ready[k]) ? 3 : 0) : !$('s-menu').hidden ? 1 : 0,
     ev: st.events.splice(0),
@@ -1263,7 +1283,7 @@ const audio = {
   beacon() { [440, 554.37, 659.25, 880].forEach((f, i) => this.tone(f, .6, 'sine', .05, i * .08)); },
   door() { this.tone(110, 1.1, 'sine', .06, 0, 220); this.noise(.6, .04, 500); },
   nest() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, .7, 'sine', .05, i * .12)); },
-  talk(who) { const f = who === 'keeper' ? 392 : who === 'pip' ? 740 : 110; for (let i = 0; i < 3; i++) this.tone(f * (1 + i * .06), .07, who === 'dark' ? 'sawtooth' : 'triangle', .025, i * .09); },
+  talk(who) { const f = (CAST[who] || {}).tone || 392; for (let i = 0; i < 3; i++) this.tone(f * (1 + i * .06), .07, who === 'dark' ? 'sawtooth' : 'triangle', .025, i * .09); },
   dark() { [330, 262, 196].forEach((f, i) => this.tone(f, .6, 'sine', .06, i * .2)); },
   complete() { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.tone(f, .8, 'sine', .055, i * .11)); },
   wave() { this.tone(196, .5, 'sine', .04, 0, 150); },
@@ -1902,6 +1922,14 @@ function render(v, now, dt) {
       const u = 1 - e.roar / 1.1; ctx.strokeStyle = `rgba(230,200,255,${(1 - u) * .8})`; ctx.lineWidth = 4 * (1 - u) + 1;
       for (let k = 0; k < 3; k++) { const uu = (u + k * .33) % 1; ctx.globalAlpha = 1 - uu; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + uu * 220, 0, TAU); ctx.stroke(); } ctx.globalAlpha = 1;
     }
+    if (e.type === 'boss' && e.mode === 'heart') {
+      // the heart: warm, and warmer the longer the lantern sits in it; a ring to sit inside, a ring that fills
+      const pr = clamp((e.heartT || 0) / 3.5, 0, 1), rr = e.r * .6;
+      ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, e.r * (.5 + pr * 1.3), '255,210,122', .35 + .5 * pr); ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = `rgba(255,224,170,${.5 + .3 * Math.sin(t * 6)})`; ctx.lineWidth = 2.5; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 40; ctx.beginPath(); ctx.arc(e.x, e.y, rr, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      if (pr > 0) { ctx.strokeStyle = '#fff3cf'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(e.x, e.y, rr + 9, -Math.PI / 2, -Math.PI / 2 + TAU * pr); ctx.stroke(); }
+      ctx.fillStyle = '#fff3cf'; ctx.font = `700 13px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pr > 0 ? 'HOLD' : 'FLY IN', e.x, e.y - rr - 18);
+    }
     if (e.type === 'boss' && !(e.roar > 0) && (e.exposed || e.crack || ((e.variant === 'mother') && e.v > .5))) {
       // the weak point is open: a turning reticle and a word
       const rr = e.r + 22 + 3 * Math.sin(t * 8); ctx.strokeStyle = `rgba(255,154,192,${.6 + .3 * Math.sin(t * 8)})`; ctx.lineWidth = 2.5; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 60; ctx.beginPath(); ctx.arc(e.x, e.y, rr, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -1999,7 +2027,7 @@ function render(v, now, dt) {
   lv.beacons.forEach((b, i) => glow(dctx, b.x, b.y, v.beacon[i] >= 1 ? 220 : 110, '0,0,0', .9));
   lv.doors.forEach(d => { if (!v.doorOpen[d.g]) glow(dctx, (d.c + .5) * CELL, (d.r + .5) * CELL, 90, '0,0,0', .7); });
   lv.moss.forEach((m, i) => { if (v.moss && v.moss[i]) glow(dctx, m.x, m.y, 100, '0,0,0', .8); });
-  v.enemies.forEach(e => { if ((e.type === 'siphon' || e.variant === 'mother') && e.v > .3) glow(dctx, e.x, e.y, 200 * e.v, '0,0,0', .8); if (e.type === 'spore') glow(dctx, e.x, e.y, 80, '0,0,0', .7); });
+  v.enemies.forEach(e => { if (e.mode === 'heart') glow(dctx, e.x, e.y, 380, '0,0,0', .9); if ((e.type === 'siphon' || e.variant === 'mother') && e.v > .3) glow(dctx, e.x, e.y, 200 * e.v, '0,0,0', .8); if (e.type === 'spore') glow(dctx, e.x, e.y, 80, '0,0,0', .7); });
   glow(dctx, lv.nestC.x, lv.nestC.y, v.nestOpen ? 300 : 170, '0,0,0', .9);
   v.ff.forEach(f => { if (f.st !== 1) glow(dctx, f.x, f.y, 70, '0,0,0', .8); });
   v.bullets.forEach(b => glow(dctx, b.x, b.y, (b.k === 'ember' || b.k === 'flak') ? 90 : b.k === 'flare' ? 120 : 40, '0,0,0', .8));
@@ -2021,24 +2049,25 @@ function render(v, now, dt) {
   if (boss) {
     const UI = TV ? 1.8 : 1, w = Math.min(300 * UI, cssW - 40), x = (cssW - w) / 2, y = 10 + 4 * UI;
     plaque(ctx, x - 12, y - 8, w + 24, 36 * UI);
+    const heart = boss.mode === 'heart';
     ctx.fillStyle = '#2a1538'; ctx.fillRect(x, y, w, 6 * UI);
-    ctx.fillStyle = '#c496ff'; ctx.fillRect(x, y, w * clamp(boss.hpf, 0, 1), 6 * UI);
+    ctx.fillStyle = heart ? '#ffd27a' : '#c496ff'; ctx.fillRect(x, y, w * clamp(heart ? (boss.heartT || 0) / 3.5 : boss.hpf, 0, 1), 6 * UI);
     ctx.strokeStyle = `rgba(${BRASS},.5)`; ctx.lineWidth = 1; ctx.strokeRect(x - .5, y - .5, w + 1, 6 * UI + 1);
     ctx.fillStyle = 'rgba(241,230,207,0.9)'; ctx.font = `italic ${Math.round(12 * UI)}px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    const BD = BOSS_DEF[boss.variant]; ctx.fillText((BD ? BD.name : 'the Big Dark').replace(/^the /, 'The '), cssW / 2, y + 10 * UI);
+    const BD = BOSS_DEF[boss.variant]; ctx.fillText(heart ? 'Carry the lantern in' : (BD ? BD.name : 'the Big Dark').replace(/^the /, 'The '), cssW / 2, y + 10 * UI);
   }
   {
     // a title card when a guardian rises or changes phase: letterbox bars, its name, a line about what comes next
     const card = phaseCard && now - phaseCard.t < 2800 ? phaseCard : bossCard && now - bossCard.t < 3400 ? bossCard : null;
     if (card) {
       const age = (now - card.t) / 1000, life = card.p ? 2.8 : 3.4, a = clamp(age * 4, 0, 1) * clamp((life - age) * 2.5, 0, 1), BD = BOSS_DEF[card.variant] || BOSS_DEF.dark, UI = TV ? 1.9 : 1;
-      const name = BD.name.replace(/^the /, 'The '), sub = card.p ? (BD.ph && BD.ph[card.p]) || '' : BD.ep || '';
+      const name = card.p === 'heart' ? 'The Heart' : BD.name.replace(/^the /, 'The '), sub = card.p === 'heart' ? 'One flies the lantern in. One keeps the wind off.' : card.p ? (BD.ph && BD.ph[card.p]) || '' : BD.ep || '';
       const bar = cssH * .07 * clamp(age * 5, 0, 1) * clamp((life - age) * 3, 0, 1);
       ctx.fillStyle = 'rgba(3,4,12,.92)'; ctx.fillRect(0, 0, cssW, bar); ctx.fillRect(0, cssH - bar, cssW, bar);
       const y = cssH * .42, F = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
       ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const pw = Math.min(cssW - 28, 440 * UI); plaque(ctx, cssW / 2 - pw / 2, y - 46 * UI, pw, 94 * UI, a); rule(ctx, cssW / 2, y + 15 * UI, 120 * UI, a);
-      ctx.fillStyle = card.p ? 'rgba(255,154,192,.9)' : `rgba(${BRASS},.95)`; ctx.font = `700 ${Math.round(11 * UI)}px ${SERIF}`; try { ctx.letterSpacing = '4px'; } catch (e) {} ctx.fillText(card.p ? `PHASE ${card.p}` : 'GUARDIAN', cssW / 2, y - 28 * UI); try { ctx.letterSpacing = '0px'; } catch (e) {}
+      ctx.fillStyle = card.p ? 'rgba(255,154,192,.9)' : `rgba(${BRASS},.95)`; ctx.font = `700 ${Math.round(11 * UI)}px ${SERIF}`; try { ctx.letterSpacing = '4px'; } catch (e) {} ctx.fillText(card.p === 'heart' ? 'NOT A SHOT MORE' : card.p ? `PHASE ${card.p}` : 'GUARDIAN', cssW / 2, y - 28 * UI); try { ctx.letterSpacing = '0px'; } catch (e) {}
       ctx.fillStyle = card.p ? '#ffd3e4' : '#f6ecd6'; ctx.font = `600 ${Math.round(30 * UI)}px ${SERIF}`; ctx.fillText(name, cssW / 2, y - 2 * UI);
       ctx.fillStyle = 'rgba(241,230,207,.85)'; ctx.font = `italic ${Math.round(14 * UI)}px ${SERIF}`; ctx.fillText(sub, cssW / 2, y + 31 * UI);
       ctx.globalAlpha = 1;
@@ -2052,7 +2081,7 @@ function render(v, now, dt) {
   if (v.phase === 'victory') {
     const a = clamp((14 - v.completeT) / 6, 0, 1);
     ctx.fillStyle = `rgba(255,236,190,${a * .35})`; ctx.fillRect(0, 0, cssW, cssH);
-    if (v.completeT < 9) { ctx.globalAlpha = clamp((9 - v.completeT) / 2, 0, 1); ctx.fillStyle = '#fff3cf'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `600 28px ${SERIF}`; ctx.fillText('The Dark is gone', cssW / 2, cssH / 2 - 12); ctx.font = '15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.fillStyle = '#5a4a2a'; ctx.fillText('The lights of the Deep come back on, one by one', cssW / 2, cssH / 2 + 18); ctx.globalAlpha = 1; }
+    if (v.completeT < 9) { ctx.globalAlpha = clamp((9 - v.completeT) / 2, 0, 1); ctx.fillStyle = '#fff3cf'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `600 28px ${SERIF}`; ctx.fillText('The Dark is lit', cssW / 2, cssH / 2 - 12); ctx.font = '15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; ctx.fillStyle = '#5a4a2a'; ctx.fillText('The Hollow remembers itself, one lamp at a time', cssW / 2, cssH / 2 + 18); ctx.globalAlpha = 1; }
   }
   if (v.phase === 'complete') {
     // the tally: what this sea cost and what it gave, one line at a time
@@ -2118,6 +2147,7 @@ function wrapText(g, text, x, y, maxW, lh) { let line = ''; for (const w of text
 // the guardian's tell, in words, for the lookout's phone
 function bossTell(b) {
   const D = BOSS_DEF[b.variant] || BOSS_DEF.dark, name = D.name.replace(/^the /, 'The '), k = b.variant;
+  if (b.mode === 'heart') return 'the heart is open — one FLIES IN, one holds the SHIELD';
   if (b.roar > 0) return `${name} roars — brace`;
   if (b.exposed || b.crack) return `${name} is open — SHOOT IT`;
   if (b.mode === 'windup') return `${name} winds up — SHIELD the charge`;
@@ -2403,7 +2433,8 @@ document.addEventListener('visibilitychange', () => {
 /* ------------------------------------------------------------------ game flow */
 let state = null, remote = null, running = false, partnerPaused = false, guestInput = { x: 0, y: 0 }, armed = null, lastSaveJson = '', saveT = 0;
 let lastFrame = 0, acc = 0, lastSnapSent = 0, lastInputSent = 0, lastInput = null, toastT = null, introShownFor = -1;
-const screens = ['s-title', 's-howto', 's-host', 's-join', 's-menu', 's-wait', 's-end', 's-refit', 's-tv-start', 's-tv', 's-ctrl'];
+const screens = ['s-title', 's-howto', 's-host', 's-join', 's-menu', 's-wait', 's-end', 's-refit', 's-tv-start', 's-tv', 's-ctrl', 's-cut'];
+let cut = null, cutAfter = null, freshStart = false;
 let refitArmed = null;
 function jettison(k) { if (isRemote()) net.send({ t: 'cmd', c: 'drop', k }); else if (state) dropGem(state, k); }
 function openRefit() { refitArmed = null; show('s-refit'); hudCache = ''; }
@@ -2423,7 +2454,47 @@ function renderRefit(v) {
   $('refit-hint').textContent = refitArmed ? `Tap a station to fit ${GEMS[refitArmed.k].name}, or jettison it` : (v.hold || []).length ? 'Tap a gem in the hold to pick it up' : '';
   $('btn-refit-drop').hidden = !refitArmed;
 }
-function howtoClosed() { if (mode === 'ctrl') net.send({ t: 'cmd', c: 'ready' }); }
+function howtoClosed() { if (mode === 'ctrl') net.send({ t: 'cmd', c: 'ready' }); if (!isRemote() && freshStart) { freshStart = false; setTimeout(() => { if (running && state) openCut('intro'); }, 0); } }
+
+/* ------------------------------------------------------------------ the scenes between the seas: on the dock, at the nests. The host runs them; guests and controllers mirror the line and can tap it on */
+function sceneFor(id) {
+  if (id === 'intro') return SCENES.intro();
+  if (id === 'nest1') return SCENES.nest1(state.log[0]);
+  if (id === 'nest2') return SCENES.nest2(state.log[1], state.gems);
+  if (id === 'theft') return SCENES.theft();
+  if (id === 'nest4') return SCENES.nest4(state.log[3]);
+  if (id === 'finale') return SCENES.finale(state.log);
+  return null;
+}
+function openCut(id, after) {
+  const sc = sceneFor(id); if (!sc || !sc.lines.length) { if (after) after(); return; }
+  cut = { id, lines: sc.lines, place: sc.place, i: 0, shown: 0, remote: false }; cutAfter = after || null;
+  cutRender(); show('s-cut');
+}
+function cutRender() {
+  if (!cut) return; const [who] = cut.lines[cut.i], C = CAST[who] || CAST.keeper;
+  $('cut-place').textContent = cut.place; $('cut-port').innerHTML = portraitSVG(who, 160); $('cut-nm').textContent = C.name; $('cut-nm').style.color = C.col; $('cut-tx').textContent = '';
+  $('cut-dots').innerHTML = cut.lines.map((_, k) => `<i class="${k === cut.i ? 'on' : k < cut.i ? 'done' : ''}"></i>`).join('');
+  cut.shown = 0; $('s-cut').classList.remove('done'); audio.talk(who);
+}
+function cutTick(dt) {
+  if (!cut || $('s-cut').hidden) return; const text = cut.lines[cut.i][1];
+  if (cut.shown < text.length) { cut.shown = Math.min(text.length, cut.shown + dt * 52); $('cut-tx').textContent = text.slice(0, Math.floor(cut.shown)); if (cut.shown >= text.length) $('s-cut').classList.add('done'); }
+}
+function cutAdvance() {
+  if (!cut || cut.remote) return; const text = cut.lines[cut.i][1];
+  if (cut.shown < text.length) { cut.shown = text.length; $('cut-tx').textContent = text; $('s-cut').classList.add('done'); return; }
+  cut.i++; if (cut.i >= cut.lines.length) closeCut(); else cutRender();
+}
+function closeCut() { cut = null; if (!$('s-cut').hidden) hideScreens(); const f = cutAfter; cutAfter = null; if (f) f(); }
+function cutTap() { if (!cut) return; if (cut.remote) net.send({ t: 'cmd', c: 'cutnext' }); else cutAdvance(); }
+function cutRemote(cu) {
+  if (!cu) { if (cut && cut.remote) { cut = null; if (!$('s-cut').hidden) hideScreens(); } return; }
+  if (!$('s-howto').hidden) return;   // finish reading first; the scene waits on the host
+  const [id, i, who, text, place, n] = cu;
+  if (!cut || !cut.remote || cut.id !== id || cut.i !== i) { cut = { id, lines: Array.from({ length: n }, (_, k) => k === i ? [who, text] : ['keeper', '']), place, i, shown: 0, remote: true }; cutRender(); }
+  if ($('s-cut').hidden) show('s-cut');
+}
 function show(id) { const wasHowto = !$('s-howto').hidden; screens.forEach(s => { $(s).hidden = s !== id; }); if (wasHowto && id !== 's-howto') howtoClosed(); if (id === 's-howto' && typeof howto !== 'undefined') howto.reset(); document.body.classList.add('screen-open'); document.body.classList.toggle('screen-refit', id === 's-refit'); MUSIC.duck(running && (id === 's-menu' || id === 's-refit' || id === 's-wait')); }
 function hideScreens() { const wasHowto = !$('s-howto').hidden; screens.forEach(s => { $(s).hidden = true; }); if (wasHowto) howtoClosed(); document.body.classList.remove('screen-open', 'screen-refit'); MUSIC.duck(false); }
 const dlg = { q: [], cur: null, shown: 0, t: 0 };
@@ -2437,7 +2508,7 @@ function dlgTick(dt) {
     let nx = dlg.q.shift(); while (nx && performance.now() - nx.at > 14000 && dlg.q.length) nx = dlg.q.shift();
     dlg.cur = nx.id; dlg.shown = 0; dlg.t = 0;
     const [who] = SCRIPT[dlg.cur], W = WHO[who], av = el.querySelector('.who');
-    av.style.background = W.col; av.textContent = W.ini; el.querySelector('.nm').textContent = W.name; el.querySelector('.nm').style.color = W.col; el.querySelector('.tx').textContent = ''; el.classList.add('show'); audio.talk(who);
+    av.style.background = 'transparent'; av.innerHTML = portraitSVG(who, 44); el.querySelector('.nm').textContent = W.name; el.querySelector('.nm').style.color = W.col; el.querySelector('.tx').textContent = ''; el.classList.add('show'); audio.talk(who);
   }
   const text = SCRIPT[dlg.cur][1];
   if (dlg.shown < text.length) { dlg.shown = Math.min(text.length, dlg.shown + dt * 46); el.querySelector('.tx').textContent = text.slice(0, Math.floor(dlg.shown)); }
@@ -2525,7 +2596,7 @@ function startGame(asMode) {
     const sv = loadSave();
     state = sv ? newState(sv.idx, null, { gems: sv.gems, hold: sv.hold, resume: sv, log: sv.log }) : newState(0);
     if (mode === 'solo' || (mode === 'tv' && !net.has(1))) { state.crew[1].st = -1; copilot.reset(); copilotTip = mode === 'solo'; }
-    showIntro(state.idx); if (!sv) writeSave(null); persistSave(true);
+    freshStart = !sv; showIntro(state.idx); if (!sv) writeSave(null); persistSave(true);
   }
   else remote = { snaps: [], lv: null, idx: -1 };
   running = true; lastFrame = performance.now(); acc = 0;
@@ -2533,11 +2604,16 @@ function startGame(asMode) {
   if (mode === 'solo') setConn('ok');
   requestAnimationFrame(frame);
 }
+function finishEnd() { state.phase = 'end'; $('end-log').textContent = logLine(state.log); show('s-end'); writeSave(null); if (mode === 'host') net.send({ t: 'save', d: null }); }
 function loadLevel(idx) {
-  if (idx >= LEVELS.length) { state.phase = 'end'; $('end-log').textContent = logLine(state.log); show('s-end'); writeSave(null); if (mode === 'host') net.send({ t: 'save', d: null }); return; }
+  const prev = state.phase;
+  if (idx >= LEVELS.length) { if (prev === 'victory') { state.phase = 'finale'; openCut('finale', finishEnd); } else finishEnd(); return; }
   const crew = state.crew.map(c => ({ st: c.st, travel: 0 }));
   state = newState(idx, crew, { gems: state.gems, hold: state.hold, log: state.log }); cam.init = false; showIntro(idx); copilot.reset(); dlgReset(); state.events.push({ e: 'level', idx }); armed = null; persistSave(true);
-  if (idx > 0 && (state.gems.some(Boolean) || state.hold.length)) setTimeout(() => { if (running && state && state.idx === idx && $('s-menu').hidden && $('s-howto').hidden && $('s-wait').hidden) openRefit(); }, 1200);
+  // a scene first, when there is one: the nest after a sea, the drift after the theft, the dock on a fresh start. Then the refit
+  const scene = prev === 'complete' ? { 1: 'nest1', 2: 'nest2', 4: 'nest4' }[idx] : prev === 'theft' ? 'theft' : prev === 'end' ? 'intro' : null;
+  const refit = () => { if (idx > 0 && (state.gems.some(Boolean) || state.hold.length)) setTimeout(() => { if (running && state && state.idx === idx && $('s-menu').hidden && $('s-howto').hidden && $('s-wait').hidden && $('s-cut').hidden) openRefit(); }, scene ? 400 : 1200); };
+  if (scene) openCut(scene, refit); else refit();
 }
 function teardown() {
   running = false; mode = null; state = null; remote = null; partnerPaused = false; touch.active = false; armed = null;
@@ -2570,7 +2646,7 @@ function tvLobbyRender() {
 }
 function lobbyMsg() { return { t: 'lobby', slot, players: [net.has(0), net.has(1)], slots: Array.from({ length: SLOTS }, (_, i) => { const sv = loadSave(i); return sv ? { idx: sv.idx, ff: (sv.ff || []).filter(Boolean).length, gems: (sv.gems || []).filter(Boolean).length + (sv.hold || []).length, when: sv.when || 0, lg: logLine(sv.log) } : null; }) }; }
 function sendLobby() { if (net.role === 'tv' && !running) net.send(lobbyMsg()); }
-function tvStart() { if (running || !net.has(0)) return; ctl.in = [null, null]; ctl.ready = [false, false]; ctl.paused = [false, false]; ctl.holdKey = null; startGame('tv'); net.send({ t: 'go' }); }
+function tvStart() { if (running || !net.has(0)) return; ctl.in = [null, null]; ctl.ready = [false, false]; ctl.paused = [false, false]; ctl.holdKey = null; startGame('tv'); net.send({ t: 'go' }); if (freshStart) { freshStart = false; openCut('intro'); } }
 function tvLobby() { teardown(); ctl.holdKey = null; ctl.hold = false; refreshSaveRow(); show('s-tv'); tvLobbyRender(); net.send(lobbyMsg()); }
 function onCtrlConnected(i) {
   net.sendTo(i, { t: 'hello', v: 2, tv: true, p: i, go: running });
@@ -2695,6 +2771,7 @@ function handleEvents(evs) {
       case 'crack': audio.crack(); toast('Its armour cracked — shoot it now!', 2600); spawnParticles(ev.x, ev.y, '#ff9ac0', 24, 150, 2.2, .9); ring(ev.x, ev.y, 20, 120, .5, '#ffd3e4', 3); hitStop = Math.max(hitStop, .14); break;
       case 'expose': audio.crack(); toast('The Big Dark reels — hit it!', 2600); spawnParticles(ev.x, ev.y, '#ff9ac0', 30, 170, 2.5, 1); ring(ev.x, ev.y, 30, 150, .55, '#ffd3e4', 3); hitStop = Math.max(hitStop, .14); break;
       case 'rear': audio.rear(); break;
+      case 'heart': audio.nest(); MUSIC.stinger('victory'); phaseCard = { t: performance.now(), variant: 'dark2', p: 'heart' }; hitStop = Math.max(hitStop, .25); ring(ev.x, ev.y, 40, 520, 1.4, 'rgba(255,224,170,.9)', 4); break;
       case 'maw': audio.maw(); toast('The siphon is open — hit it while it drags you', 2600); break;
       case 'husk': toast('It left a husk… it will wake again', 2200); break;
       case 'wake': audio.rear(); break;
@@ -2742,6 +2819,8 @@ function onMessage(d, i) {
     else if (d.c === 'pause') { if (tv) ctl.paused[who] = true; else setPartnerPaused(true); }
     else if (d.c === 'resume') { if (tv) ctl.paused[who] = false; else setPartnerPaused(false); }
     else if (d.c === 'ready') ctl.ready[who] = true;
+    else if (d.c === 'cutnext') cutAdvance();
+    else if (d.c === 'cutskip') closeCut();
     else if (tv && d.c === 'start') tvStart();
     else if (tv && d.c === 'slot' && !running) { selectSlot(d.i | 0); tvLobbyRender(); sendLobby(); }
     else if (tv && d.c === 'clear' && !running) { writeSave(null, d.i | 0); tvLobbyRender(); sendLobby(); }
@@ -2754,6 +2833,7 @@ function onMessage(d, i) {
   else if (d.t === 'go') { if (!running) { startGame('ctrl'); show('s-howto'); } }
   else if (d.t === 'save') { writeSave(d.d); }
   else if (d.t === 's' && remote) {
+    cutRemote(d.cu);
     { const pz = d.pz | 0;
       if (pz === 2) { if ($('s-refit').hidden && $('s-menu').hidden && $('s-howto').hidden) openRefit(); }
       else { if (!$('s-refit').hidden) hideScreens(); if (!!pz !== partnerPaused && $('s-menu').hidden && $('s-howto').hidden) setPartnerPaused(!!pz, pz); } }
@@ -2767,7 +2847,7 @@ function applyCommand(c) {
   if (!state) return;
   if (c === 'restart') loadLevel(state.idx);
   else if (c === 'skip') loadLevel(Math.min(LEVELS.length - 1, state.idx + 1));
-  else if (c === 'again') { state.log = {}; loadLevel(0); hideScreens(); }
+  else if (c === 'again') { state.log = {}; hideScreens(); loadLevel(0); }
 }
 
 function guestView(now) {
@@ -2789,7 +2869,7 @@ function guestView(now) {
     bullets: B.bl.map(x => { const p = Ab.get(x[0]); return { x: p ? lerp(p[1], x[1], u) : x[1], y: p ? lerp(p[2], x[2], u) : x[2], a: x[3], k: x[4] }; }),
     blobs: B.bb.map(x => { const p = Abb.get(x[0]); return { x: p ? lerp(p[1], x[1], u) : x[1], y: p ? lerp(p[2], x[2], u) : x[2], ref: x[3], goo: x[4] }; }),
     cages: (L.cg || []).map(c => ({ open: c < 0, hpf: c < 0 ? 0 : c })), moss: (L.ms || []).map(m => !!m),
-    enemies: B.en.map(x => { const p = Ae.get(x[0]); return { id: x[0], type: x[1], x: p ? lerp(p[2], x[2], u) : x[2], y: p ? lerp(p[3], x[3], u) : x[3], hpf: x[4], flash: x[5], mouth: x[6], t: x[7], mode: x[8], eng: x[9], slow: x[10], burn: x[11], face: x[12], v: x[13], crack: x[14], exposed: x[15], barb: x[16], stuck: x[17], flare: x[18], variant: x[19] || undefined, tele: x[20] || 0, roar: x[21] || 0, r: x[19] ? BOSS_DEF[x[19]].r : ETYPES[x[1]].r, vx: p ? x[2] - p[2] : 0, vy: p ? x[3] - p[3] : 0 }; }),
+    enemies: B.en.map(x => { const p = Ae.get(x[0]); return { id: x[0], type: x[1], x: p ? lerp(p[2], x[2], u) : x[2], y: p ? lerp(p[3], x[3], u) : x[3], hpf: x[4], flash: x[5], mouth: x[6], t: x[7], mode: x[8], eng: x[9], slow: x[10], burn: x[11], face: x[12], v: x[13], crack: x[14], exposed: x[15], barb: x[16], stuck: x[17], flare: x[18], variant: x[19] || undefined, tele: x[20] || 0, roar: x[21] || 0, heartT: x[22] || 0, r: x[19] ? BOSS_DEF[x[19]].r : ETYPES[x[1]].r, vx: p ? x[2] - p[2] : 0, vy: p ? x[3] - p[3] : 0 }; }),
     ff: B.ff.map((x, i) => ({ x: A.ff[i] ? lerp(A.ff[i][0], x[0], u) : x[0], y: A.ff[i] ? lerp(A.ff[i][1], x[1], u) : x[1], st: x[2] })),
     cps: [...L.cp].map(c => c === '1'), beacon: L.bc, doorOpen: Object.fromEntries(DOOR_GROUPS.map((g, i) => [g, !!L.dr[i]])), dim: !!L.dm,
     stats: L.stt ? { time: L.stt[0], hurt: L.stt[1], dark: L.stt[2], swaps: L.stt[3], kills: L.stt[4], dashes: L.stt[5] } : null,
@@ -2801,7 +2881,7 @@ function hostView(st) {
     ship: { x: st.ship.x, y: st.ship.y, a: st.ship.a, vx: st.ship.vx, vy: st.ship.vy, shieldA: st.ship.shieldA, lan: [st.ship.lan[0].a, st.ship.lan[1].a], light: st.ship.light, inv: st.ship.inv, mass: st.ship.mass, dash: st.ship.dash, dashCool: st.ship.dashCool, arc: shieldArc(st), podA: st.ship.pod ? st.ship.pod.a : 0, podLen: st.ship.pod ? st.ship.pod.len : 0, reach: podReach(st), drone: st.ship.drone },
     crew: st.crew, bullets: st.bullets, blobs: st.blobs, gems: st.gems, hold: st.hold, gemTaken: st.gemTaken, drops: st.drops, chunks: st.chunks, slime: st.slime.map(z => ({ id: z.id, x: z.x, y: z.y, r: z.r, life: z.life / z.life0, nap: z.nap, hot: z.hot, lit: z.lit })),
     webs: st.webs.map(w => ({ id: w.id, x: w.x, y: w.y, life: w.life / w.life0 })), torches: st.torches.map(z => ({ id: z.id, x: z.x, y: z.y, life: z.life / z.life0 })),
-    enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / (e.variant ? BOSS_DEF[e.variant].hp : ETYPES[e.type].hp), flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, eng: e.eng, slow: e.slow > 0, burn: e.burn > 0, face: e.face, v: e.v || 0, crack: e.crack > 0, exposed: e.exposed > 0, barb: e.barb > 0, stuck: e.stuck > 0, flare: e.flare || 0, variant: e.variant, tele: e.tele || 0, roar: e.roar || 0, r: e.r, vx: e.vx, vy: e.vy })),
+    enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / (e.variant ? BOSS_DEF[e.variant].hp : ETYPES[e.type].hp), flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, eng: e.eng, slow: e.slow > 0, burn: e.burn > 0, face: e.face, v: e.v || 0, crack: e.crack > 0, exposed: e.exposed > 0, barb: e.barb > 0, stuck: e.stuck > 0, flare: e.flare || 0, variant: e.variant, tele: e.tele || 0, roar: e.roar || 0, heartT: e.heartT || 0, r: e.r, vx: e.vx, vy: e.vy })),
     cages: st.cages.map(c => ({ open: c.open, hpf: c.hp / 6 })), moss: st.moss.map(t => t <= 0),
     ff: st.ff, cps: st.cps, beacon: st.beacon, doorOpen: st.doorOpen, dim: st.dim, stats: st.stats, boss: null };
 }
@@ -2810,11 +2890,11 @@ function frame(now) {
   if (!running) return;
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (now - lastFrame) / 1000); lastFrame = now;
-  dlgTick(dt);
+  dlgTick(dt); cutTick(dt);
   let view = null;
   if (mode === 'host' || mode === 'solo' || mode === 'tv') {
     if (mode === 'tv') tvSync();
-    const paused = (mode === 'host' && (!net.connected || partnerPaused)) || (mode === 'tv' && ctl.hold) || !$('s-menu').hidden || !$('s-refit').hidden || !$('s-howto').hidden || !$('s-wait').hidden;
+    const paused = (mode === 'host' && (!net.connected || partnerPaused)) || (mode === 'tv' && ctl.hold) || !$('s-menu').hidden || !$('s-refit').hidden || !$('s-howto').hidden || !$('s-wait').hidden || !$('s-cut').hidden;
     if (!paused && state && state.phase !== 'end') {
       const inputs = mode === 'tv' ? [forced[0] || ctl.in[0] || ZERO, net.has(1) ? (ctl.in[1] || ZERO) : (forced[1] || copilot.update(state, dt))]
         : [forced[0] || myInput(), mode === 'solo' ? (forced[1] || copilot.update(state, dt)) : guestInput];
@@ -2901,6 +2981,8 @@ $('btn-tv-begin').onclick = tvBegin;
 $('btn-ctrl-start').onclick = () => { audio.ensure(); net.send({ t: 'cmd', c: 'start' }); };
 $('btn-ctrl-leave').onclick = endGame;
 $('dlg').addEventListener('pointerdown', e => { e.stopPropagation(); dlgAdvance(); });
+$('s-cut').addEventListener('pointerdown', e => { if (e.target.closest('#btn-cut-skip')) return; cutTap(); });
+$('btn-cut-skip').onclick = () => { if (!cut) return; if (cut.remote) net.send({ t: 'cmd', c: 'cutskip' }); else closeCut(); };
 $('btn-again').onclick = () => { if (isRemote()) net.send({ t: 'cmd', c: 'again' }); else applyCommand('again'); };
 
 $('btn-refit').onclick = () => { if (isRemote()) { hideScreens(); net.send({ t: 'cmd', c: 'resume' }); net.send({ t: 'cmd', c: 'refit' }); } else openRefit(); };   // the refit opens here when the sim says so
