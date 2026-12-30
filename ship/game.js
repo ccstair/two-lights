@@ -445,6 +445,7 @@ const WHO = window.CAST;   // see cast.js: who everyone is, and their faces
 function say(st, id, once) { if (!SCRIPT[id]) return; if (st.said[id]) return; st.said[id] = 1; st.events.push({ e: 'say', id }); }
 function scene(st, ids) { ids.forEach(id => { if (!SCRIPT[id] || st.said[id]) return; st.said[id] = 1; if (!st.scene.length) st.sceneT = 0; st.scene.push(id); }); }
 function sceneNext(st, id) { if (!st.scene.length || (id && st.scene[0] !== id)) return; st.scene.shift(); st.sceneT = 0; }
+function sceneSkip(st, id) { if (!st.scene.length || (id && st.scene[0] !== id)) return; st.scene.length = 0; st.sceneT = 0; }   // the whole conversation, not just this line
 const sceneHold = id => 6 + SCRIPT[id][1].length * .09;   // nobody tapped: it moves on by itself, slowly
 function cue(st, lines) { let t = 0; lines.forEach(([dt, id]) => { t += dt; st.cues.push({ t, id }); }); }   // an id is an aside, a list of ids is a scene
 function runCues(st, dt) { for (let i = st.cues.length - 1; i >= 0; i--) { st.cues[i].t -= dt; if (st.cues[i].t <= 0) { const id = st.cues[i].id; st.cues.splice(i, 1); if (Array.isArray(id)) scene(st, id); else say(st, id); } } }
@@ -2639,7 +2640,7 @@ function render(v, now, dt) {
     if (touch.active && steerMode === 'stick') {
       ctx.strokeStyle = `rgba(${col},.28)`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(touch.ax, touch.ay, STICK_R, 0, TAU); ctx.stroke();
       ctx.fillStyle = `rgba(${col},.1)`; ctx.fill();
-      ctx.fillStyle = `rgba(${col},.55)`; ctx.beginPath(); ctx.arc(touch.x, touch.y, 20, 0, TAU); ctx.fill();
+      { const [kx, ky] = stickKnob(); ctx.fillStyle = `rgba(${col},.55)`; ctx.beginPath(); ctx.arc(kx, ky, 20, 0, TAU); ctx.fill(); }
     } else if (touch.active) {
       ctx.strokeStyle = `rgba(${col},0.35)`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 7]); ctx.beginPath(); ctx.moveTo(shipScreen.x, shipScreen.y); ctx.lineTo(touch.x, touch.y); ctx.stroke(); ctx.setLineDash([]);
       ctx.strokeStyle = `rgba(${col},0.9)`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(touch.x, touch.y, st === 0 ? 14 : 10, 0, TAU); ctx.stroke();
@@ -2782,8 +2783,9 @@ function renderCtrl(v, now, dt) {
   // the thumb: the stick is wherever it came down
   if (touch.active && !walking && st >= 0) {
     ctx.strokeStyle = `rgba(${aRgb},.4)`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(touch.ax, touch.ay, STICK_R, 0, TAU); ctx.stroke(); ctx.fillStyle = `rgba(${aRgb},.08)`; ctx.fill();
-    ctx.globalCompositeOperation = 'lighter'; glow(ctx, touch.x, touch.y, 44, aRgb, .22); ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = `rgba(${aRgb},.7)`; ctx.beginPath(); ctx.arc(touch.x, touch.y, 20, 0, TAU); ctx.fill();
+    const [kx, ky] = stickKnob();
+    ctx.globalCompositeOperation = 'lighter'; glow(ctx, kx, ky, 44, aRgb, .22); ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(${aRgb},.7)`; ctx.beginPath(); ctx.arc(kx, ky, 20, 0, TAU); ctx.fill();
   }
 }
 
@@ -2801,10 +2803,11 @@ let ctrlMe = 0, ctrlLobby = null, ctrlClear = -1;
 const isRemote = () => mode === 'guest' || mode === 'ctrl';
 function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
 /* the thumbstick. Wherever a thumb comes down on the sea becomes the centre of a stick, and the drag from there is the push: a little for slow,
-   STICK_R for full. Past that the centre is dragged along, so a thumb never has to find its way back. Nothing has to be reached for and nothing
+   STICK_R for full. The centre stays where the thumb came down until it lifts; lift and put it down again to move the stick. Nothing has to be reached for and nothing
    near the ship is covered: the thumb can live in a bottom corner. A second finger anywhere (or the Dash button, or space) is the dash.
    The older way, where the ship flies toward the finger itself, is still in the menu as Steering: follow finger */
 const STICK_R = 54;
+function stickKnob() { const dx = touch.x - touch.ax, dy = touch.y - touch.ay, d = Math.hypot(dx, dy) || 1, k = Math.min(1, STICK_R / d); return [touch.ax + dx * k, touch.ay + dy * k]; }
 let steerMode = 'stick', dashUntil = 0;
 try { if (localStorage.getItem('ls-steer') === 'point') steerMode = 'point'; } catch (e) {}
 function requestDash() { dashUntil = performance.now() + 220; }
@@ -2820,13 +2823,11 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   if (!touch.active || e.pointerId !== touch.id) return;
   const r = canvas.getBoundingClientRect(); touch.x = e.clientX - r.left; touch.y = e.clientY - r.top;
-  const dx = touch.x - touch.ax, dy = touch.y - touch.ay, d = Math.hypot(dx, dy), lim = STICK_R * 1.2;
-  if (d > lim) { touch.ax = touch.x - dx / d * lim; touch.ay = touch.y - dy / d * lim; }
   e.preventDefault();
 });
 const endTouch = e => { if (e.pointerId === touch.id) { touch.active = false; touch.id = null; } };
 canvas.addEventListener('pointerup', endTouch); canvas.addEventListener('pointercancel', endTouch);
-window.addEventListener('keydown', e => { const k = e.key.toLowerCase(); keys[k] = true; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); if ((k === ' ' || k === 'enter') && running && talk.id) { if (!e.repeat) talkTap(); return; } if ((k === ' ' || k === 'shift') && running && !e.repeat) requestDash(); if (/^[1-4]$/.test(k) && running) requestStation(+k - 1); });
+window.addEventListener('keydown', e => { const k = e.key.toLowerCase(); keys[k] = true; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); if ((k === ' ' || k === 'enter' || k === 'escape') && running && talk.id) { if (!e.repeat) { if (k === 'escape') talkSkip(); else talkTap(); } return; } if ((k === ' ' || k === 'shift') && running && !e.repeat) requestDash(); if (/^[1-4]$/.test(k) && running) requestStation(+k - 1); });
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 // what this player is asking for: x, y the push (length 0 to 1); h a finger or key is down (a light keeps firing where it points); d a dash was asked for
 function myInput() {
@@ -2848,7 +2849,7 @@ function myInput() {
   return { x, y, h, d: performance.now() < dashUntil ? 1 : 0 };
 }
 const forced = [null, null];
-window.__ls = { setInput(i, x, y, h, d) { forced[i] = x === null ? null : { x, y, h: h ? 1 : 0, d: d ? 1 : 0 }; }, get quality() { return quality; }, get terrain() { return terrain; }, level(i) { loadLevel(i); }, boss() { if (state) { state.bossSpawned = true; riseBoss(state); } }, get state() { return state; }, get mode() { return mode; }, station(i, s) { setStation(i, s); }, fit(k, s) { return state && fitGem(state, k, s); }, touch, shipScreen, get save() { return loadSave(); }, get voice() { return voice; }, get net() { return net; }, get audio() { return audio; }, get talk() { return talk; }, talkTap() { return talkTap(); }, scene(ids) { if (state) scene(state, ids); }, say(id) { if (state) { delete state.said[id]; say(state, id); } } };
+window.__ls = { setInput(i, x, y, h, d) { forced[i] = x === null ? null : { x, y, h: h ? 1 : 0, d: d ? 1 : 0 }; }, get quality() { return quality; }, get terrain() { return terrain; }, level(i) { loadLevel(i); }, boss() { if (state) { state.bossSpawned = true; riseBoss(state); } }, get state() { return state; }, get mode() { return mode; }, station(i, s) { setStation(i, s); }, fit(k, s) { return state && fitGem(state, k, s); }, touch, shipScreen, get save() { return loadSave(); }, get voice() { return voice; }, get net() { return net; }, get audio() { return audio; }, get talk() { return talk; }, talkTap() { return talkTap(); }, talkSkip() { talkSkip(); }, scene(ids) { if (state) scene(state, ids); }, say(id) { if (state) { delete state.said[id]; say(state, id); } } };
 
 /* ------------------------------------------------------------------ networking */
 const net = {
@@ -3079,6 +3080,10 @@ function talkTap() {
   if (talk.shown < text.length) { talk.shown = text.length; $('dlg').querySelector('.tx').textContent = text; $('dlg').classList.add('done'); return true; }
   if (isRemote()) { net.send({ t: 'cmd', c: 'talk', id: talk.id }); talk.at = performance.now(); } else if (state) sceneNext(state, talk.id);
   return true;
+}
+function talkSkip() {
+  if (!talk.id || performance.now() - talk.at < 320) return;
+  if (isRemote()) { net.send({ t: 'cmd', c: 'talkskip', id: talk.id }); talk.at = performance.now(); } else if (state) sceneSkip(state, talk.id);
 }
 function dlgReset() { sub.q.length = 0; sub.cur = null; sub.t = 0; $('sub').classList.remove('show'); talk.id = null; $('dlg').classList.remove('show', 'done'); $('stage').classList.remove('talking'); }
 function toast(text, ms = 2200) { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
@@ -3395,6 +3400,7 @@ function onMessage(d, i) {
     else if (d.c === 'resume') { if (tv) ctl.paused[who] = false; else setPartnerPaused(false); }
     else if (d.c === 'ready') ctl.ready[who] = true;
     else if (d.c === 'talk') { if (state) sceneNext(state, String(d.id)); }
+    else if (d.c === 'talkskip') { if (state) sceneSkip(state, String(d.id)); }
     else if (d.c === 'cutnext') cutAdvance();
     else if (d.c === 'cutskip') closeCut(true);
     else if (tv && d.c === 'start') tvStart();
@@ -3575,6 +3581,7 @@ $('btn-tv-begin').onclick = tvBegin;
 $('btn-ctrl-start').onclick = () => { audio.ensure(); net.send({ t: 'cmd', c: 'start' }); };
 $('btn-ctrl-leave').onclick = endGame;
 ['dlg', 'veil'].forEach(id => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.ensure(); talkTap(); }));
+$('btn-talk-skip').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.ensure(); talkSkip(); });
 $('s-cut').addEventListener('pointerdown', e => { if (e.target.closest('#btn-cut-skip')) return; cutTap(); });
 $('btn-cut-skip').onclick = () => { if (!cut) return; if (cut.remote) net.send({ t: 'cmd', c: 'cutskip' }); else closeCut(true); };
 document.querySelectorAll('#rate button').forEach(b => b.addEventListener('pointerdown', e => {

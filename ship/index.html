@@ -105,6 +105,9 @@
   #dlg .more { position: absolute; right: 14px; bottom: 6px; font-family: var(--display); font-size: 10px; font-weight: 700; color: var(--brass); letter-spacing: 2px; text-transform: uppercase; opacity: 0; transition: opacity .3s; }
   #dlg.done .more { opacity: .85; animation: nudge 1.2s ease-in-out infinite; }
   @keyframes nudge { 50% { transform: translateX(3px); } }
+  #btn-talk-skip { position: absolute; left: 4px; bottom: -6px; padding: 14px 16px 12px; background: none; border: 0; color: var(--muted); font-family: var(--display); font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; z-index: 1; }
+  #btn-talk-skip:active { color: var(--text); }
+  body.tv #btn-talk-skip { display: none; }
   /* an aside: one subtitle beside the minimap, no box, nothing to tap */
   #sub { position: absolute; left: 8px; right: 8px; top: 8px; z-index: 6; display: flex; gap: 7px; align-items: flex-start; padding: 5px 9px 6px 6px; border-radius: 10px; background: linear-gradient(90deg, rgba(4,7,10,.62), rgba(4,7,10,.34)); opacity: 0; transform: translateY(-4px); transition: opacity .3s, transform .3s; pointer-events: none; font-family: var(--display); font-size: 13.5px; line-height: 1.3; font-weight: 500; color: var(--text); text-shadow: 0 1px 2px rgba(0,0,0,.9); }
   #sub.show { opacity: 1; transform: none; }
@@ -322,7 +325,7 @@
     <canvas id="c"></canvas>
     <div id="intro"><div class="n"></div><div class="t"></div><div class="h"></div></div>
     <div id="veil"></div>
-    <div id="dlg"><div class="who"></div><div><div class="nm"></div><div class="tx"></div></div><div class="more">tap to go on ▸</div></div>
+    <div id="dlg"><div class="who"></div><div><div class="nm"></div><div class="tx"></div></div><div class="more">tap to go on ▸</div><button id="btn-talk-skip" aria-label="Skip this conversation">Skip</button></div>
     <div id="sub"><div class="who"></div><div><span class="nm"></span><span class="tx"></span></div></div>
     <div id="toast"></div>
     <audio id="voice-out" autoplay playsinline></audio>
@@ -494,9 +497,9 @@
 <script src="../cf.js"></script>
 <script src="peerjs.min.js"></script>
 <script src="qrcode.js"></script>
-<script src="levels.js?v=24"></script>
-<script src="music.js?v=24"></script>
-<script src="cast.js?v=24"></script>
-<script src="game.js?v=24"></script>
+<script src="levels.js?v=25"></script>
+<script src="music.js?v=25"></script>
+<script src="cast.js?v=25"></script>
+<script src="game.js?v=25"></script>
 </body>
 </html>
