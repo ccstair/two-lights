@@ -5,14 +5,17 @@
 'use strict';
 
 /* ------------------------------------------------------------------ constants */
-const CELL = 64, VIEW_W = 9 * CELL;
-const SHIP_R = 30, SHIP_MAX = 260, SHIP_RESP = 3.2;
-const BULLET_SPEED = 560, BULLET_LIFE = 0.95, FIRE_INTERVAL = 0.16, LANTERN_ARC = Math.PI * 1.1;
+/* CELL is the size of one square of a map. It was 64; at 96 every passage and cave is half as wide again for the same ship, so there is room to turn and fight.
+   LAYOUT counts changes to how seas are laid out: a save from an older layout keeps its sea and its gems but starts that sea over */
+const LAYOUT = 2;
+const CELL = 96, CS = CELL / 64, VIEW_W = 640;
+const SHIP_R = 30, SHIP_MAX = 285, SHIP_RESP = 3.2;
+const BULLET_SPEED = 580, BULLET_LIFE = 1.05, FIRE_INTERVAL = 0.16, LANTERN_ARC = Math.PI * 1.1;
 const SHIELD_R = 50, SHIELD_ARC = Math.PI * 0.62, SHIELD_TURN = 4.2;
 const LIGHT_MAX = 5, REGEN_EVERY = 14, INVUL = 1.4;
-const FF_PICK_R = 85, CP_R = 95, WAVE_R = 230, BEACON_R = 24, BEACON_HIT = 0.07;
+const FF_PICK_R = 100, CP_R = 125, WAVE_R = 300, BEACON_R = 24, BEACON_HIT = 0.07;
 const SNAP_MS = 50, INPUT_MS = 33;
-const PEER_PREFIX = 'lantern-ship-v3-';
+const PEER_PREFIX = 'lantern-ship-v4-';
 const SAVE_KEY = 'ls-save-v2', SLOTS = 3, WALL_HURT = 195;
 /* usage counts: anonymous events for Cloudflare Web Analytics (no cookies, no ids, nothing personal: a path like /ev/sea-2/complete/10-15 and nothing else).
    cf.js loads Cloudflare's beacon only on the live Cloudflare site with a token set, and never with Do Not Track or ?nostats; page views come from the beacon
@@ -66,7 +69,7 @@ const COMBOS = {
   phoenix:  { name: 'Phoenix',  pair: 'ember+mire',  at: 'helm',   col: '#ffb46a', rgb: '255,180,106', desc: 'the dash is a fireball, and every shadow it burns through feeds the lantern' },
   caltrops: { name: 'Burr',     pair: 'metal+mire',  at: 'helm',   col: '#9fe0b0', rgb: '159,224,176', desc: 'sticky burrs latch on to shadows and bleed them' },
   comet:    { name: 'Comet',    pair: 'ember+metal', at: 'helm',   col: '#ffd0a0', rgb: '255,208,160', desc: 'the dash leaves a line of burning shrapnel' },
-  net:      { name: 'Web',      pair: 'metal+mire',  at: 'light',  col: '#a8f0d0', rgb: '168,240,208', desc: 'sticky dew webs a corridor and holds shadows fast' },
+  net:      { name: 'Web',      pair: 'metal+mire',  at: 'light',  col: '#a8f0d0', rgb: '168,240,208', desc: 'webs that hold shadows fast and sting them. A held shadow takes nearly double from everything, and snaps its web onto its neighbours when it pops' },
   flare:    { name: 'Lure',     pair: 'ember+mire',  at: 'light',  col: '#ffe08a', rgb: '255,224,138', desc: 'a lantern that draws shadows to it, keeps the dark off, then bursts' },
   flak:     { name: 'Shale',    pair: 'ember+metal', at: 'light',  col: '#ffc8a0', rgb: '255,200,160', desc: 'a bolt that shatters into hot shards' },
 };
@@ -90,7 +93,7 @@ function helmProfile(hg) {
 }
 // seconds between dashes. Three Embers is meant to feel like you can dash whenever you like
 function dashCooldown(hg) { const T = gTier(hg), k = hg ? hg.k : ''; return k === 'ember' ? [3.2, 3.2, 1.8, .5][Math.min(3, T)] : k === 'phoenix' ? (T >= 2 ? 1.1 : 2.2) : (T >= 2 ? 1.6 : 3); }
-const HELM_FEEL = { metal: 'heavy: slow to turn, fast once it is rolling, and it keeps rolling. It drops flint behind', ember: 'snappy, and a flick of the finger dashes. More Embers, less wait between dashes', mire: 'turns on a dime and stops dead; currents barely move it. It leaves a trail of dew' };
+const HELM_FEEL = { metal: 'heavy: slow to turn, fast once it is rolling, and it keeps rolling. It drops flint behind', ember: 'snappy, and it dashes: tap Dash, or a second finger anywhere. More Embers, less wait between dashes', mire: 'turns on a dime and stops dead; currents barely move it. It leaves a trail of dew' };
 const HOLD_MAX = 3, DASH_SPEED = 640, DASH_T = .32, WALK_T = .5;
 const CREW_COLORS = ['#ffb347', '#5fe3d9'];
 const STATIONS = ['Helm', 'Front light', 'Back light', 'Shield'];
@@ -112,7 +115,7 @@ const ETYPES = {
   mine:    { r: 11, hp: 1,  speed: 0 },
 };
 const STATIC = { lurker: 1, boss: 1, barnacle: 1, husk: 1, carapace: 1, siphon: 1, brood: 1, whirl: 1 };
-const CUR_SPEED = 150, CUR_DIRS = { '<': [-1, 0], '>': [1, 0], '^': [0, -1], '_': [0, 1] };
+const CUR_SPEED = 200, CUR_DIRS = { '<': [-1, 0], '>': [1, 0], '^': [0, -1], '_': [0, 1] };
 const STATIC_CH = { k: 'barnacle', K: 'barnacle', C: 'carapace', Q: 'siphon', H: 'brood', W: 'whirl' };
 const LEVELS = window.LEVELS;
 
@@ -214,7 +217,7 @@ function newState(idx, keepCrew, keep) {
     ff: lv.fireflies.map((f, i) => ({ id: i, x: f.x, y: f.y, st: 0, ph: Math.random() * TAU, by: -1, heart: !!f.heart })).concat(lv.cages.map((c, i) => ({ id: 100 + i, x: c.x, y: c.y, st: 3, ph: Math.random() * TAU, by: -1, cage: i }))),
     cages: lv.cages.map(() => ({ hp: 6, open: false })), moss: lv.moss.map(() => 0), spores: lv.spores.map(() => false),
     cps: lv.checkpoints.map(() => false), cp: { x: lv.start.x, y: lv.start.y },
-    waves: lv.waves.map(() => false), beacon: lv.beacons.map(() => 0), doorOpen: Object.fromEntries(DOOR_GROUPS.map(g => [g, false])),
+    waves: lv.waves.map(() => false), beacon: lv.beacons.map(() => 0), latch: {}, doorOpen: Object.fromEntries(DOOR_GROUPS.map(g => [g, false])),
     bossSpawned: false, bossDead: !lv.boss, arena: null, arenaClosed: false, nestOpen: false, dim: lv.dim, dark1: false, said: {}, cues: [],
     ambientT: 8, shake: 0, hurtT: 0, events: [],
     stats: { hurt: 0, dark: 0, swaps: 0, kills: 0, dashes: 0, time: 0 }, log: keep.log ? JSON.parse(JSON.stringify(keep.log)) : {},
@@ -223,7 +226,7 @@ function newState(idx, keepCrew, keep) {
   cueStory(st, 'start');
   lv.lurkers.forEach(l => { const e = spawnEnemy(st, 'lurker', l.x, l.y); e.mode = 'hide'; e.cool = 1; });
   lv.statics.forEach(sd => { const e = spawnEnemy(st, sd.type, sd.x, sd.y); e.husky = !!sd.husky; e.mode = sd.type === 'carapace' || sd.type === 'brood' ? 'sleep' : sd.type === 'siphon' ? 'closed' : ''; e.cool = sd.type === 'siphon' ? 4 : rnd(1, 2); e.face = -Math.PI / 2; });
-  if (keep.resume && keep.resume.idx === idx) {
+  if (keep.resume && keep.resume.idx === idx && keep.resume.lay === LAYOUT) {
     const r = keep.resume;
     (r.cps || []).forEach((b, i) => { if (b && lv.checkpoints[i]) { st.cps[i] = true; st.cp = { x: lv.checkpoints[i].x, y: lv.checkpoints[i].y }; } });
     st.ship.x = st.cp.x; st.ship.y = st.cp.y;
@@ -231,6 +234,7 @@ function newState(idx, keepCrew, keep) {
     (r.waves || []).forEach((b, i) => { if (b) st.waves[i] = true; });
     (r.beacon || []).forEach((v, i) => { if (i < st.beacon.length) st.beacon[i] = v; });
     if (r.doorOpen) st.doorOpen = Object.assign(st.doorOpen, r.doorOpen);
+    if (r.latch) st.latch = Object.assign({}, r.latch);
     (r.gemTaken || []).forEach((b, i) => { if (b) st.gemTaken[i] = true; });
     (r.cages || []).forEach((b, i) => { if (b && st.cages[i]) { st.cages[i].open = true; st.cages[i].hp = 0; const f = st.ff.find(z => z.cage === i); if (f && f.st === 3) f.st = 0; } });
   }
@@ -239,8 +243,8 @@ function newState(idx, keepCrew, keep) {
 function shieldArc(st) {
   const g = st.gems[3];
   if (!g || (g.k !== 'mire' && g.k !== 'gut')) return SHIELD_ARC;
-  const base = Math.min(SHIELD_ARC * 1.1, SHIELD_ARC * (.38 + .12 * (gTier(g) - 1)) + st.ship.mass * SHIELD_ARC * .45);
-  const pod = st.ship.pod; return base * (1 - .55 * (pod ? pod.len : 0));
+  const base = Math.min(SHIELD_ARC * 1.3, SHIELD_ARC * (.82 + .1 * (gTier(g) - 1)) + st.ship.mass * SHIELD_ARC * .4);
+  const pod = st.ship.pod; return base * (1 - .25 * (pod ? pod.len : 0));
 }
 function podReach(st) { const g = st.gems[3]; return g ? 80 + 30 * gTier(g) + st.ship.mass * 50 : 0; }
 // a gem that comes back out of a station goes to the hold, or into the water beside the ship if the hold is full
@@ -289,11 +293,12 @@ function unfitGem(st, s, k) {
 function igniteSlime(st, sl, ct) { if (!sl.nap || sl.lit) return; sl.lit = true; sl.life = sl.life0 = 1.5 + .2 * (ct || 1); sl.dps = 4 + 2 * (ct || 1); sl.spread = .09; sl.r = sl.r * 1.3; st.events.push({ e: 'ignite', x: sl.x, y: sl.y }); }
 function igniteNear(st, x, y, extra, ct) { for (const sl of st.slime) if (sl.nap && !sl.lit && dist(sl.x, sl.y, x, y) < sl.r + (extra || 0)) igniteSlime(st, sl, ct); }
 function damageEnemy(st, e, dmg, x, y) {
-  if (e.mode === 'hide' || e.hp <= 0 || e.heart || e.lurk) return;   // nothing hurts an open heart, or a guardian still sunk in the nest
+  if (e.mode === 'hide' || e.hp <= 0 || e.heart || e.lurk || e.sink > .5) return;   // nothing hurts an open heart, a guardian still sunk in the nest, or one gone under
   if ((e.type === 'carapace' || e.variant === 'king') && e.crack <= 0) dmg *= .12;          // armoured until a blocked charge cracks it
   if ((e.type === 'siphon' || e.variant === 'mother') && e.mode !== 'open') dmg *= .25;       // tough while the maw is shut
   if (e.type === 'spore' && e.mode === 'bloom') return;            // too late once it has bloomed
   if (e.type === 'boss' && e.exposed > 0) dmg *= 3;
+  if (e.stuck > 0) dmg *= e.type === 'boss' ? 1.25 : 1.8;                         // wrapped in web: everything bites deeper
   if (e.type === 'boss' && e.roar > 0) dmg *= .1;                                 // roaring: nothing much gets through
   e.hp -= dmg; e.flash = .14;
   if (e.type === 'magpie' && e.mode !== 'flee') { e.mode = 'flee'; e.fleeT = 1.2; }
@@ -305,12 +310,24 @@ function spawnEnemy(st, type, x, y) {
   const e = { id: st.nextId++, type, x, y, vx: 0, vy: 0, hp: t.hp, r: t.r, flash: 0, stun: 0, t: Math.random() * TAU, cool: rnd(1, 2.5), wob: Math.random() * TAU, sx: x, sy: y, mode: '', mouth: 0, slow: 0, burn: 0, eng: 0, crack: 0, face: 0, v: 0, exposed: 0 };
   st.enemies.push(e); return e;
 }
+// somewhere for a guardian to come back up: near the ship, clear of the bark, in sight of it, inside the ring
+function bossSpot(st, e, ang, R) {
+  const sh = st.ship, A = st.arena && st.arenaClosed ? st.arena : null, q = e.r * .8;
+  for (let k = 0; k < 16; k++) {
+    const a = ang + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .42, rr = R * (k < 9 ? 1 : .72), x = sh.x + Math.cos(a) * rr, y = sh.y + Math.sin(a) * rr;
+    if (A && dist(x, y, A.x, A.y) > A.r - e.r) continue;
+    if (solidAt(st, x, y) || solidAt(st, x + q, y) || solidAt(st, x - q, y) || solidAt(st, x, y + q) || solidAt(st, x, y - q)) continue;
+    if (!los(st, x, y, sh.x, sh.y)) continue;
+    return [x, y];
+  }
+  return null;
+}
 function spawnRing(st, type, n, delay) { for (let i = 0; i < n; i++) st.queue.push({ type, t: delay * i }); }
 // the guardian rises at the nest and waits there, half-sunk and untouchable, until the ship comes into the ring
 function riseBoss(st) {
   const { lv } = st, kind = lv.bossKind, D = BOSS_DEF[kind];
   const e = spawnEnemy(st, 'boss', lv.boss.x, lv.boss.y); e.variant = kind; e.r = D.r; e.hp = D.hp; e.lurk = true; e.phase = 1; if (kind === 'mother') { e.mode = 'closed'; e.cool = 3; }
-  st.arena = { x: lv.boss.x, y: lv.boss.y - 60, r: 560, ex: lv.boss.x, ey: lv.boss.y + 700 }; st.arenaClosed = false;
+  st.arena = { x: lv.boss.x, y: lv.boss.y - 90, r: 720, ex: lv.boss.x, ey: lv.boss.y + 900 }; st.arenaClosed = false;
   return e;
 }
 function pickSpawnPoint(st, minD = 500, maxD = 820) {
@@ -380,8 +397,9 @@ const SCRIPT = {
   w2c: ['wren', "Did you hear that?"], w2d: ['keeper', "I heard it. It wants you frightened. Fly anyway."], w2e: ['pip', "I wasn't frightened. That was a brave noise."],
   f2: ['pip', "Got one. She says the big one down here has a shell like a mountain and a temper like a wasp."],
   all2: ['keeper', "That's all of them. The Shell King waits at the nest, and bolts won't hurt him. This fight belongs to the shield."],
-  boss_king: ['keeper', "Armour front and back. Let him charge, block it with the shield, then shoot the crack."],
+  boss_king: ['keeper', "Armour front and back. Let him charge, block it with the shield, then shoot the crack. And if he digs, move."],
   king_crack: ['pip', "The shell split! Lights, now!"],
+  king_burrow: ['pip', "He's gone under! Helm, don't sit still!"],
   kingp2: ['pip', "He's calling hunters! Helm, stay off the bark. Shield, hold!"],
   dead_king: ['keeper', "The shell's open and he's blinking at you. That took both of you."], dead_king2: ['robin', "Everything does."],
   // Sea 3: Undertow
@@ -479,39 +497,41 @@ function step(st, inputs, dt) {
   st.crew.forEach((cm, i) => {
     cm.travel = Math.max(0, cm.travel - dt);
     if (cm.st < 0 || cm.travel > 0) return;
-    const inp = inputs[i] || { x: 0, y: 0 }, mag = Math.hypot(inp.x, inp.y);
+    const inp = inputs[i] || ZERO, mag = Math.min(1, Math.hypot(inp.x, inp.y));
     if (cm.st === 0) {
       const hg = st.gems[0], hT = gTier(hg), dasher = hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix'), P = helmProfile(hg);
       if (mag > .02) {
         helmHeld = true;
         const top = SHIP_MAX * P.top;
-        const want = Math.min(1, mag) * top, ux = inp.x / mag, uy = inp.y / mag;
+        const want = mag * top, m0 = Math.hypot(inp.x, inp.y), ux = inp.x / m0, uy = inp.y / m0;
         const k = Math.min(1, dt * P.resp);
         if (ship.dash <= 0) { ship.vx = lerp(ship.vx, ux * want, k); ship.vy = lerp(ship.vy, uy * want, k); }
-        if (dasher && mag > 1.18 && ship.dashCool <= 0 && ship.dash <= 0) {
-          ship.dash = DASH_T; ship.dashCool = dashCooldown(hg); ship.vx = ux * DASH_SPEED; ship.vy = uy * DASH_SPEED; ship.inv = Math.max(ship.inv, DASH_T + .1);
-          st.stats.dashes++; st.events.push({ e: 'dash', x: ship.x, y: ship.y });
-        }
+      }
+      // the dash: asked for with a tap of its own, in the direction of the push (or dead ahead with the stick at rest). Never by reaching
+      if (dasher && inp.d && ship.dashCool <= 0 && ship.dash <= 0) {
+        const m0 = Math.hypot(inp.x, inp.y), ux = mag > .2 ? inp.x / m0 : Math.cos(ship.a), uy = mag > .2 ? inp.y / m0 : Math.sin(ship.a);
+        ship.dash = DASH_T; ship.dashCool = dashCooldown(hg); ship.vx = ux * DASH_SPEED; ship.vy = uy * DASH_SPEED; ship.inv = Math.max(ship.inv, DASH_T + .1);
+        st.stats.dashes++; st.events.push({ e: 'dash', x: ship.x, y: ship.y });
       }
     } else if (cm.st === 1 || cm.st === 2) {
       const L = ship.lan[cm.st - 1];
-      if (mag > .15) {
+      if (mag > .15 || inp.h) {
         const centre = cm.st === 1 ? ship.a : ship.a + Math.PI;
-        let want = Math.atan2(inp.y, inp.x);
+        let want = mag > .15 ? Math.atan2(inp.y, inp.x) : L.a;
         const off = adiff(want, centre);
         if (Math.abs(off) > LANTERN_ARC / 2) want = centre + Math.sign(off) * LANTERN_ARC / 2;
         L.a = lerpAngle(L.a, want, Math.min(1, dt * 14));
         L.cool -= dt;
         if (L.cool <= 0) {
           const g = st.gems[cm.st], k = g ? g.k : '', tier = gTier(g);
-          L.cool = k === 'metal' ? .24 : k === 'ember' ? .44 : k === 'mire' ? .2 : k === 'net' ? .3 : k === 'flare' ? .9 : k === 'flak' ? .5 : FIRE_INTERVAL;
+          L.cool = k === 'metal' ? .24 : k === 'ember' ? .44 : k === 'mire' ? .17 : k === 'net' ? .22 : k === 'flare' ? .75 : k === 'flak' ? .5 : FIRE_INTERVAL;
           const [sx, sy] = ST_POS[cm.st], ca = Math.cos(ship.a), sa = Math.sin(ship.a);
           const bx = ship.x + sx * ca - sy * sa, by = ship.y + sx * sa + sy * ca;
           const shot = (a, sp, life, extra) => st.bullets.push(Object.assign({ id: st.nextId++, x: bx, y: by, vx: Math.cos(a) * sp + ship.vx * .3, vy: Math.sin(a) * sp + ship.vy * .3, life, a, k, tier, dmg: 1 }, extra));
           if (k === 'metal') { const n = 3 + tier; for (let i = 0; i < n; i++) shot(L.a + (i - (n - 1) / 2) * .17 + rnd(-.04, .04), 430, .28 + .05 * tier); }
           else if (k === 'ember') shot(L.a, 390, 1.0, { dmg: 2 });
           else if (k === 'mire') shot(L.a, 390, .9);
-          else if (k === 'net') shot(L.a + rnd(-.08, .08), 330, .85, { dmg: .3 });
+          else if (k === 'net') shot(L.a + rnd(-.06, .06), 380, .85, { dmg: .8 });
           else if (k === 'flare') shot(L.a, 260, 1.5, { dmg: 1 });
           else if (k === 'flak') shot(L.a, 390, 1.0, { dmg: 1.5 });
           else shot(L.a, BULLET_SPEED, BULLET_LIFE);
@@ -582,7 +602,7 @@ function step(st, inputs, dt) {
     }
     let used = false;
     for (const e of st.enemies) {
-      if (e.mode === 'hide') continue;
+      if (e.mode === 'hide' || e.sink > .5) continue;
       if (dist(b.x, b.y, e.x, e.y) < e.r + (b.k === 'ember' ? 16 : (b.k === 'flak' || b.k === 'flare') ? 14 : b.k === 'net' ? 10 : 5)) {
         if ((e.type === 'carapace' || e.variant === 'king') && e.crack <= 0) {
           const behind = (b.vx * Math.cos(e.face) + b.vy * Math.sin(e.face)) / (Math.hypot(b.vx, b.vy) || 1) > .55;
@@ -591,7 +611,7 @@ function step(st, inputs, dt) {
         }
         damageEnemy(st, e, b.dmg || 1, b.x, b.y); e.vx += b.vx * .08; e.vy += b.vy * .08;
         if (b.k === 'ember') burst(st, b.x, b.y, 70 + 22 * b.tier, 2, e);
-        else if (b.k === 'net') { addWeb(st, e.x, e.y, b.tier); e.stuck = Math.max(e.stuck || 0, .4); }
+        else if (b.k === 'net') { addWeb(st, e.x, e.y, b.tier); e.stuck = Math.max(e.stuck || 0, e.type === 'boss' ? .25 : .9); e.webT = b.tier; }
         else if (b.k === 'flare') { if (e.type === 'boss' || e.type === 'carapace' || e.type === 'siphon' || e.type === 'whirl') addTorch(st, b.x, b.y, b.tier); else { e.flare = 3.5 + b.tier; e.flareCt = b.tier; st.events.push({ e: 'lantern', x: e.x, y: e.y }); } }
         else if (b.k === 'flak') { flakShards(st, b, b.x, b.y); e.burn = Math.max(e.burn, 1); }
         else if (b.k === 'mire') { const R = 100 + 30 * b.tier; st.enemies.forEach(o => { if (o !== e && o.mode !== 'hide' && dist(o.x, o.y, e.x, e.y) < R) { o.slow = Math.max(o.slow, 2.2); if (b.tier >= 3) damageEnemy(st, o, 1); } }); e.slow = Math.max(e.slow, 2.5 + .5 * b.tier); st.events.push({ e: 'glob', x: b.x, y: b.y, r: R }); }
@@ -652,9 +672,9 @@ function step(st, inputs, dt) {
     st.enemies.forEach(e => {
       if (e.mode === 'hide' || e.eng > 0 || !(e.type === 'wisp' || e.type === 'hunter' || e.type === 'spitter' || e.type === 'magpie' || e.type === 'lurker' || e.type === 'brood')) return;
       for (let a = 0; a < W.length; a++) {
-        if (dist(W[a].x, W[a].y, e.x, e.y) < 30 + e.r * .5) { e.stuck = .2; W[a].life -= dt * 1.5; break; }
+        if (dist(W[a].x, W[a].y, e.x, e.y) < 30 + e.r * .5) { e.stuck = Math.max(e.stuck || 0, .2); e.webT = W[a].ct; W[a].life -= dt * 1.5; break; }
         let held = false;
-        for (let b = a + 1; b < W.length; b++) { if (dist(W[a].x, W[a].y, W[b].x, W[b].y) > 130) continue; if (segD(e.x, e.y, W[a].x, W[a].y, W[b].x, W[b].y) < 10 + e.r * .5) { e.stuck = .2; W[a].life -= dt * .8; W[b].life -= dt * .8; held = true; break; } }
+        for (let b = a + 1; b < W.length; b++) { if (dist(W[a].x, W[a].y, W[b].x, W[b].y) > 130) continue; if (segD(e.x, e.y, W[a].x, W[a].y, W[b].x, W[b].y) < 10 + e.r * .5) { e.stuck = Math.max(e.stuck || 0, .2); e.webT = W[a].ct; W[a].life -= dt * .8; W[b].life -= dt * .8; held = true; break; } }
         if (held) break;
       }
     });
@@ -716,6 +736,8 @@ function step(st, inputs, dt) {
       st.events.push({ e: 'heart', x: e.x, y: e.y }); cueStory(st, 'heart'); continue;
     }
     if (e.hp <= 0) {
+      // a shadow that dies in a web snaps it: the strands whip onto everything close by
+      if (e.stuck > 0 && !e.faded && e.type !== 'boss') { st.events.push({ e: 'web', x: e.x, y: e.y }); for (const o of st.enemies) { if (o === e || o.hp <= 0 || o.mode === 'hide' || o.type === 'boss' || dist(o.x, o.y, e.x, e.y) > 130 + o.r) continue; o.stuck = Math.max(o.stuck || 0, 1.1); o.webT = e.webT || 1; damageEnemy(st, o, 1); } }
       if (!e.faded) st.events.push({ e: 'pop', x: e.x, y: e.y, big: e.type === 'boss' || e.type === 'spitter' || e.type === 'lurker' || e.type === 'carapace' || e.type === 'siphon' || e.type === 'brood' || e.type === 'mine' });
       st.ff.forEach(f => { if (f.st === 2 && f.by === e.id) { f.st = 0; f.x = e.x; f.y = e.y; f.by = -1; } });
       if (!e.faded && e.type !== 'mine' && e.type !== 'husk') st.stats.kills++;
@@ -738,6 +760,19 @@ function step(st, inputs, dt) {
     if (e.mode !== 'hide' && e.type !== 'boss') for (const sl of st.slime) { const f = sl.life / sl.life0; if (dist(sl.x, sl.y, e.x, e.y) < sl.r * (.5 + .5 * f) + e.r * .5) { e.hp -= sl.dps * (sl.lit || sl.hot ? 1 : f) * dt; e.slow = Math.max(e.slow, .2); if (sl.lit || sl.hot) e.burn = Math.max(e.burn, 1); break; } }
     const dx = ship.x - e.x, dy = ship.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
     let tx = 0, ty = 0, speed = T.speed, lock = false;
+    /* a guardian that cannot get at the ship does something about it. Out of sight for a few seconds, pushing at the bark and getting nowhere,
+       or left far behind: the Shell King goes under the ground and comes up at the ship; the others melt into the dark and step out of it close by */
+    if (e.type === 'boss' && !e.lurk && !e.heart && e.variant !== 'mother' && e.mode !== 'flee' && !(e.roar > 0)) {
+      e.blind = los(st, e.x, e.y, ship.x, ship.y) ? Math.max(0, (e.blind || 0) - dt * 2) : (e.blind || 0) + dt;
+      e.farT = d > 640 ? (e.farT || 0) + dt : 0;
+      e.chk = (e.chk || 0) + dt;
+      if (e.chk >= 1.5) { e.jam = !e.mode && d > 400 && dist(e.x, e.y, e.jx === undefined ? e.x + 99 : e.jx, e.jy === undefined ? e.y : e.jy) < 26 ? (e.jam || 0) + 1 : 0; e.jx = e.x; e.jy = e.y; e.chk = 0; }
+      if (!e.mode && e.stun <= 0 && (e.blind > 2.4 || e.jam >= 2 || e.farT > 2.5)) {
+        e.blind = 0; e.jam = 0; e.farT = 0;
+        if (e.variant === 'king') { e.mode = 'sink'; e.sink = 0; e.last = 'sink'; }
+        else { e.mode = 'blink'; e.lungeT = 1; e.blinked = false; }
+      }
+    }
     if (e.eng > 0) {
       // being digested by the flytrap
       e.eng += dt / (.6 - .12 * (sgt - 1)); e.stun = .2;
@@ -844,31 +879,103 @@ function step(st, inputs, dt) {
         if (e.heartT >= 3.5) e.hp = 0;
       } else if (e.type === 'boss' && (e.roar > 0 || bossPhase(st, e))) {
         e.roar = Math.max(0, e.roar - dt); tx = ty = 0; lock = true; e.mouth = .6;
+      } else if (e.type === 'boss' && e.mode === 'blink') {
+        // gone into the dark, and out of it again somewhere better
+        tx = ty = 0; lock = true; e.tele = 0; e.lungeT -= dt;
+        if (e.lungeT > .5) e.sink = Math.min(1, (e.sink || 0) + dt * 2.6);
+        else {
+          if (!e.blinked) { e.blinked = true; const p = bossSpot(st, e, unsh, e.variant === 'queen' ? 300 : 230); if (p) { e.x = p[0]; e.y = p[1]; } e.vx = e.vy = 0; st.events.push({ e: 'blink', x: e.x, y: e.y }); }
+          e.sink = Math.max(0, (e.sink || 0) - dt * 2.6);
+        }
+        if (e.lungeT <= 0) { e.mode = ''; e.sink = 0; e.cool = Math.max(e.cool, .9); }
       } else if (e.type === 'boss' && e.variant === 'queen') {
-        // the Hollow Mother: hangs back on the open side, lays goo that bursts into wisps, calls her brood
+        // the Hollow Mother: hangs back on the open side, lays goo that bursts into wisps, calls her brood. She will not sit in a beam: stung
+        // enough she darts aside. Wounded, every third spit is a swoop straight through the ship instead (block it and she reels, wide open)
         const P2 = e.hp < BOSS_DEF.queen.hp / 2;
+        if (e.mode === 'stun') { tx = ty = 0; e.tele = 0; e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = ''; e.cool = 1.6; } }
+        else if (e.mode === 'windup') { tx = ty = 0; e.tele = 1; e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = 'charge'; e.lungeT = .8; e.dvx = ux; e.dvy = uy; e.tele = 0; st.events.push({ e: 'lunge', x: e.x, y: e.y }); } }
+        else if (e.mode === 'charge') { tx = e.dvx; ty = e.dvy; speed = 430; lock = true; e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = ''; e.cool = 1.4; } }
+        else if (e.mode === 'dart') { tx = e.dvx; ty = e.dvy; speed = 360; lock = true; e.lungeT -= dt; if (e.lungeT <= 0) e.mode = ''; }
+        else {
         const want = unsh + Math.sin(e.wob * .6) * 1.1, px = ship.x + Math.cos(want) * 300, py = ship.y + Math.sin(want) * 300;
         const s = seek(st, e, px, py), pd = dist(e.x, e.y, px, py); tx = s.x * Math.min(1, pd / 80); ty = s.y * Math.min(1, pd / 80); speed = P2 ? 95 : 70;
+        e.dartC = Math.max(0, (e.dartC || 0) - dt); e.hpT = (e.hpT || 0) + dt; if (e.hpMark === undefined || e.hpT > 1.2) { e.hpT = 0; e.hpMark = e.hp; }
+        if (e.hpMark - e.hp > 5 && e.dartC <= 0) { const sg = Math.random() < .5 ? 1 : -1; e.mode = 'dart'; e.lungeT = .42; e.dvx = -uy * sg; e.dvy = ux * sg; e.dartC = 3.2; e.hpMark = e.hp; st.events.push({ e: 'dive', x: e.x, y: e.y }); }
         e.cool -= dt; e.tele = d < 700 && e.cool > 0 && e.cool < .6 ? 1 - e.cool / .6 : 0;
-        if (e.cool <= 0 && d < 700) {
+        if (e.cool <= 0 && d < 700 && !e.mode) {
+          e.n = (e.n || 0) + 1;
+          if (P2 && e.n % 3 === 0 && d < 520) { e.mode = 'windup'; e.lungeT = .9; e.cool = 1; st.events.push({ e: 'rear', x: e.x, y: e.y }); }
+          else {
           e.cool = P2 ? 1.7 : 2.4; e.mouth = .5;
           const n = P2 ? 2 : 1; for (let k = 0; k < n; k++) { const a = Math.atan2(uy, ux) + (k - (n - 1) / 2) * .5; st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, life: 4, goo: true }); }
           st.events.push({ e: 'spit', x: e.x, y: e.y });
           const brood = st.enemies.filter(z => z.type === 'wisp' || z.type === 'hunter').length;
           if (brood < (P2 ? 7 : 5)) { const kind = P2 && Math.random() < .5 ? 'hunter' : 'wisp'; const a = Math.random() * TAU; spawnEnemy(st, kind, e.x + Math.cos(a) * (e.r + 30), e.y + Math.sin(a) * (e.r + 30)); }
+          }
+        }
         }
         if (P2) say(st, 'queenp2');
       } else if (e.type === 'boss' && e.variant === 'king') {
-        // the Shell King: armoured all round; stalks, rears, charges. Only a blocked charge cracks him open
+        /* the Shell King: armoured all round. He prowls a ring round the ship instead of walking at it, and has four moves, never the same twice running:
+           a charge (block it and the shell cracks); a scuttle sideways and a charge from the new angle; a burrow that comes up under the ship
+           (get clear and he lands on his back, cracked); and thrown clods when the ship keeps its distance. Run him head-first into the bark and that cracks him too */
         const P2 = e.hp < BOSS_DEF.king.hp / 2;
-        e.crack = Math.max(0, e.crack - dt);
-        if (e.mode === 'stunned') { tx = ty = 0; e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = ''; e.cool = P2 ? 1.2 : 2.2; } }
-        else if (e.mode === 'windup') { tx = ty = 0; e.face = Math.atan2(uy, ux); e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = 'charge'; e.lungeT = .85; e.dvx = ux; e.dvy = uy; st.events.push({ e: 'lunge', x: e.x, y: e.y }); } }
-        else if (e.mode === 'charge') { tx = e.dvx; ty = e.dvy; speed = 540; lock = true; e.face = Math.atan2(ty, tx); e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = ''; e.cool = P2 && !e.v ? .4 : 2.6; e.v = P2 && !e.v ? 1 : 0; } }
+        e.crack = Math.max(0, e.crack - dt); e.tele = 0;
+        if (!e.dir) e.dir = e.id % 2 ? 1 : -1;
+        if (e.mode === 'stun') e.mode = 'stunned';
+        if (e.mode === 'stunned') { tx = ty = 0; e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = ''; e.cool = P2 ? 1 : 1.7; } }
+        else if (e.mode === 'windup') {
+          tx = ty = 0; e.face = Math.atan2(uy, ux); e.lungeT -= dt;
+          if (e.lungeT <= 0) { const lx = ship.x + ship.vx * .22 - e.x, ly = ship.y + ship.vy * .22 - e.y, lm = Math.hypot(lx, ly) || 1; e.mode = 'charge'; e.lungeT = .85; e.dvx = lx / lm; e.dvy = ly / lm; st.events.push({ e: 'lunge', x: e.x, y: e.y }); }
+        }
+        else if (e.mode === 'charge') { tx = e.dvx; ty = e.dvy; speed = 540; lock = true; e.face = Math.atan2(ty, tx); e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = ''; e.cool = P2 && !e.v ? .4 : 1.8; e.v = P2 && !e.v ? 1 : 0; if (e.v) e.last = ''; } }
+        else if (e.mode === 'skitter') { tx = -uy * e.dir; ty = ux * e.dir; speed = 430; lock = true; e.face = Math.atan2(uy, ux); e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = 'windup'; e.lungeT = P2 ? .5 : .65; st.events.push({ e: 'rear', x: e.x, y: e.y }); } }
+        else if (e.mode === 'throw') {
+          tx = ty = 0; e.face = Math.atan2(uy, ux); e.lungeT -= dt; e.tele = clamp(1 - e.lungeT / .55, 0, 1);
+          if (e.lungeT <= 0) {
+            const lt = Math.min(.8, d / 240 * .6), base = Math.atan2(ship.y + ship.vy * lt - e.y, ship.x + ship.vx * lt - e.x), n = P2 ? 2 : 1;
+            for (let k = -n; k <= n; k++) { const a = base + k * .22; st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * 240, vy: Math.sin(a) * 240, life: 3.6 }); }
+            e.mouth = .5; st.events.push({ e: 'spit', x: e.x, y: e.y }); e.mode = ''; e.cool = P2 ? 1 : 1.5;
+          }
+        }
+        else if (e.mode === 'sink') { tx = ty = 0; lock = true; e.sink = Math.min(1, (e.sink || 0) + dt * 2.6); if (e.sink >= 1) { e.mode = 'burrow'; e.lungeT = P2 ? 1.7 : 2.3; st.events.push({ e: 'burrow', x: e.x, y: e.y }); say(st, 'king_burrow'); } }
+        else if (e.mode === 'burrow') {
+          // under the ground and after the ship; nothing touches him. The mound shows where he is
+          tx = ty = 0; lock = true; e.sink = 1; e.vx = e.vy = 0; e.lungeT -= dt;
+          const sp = Math.min(d, (P2 ? 335 : 290) * dt); e.x += ux * sp; e.y += uy * sp;
+          const q = e.r * .7, free = !(solidAt(st, e.x, e.y) || solidAt(st, e.x + q, e.y) || solidAt(st, e.x - q, e.y) || solidAt(st, e.x, e.y + q) || solidAt(st, e.x, e.y - q));
+          if ((d < 44 || e.lungeT <= 0) && (free || e.lungeT < -1)) { e.aimed = d < 130; e.mode = 'rumble'; e.lungeT = P2 ? .75 : .9; st.events.push({ e: 'rumble', x: e.x, y: e.y }); }
+        }
+        else if (e.mode === 'rumble') {
+          tx = ty = 0; lock = true; e.sink = 1; e.vx = e.vy = 0; e.lungeT -= dt;
+          if (e.lungeT <= 0) {
+            e.sink = 0; st.shake = Math.max(st.shake, .7); st.events.push({ e: 'erupt', x: e.x, y: e.y }); e.face = Math.atan2(uy, ux);
+            if (d < 112) { hurtShip(st, -ux, -uy, 380); e.mode = ''; e.cool = 1.5; }
+            else if (e.aimed) { e.mode = 'stunned'; e.lungeT = 2.5; e.crack = 4; st.events.push({ e: 'crack', x: e.x, y: e.y }); say(st, 'king_crack', true); }
+            else { e.mode = ''; e.cool = .8; }
+          }
+        }
         else {
-          const s = seek(st, e, ship.x, ship.y); const pd = Math.max(0, d - 230); tx = s.x * Math.min(1, pd / 100); ty = s.y * Math.min(1, pd / 100); speed = 120; e.face = Math.atan2(uy, ux);
+          // the prowl: round the ship on a ring, closing or backing off to hold it; the other way round now and then, and whenever the bark is in the way
+          const ringR = P2 ? 215 : 255, rad = clamp((d - ringR) / 110, -1, 1);
+          let px = ux * rad - uy * e.dir * .9, py = uy * rad + ux * e.dir * .9; const pm = Math.hypot(px, py) || 1; px /= pm; py /= pm;
+          if (solidAt(st, e.x + px * (e.r + 34), e.y + py * (e.r + 34))) { e.dir = -e.dir; e.turn = rnd(1.5, 3); const s2 = seek(st, e, ship.x, ship.y); px = s2.x; py = s2.y; }
+          e.turn = (e.turn === undefined ? rnd(2, 4) : e.turn) - dt; if (e.turn <= 0) { e.dir = -e.dir; e.turn = rnd(1.8, 4); }
+          tx = px; ty = py; speed = P2 ? 180 : 150; e.face = Math.atan2(uy, ux); e.sink = 0;
           e.cool -= dt;
-          if (e.cool <= 0 && d < 420) { e.mode = 'windup'; e.lungeT = P2 ? .7 : 1; st.events.push({ e: 'rear', x: e.x, y: e.y }); if (P2 && st.enemies.filter(z => z.type === 'hunter').length < 3) spawnRing(st, 'hunter', 2, .4); }
+          if (e.cool <= 0) {
+            let pick;
+            if (e.v) pick = 'windup';                                       // the second charge of a pair
+            else if (d > 520) pick = 'sink';
+            else if (d > 370) pick = e.last === 'throw' ? 'sink' : 'throw';
+            else if (!e.n) pick = 'windup';                                 // the first is always the plain charge: it teaches the fight
+            else { const o = ['windup', 'skitter', 'sink'].filter(m => m !== e.last); pick = o[Math.floor(Math.random() * o.length)]; }
+            e.last = pick; e.n = (e.n || 0) + 1; e.mode = pick;
+            if (pick === 'windup') { e.lungeT = P2 ? .7 : 1; st.events.push({ e: 'rear', x: e.x, y: e.y }); if (P2 && st.enemies.filter(z => z.type === 'hunter').length < 3) spawnRing(st, 'hunter', 2, .4); }
+            else if (pick === 'skitter') { e.lungeT = .4; e.dir = Math.random() < .5 ? 1 : -1; st.events.push({ e: 'dive', x: e.x, y: e.y }); }
+            else if (pick === 'sink') { e.sink = 0; e.stun = 0; }
+            else e.lungeT = .55;
+          }
         }
         if (P2) say(st, 'kingp2');
       } else if (e.type === 'boss' && e.variant === 'mother') {
@@ -879,10 +986,12 @@ function step(st, inputs, dt) {
         if (e.mode === 'closed') { e.v = Math.max(0, (e.v || 0) - dt * 2); if (e.cool <= 0 && d < 900) { e.mode = 'open'; e.cool = P2 ? 5 : 4.2; st.events.push({ e: 'maw', x: e.x, y: e.y }); } }
         else {
           e.v = Math.min(1, (e.v || 0) + dt * 2.5);
-          if (Math.random() < dt * (P2 ? 1.1 : .7) && st.enemies.filter(z => z.type === 'mine').length < 10) { const a = Math.random() * TAU, dd = rnd(e.r + 40, 320); const mx = e.x + Math.cos(a) * dd, my = e.y + Math.sin(a) * dd; if (!solidAt(st, mx, my)) spawnEnemy(st, 'mine', mx, my); }
-          if (P2 && Math.random() < dt * .8) { const a = Math.atan2(uy, ux) + rnd(-.3, .3); st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, life: 4.5 }); e.mouth = .4; }
+          if (Math.random() < dt * (P2 ? 1.1 : .7) && st.enemies.filter(z => z.type === 'mine').length < 10) { const tw = Math.random() < .5, a = tw ? Math.atan2(uy, ux) + rnd(-.55, .55) : Math.random() * TAU, dd = tw ? clamp(d - rnd(70, 150), e.r + 40, 400) : rnd(e.r + 40, 320); const mx = e.x + Math.cos(a) * dd, my = e.y + Math.sin(a) * dd; if (!solidAt(st, mx, my)) spawnEnemy(st, 'mine', mx, my); }
+          if (Math.random() < dt * (P2 ? .8 : .3)) { const a = Math.atan2(uy, ux) + rnd(-.3, .3); st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, life: 4.5 }); e.mouth = .4; }
           if (e.cool <= 0) { e.mode = 'closed'; e.cool = P2 ? 3.2 : 4.5; }
         }
+        e.farT = d > 560 || !los(st, e.x, e.y, ship.x, ship.y) ? (e.farT || 0) + dt : 0;
+        if (e.farT > 5) { e.farT = 0; if (st.enemies.filter(z => z.type === 'hunter').length < 3) spawnRing(st, 'hunter', 2, .4); }
         if (P2) say(st, 'motherp2');
       } else if (e.type === 'boss') {
         const DK = BOSS_DEF[e.variant] || BOSS_DEF.dark, final = e.variant === 'dark2', P2 = e.hp < DK.hp * (final ? .62 : .5), P3 = final && e.hp < DK.hp * .3;
@@ -890,12 +999,12 @@ function step(st, inputs, dt) {
         if (e.mode === 'flee') { tx = -ux; ty = -uy; speed = 520; lock = true; e.lungeT -= dt; if (e.lungeT <= 0) { e.hp = 0; e.faded = true; } }
         else {
         const want = unsh + Math.sin(e.wob * .5) * .9;
-        const px = ship.x + Math.cos(want) * 190, py = ship.y + Math.sin(want) * 190;
+        const hov = 200 + 60 * Math.sin(e.wob * .31), px = ship.x + Math.cos(want) * hov, py = ship.y + Math.sin(want) * hov;
         const s = seek(st, e, px, py); tx = s.x; ty = s.y;
         e.cool -= dt; e.tele = e.cool > 0 && e.cool < .6 ? 1 - e.cool / .6 : 0;
         if (e.cool <= 0) {
           e.cool = P3 ? 1.5 : P2 ? 2.4 : 3.2; e.mouth = .6;
-          const base = Math.atan2(uy, ux), spread = P3 ? 2 : 1;
+          const lt = P2 ? Math.min(.8, d / 150 * .5) : 0, base = Math.atan2(ship.y + ship.vy * lt - e.y, ship.x + ship.vx * lt - e.x), spread = P3 ? 2 : 1;
           for (let k = -spread; k <= spread; k++) { const a = base + k * .32; st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, life: 5 }); }
           st.events.push({ e: 'spit', x: e.x, y: e.y });
           const minions = st.enemies.filter(z => z.type === 'wisp' || z.type === 'hunter').length;
@@ -968,11 +1077,12 @@ function step(st, inputs, dt) {
     if (e.mode === 'hide' || e.type === 'whirl' || e.type === 'barnacle' || e.type === 'husk' || e.variant === 'mother' || (e.type === 'spore' && e.mode === 'bloom')) continue;
     const k = Math.min(1, dt * (lock ? 12 : (e.type === 'hunter' || e.type === 'magpie') ? 4 : 2.2));
     e.vx = lerp(e.vx, tx * speed, k); e.vy = lerp(e.vy, ty * speed, k);
-    if (e.stuck > 0) { e.stuck -= dt; e.vx *= .04; e.vy *= .04; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; }
+    if (e.stuck > 0) { e.stuck -= dt; e.vx *= .04; e.vy *= .04; if (e.type !== 'boss' && e.hp > 0) { e.hp -= dt * (1 + .6 * (e.webT || 1)); e.stingT = (e.stingT || 0) - dt; if (e.stingT <= 0) { e.stingT = .35; e.flash = .1; } } if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; }
     e.x += e.vx * dt; e.y += e.vy * dt;
     if (!STATIC[e.type] && e.type !== 'mine' && e.type !== 'spore') { const cu = curAt(st, e.x, e.y); if (cu) { e.x += cu[0] * CUR_SPEED * .5 * dt; e.y += cu[1] * CUR_SPEED * .5 * dt; } }
+    if (e.sink > .5) continue;   // under the ground, or gone into the dark: nothing to bump into, nothing to touch
     const h = collide(st, e, e.r * .8);
-    if (h) { const dot = e.vx * h.nx + e.vy * h.ny; if (dot < 0) { e.vx -= dot * h.nx; e.vy -= dot * h.ny; } e.vx += -h.ny * 20; e.vy += h.nx * 20; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; if (e.mode === 'charge') { if (e.type === 'carapace') { e.mode = 'stunned'; e.lungeT = 1.4; } else if (e.type === 'boss') { e.mode = 'stun'; e.lungeT = 1.2; } st.events.push({ e: 'bump' }); } }
+    if (h) { const dot = e.vx * h.nx + e.vy * h.ny; if (dot < 0) { e.vx -= dot * h.nx; e.vy -= dot * h.ny; } e.vx += -h.ny * 20; e.vy += h.nx * 20; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; if (e.mode === 'charge') { if (e.type === 'carapace') { e.mode = 'stunned'; e.lungeT = 1.4; } else if (e.variant === 'king') { if (dot < -300) { e.mode = 'stunned'; e.lungeT = 2; e.crack = 3; e.v = 0; st.shake = Math.max(st.shake, .5); st.events.push({ e: 'crack', x: e.x, y: e.y }); } else if (dot < -120) { e.mode = ''; e.cool = 1; e.v = 0; } } else if (e.type === 'boss') { e.mode = 'stun'; e.lungeT = 1.2; } st.events.push({ e: 'bump' }); } }
     // contact with the ship
     const cd = dist(e.x, e.y, ship.x, ship.y);
     if (cd < SHIP_R + e.r && !e.heart && !e.lurk) {
@@ -1072,7 +1182,9 @@ function step(st, inputs, dt) {
   }
   /* checkpoints, waves, boss */
   lv.checkpoints.forEach((c, i) => { if (!st.cps[i] && dist(c.x, c.y, ship.x, ship.y) < CP_R) { st.cps[i] = true; st.cp = { x: c.x, y: c.y }; st.events.push({ e: 'checkpoint', x: c.x, y: c.y }); if (ship.light < LIGHT_MAX) ship.light = Math.min(LIGHT_MAX, ship.light + 1); } });
-  lv.beacons.forEach((bc, k) => { if (!bc.timed) return; st.beacon[k] = Math.max(0, st.beacon[k] - dt * .11); });
+  // a timed gate the ship has made it through stays open for good: nobody gets shut in on the far side
+  lv.doors.forEach(d => { if (!TIMED[d.g] || !st.doorOpen[d.g] || st.latch[d.g] || dist((d.c + .5) * CELL, (d.r + .5) * CELL, ship.x, ship.y) > CELL * .8) return; st.latch[d.g] = 1; lv.beacons.forEach((bc, k) => { if (bc.g === d.g) st.beacon[k] = 1; }); st.events.push({ e: 'doorlatch', g: d.g }); });
+  lv.beacons.forEach((bc, k) => { if (!bc.timed || st.latch[bc.g]) return; st.beacon[k] = Math.max(0, st.beacon[k] - dt * .08); });
   Object.keys(TIMED).forEach(tg => { const any = lv.beacons.some(bc => bc.g === tg); if (!any) return; const o = lv.beacons.some((bc, k) => bc.g === tg && st.beacon[k] >= .6); if (o !== st.doorOpen[tg]) { st.doorOpen[tg] = o; st.events.push({ e: o ? 'door' : 'doorshut', g: tg }); } });
   lv.moss.forEach((m, i) => { st.moss[i] = Math.max(0, st.moss[i] - dt); if (st.moss[i] <= 0 && ship.light < LIGHT_MAX && dist(m.x, m.y, ship.x, ship.y) < 70) { st.moss[i] = 28; ship.light++; ship.regen = 0; st.events.push({ e: 'moss', x: m.x, y: m.y }); } });
   lv.spores.forEach((sp, i) => { if (!st.spores[i] && dist(sp.x, sp.y, ship.x, ship.y) < 280) { st.spores[i] = true; const e = spawnEnemy(st, 'spore', sp.x, sp.y); e.mode = 'beep'; e.cool = 3.2; st.events.push({ e: 'beep', x: sp.x, y: sp.y }); } });
@@ -1080,10 +1192,10 @@ function step(st, inputs, dt) {
     lv.waves.forEach((w, i) => {
       if (st.waves[i] || dist(w.x, w.y, ship.x, ship.y) > WAVE_R) return;
       st.waves[i] = true;
-      if (w.type === 'w') spawnRing(st, 'wisp', 4, .5);
-      else if (w.type === 'b') spawnRing(st, 'hunter', 3, .6);
-      else if (w.type === 'm') spawnRing(st, 'magpie', 2, 1);
-      else { spawnRing(st, 'spitter', 2, .8); spawnRing(st, 'wisp', 2, .6); }
+      if (w.type === 'w') spawnRing(st, 'wisp', 6, .4);
+      else if (w.type === 'b') { spawnRing(st, 'hunter', 4, .55); spawnRing(st, 'wisp', 2, .5); }
+      else if (w.type === 'm') { spawnRing(st, 'magpie', 2, 1); spawnRing(st, 'wisp', 3, .5); }
+      else { spawnRing(st, 'spitter', 3, .7); spawnRing(st, 'wisp', 3, .5); }
       st.events.push({ e: 'wave', type: w.type });
     });
     if (lv.boss && !st.bossSpawned && got === st.ff.length && st.ff.length) { st.bossSpawned = true; riseBoss(st); st.events.push({ e: 'rising' }); st.shake = .5; }
@@ -1138,7 +1250,7 @@ function snapshot(st) {
     cr: st.crew.map(c => [c.st, r2(c.travel), c.travel > 0 && c.from !== undefined ? c.from : -1]),
     bl: st.bullets.map(b => [b.id, r1(b.x), r1(b.y), r2(b.a), b.k || '']),
     bb: st.blobs.map(b => [b.id, r1(b.x), r1(b.y), b.ref ? 1 : 0, b.goo ? 1 : 0]),
-    en: st.enemies.map(e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.hp / (e.variant ? BOSS_DEF[e.variant].hp : ETYPES[e.type].hp)), e.flash > 0 ? 1 : 0, r2(e.mouth || 0), r2(e.t), e.mode || '', r2(e.eng || 0), e.slow > 0 ? 1 : 0, e.burn > 0 ? 1 : 0, r2(e.face || 0), r1(e.v || 0), e.crack > 0 ? 1 : 0, e.exposed > 0 ? 1 : 0, e.barb > 0 ? 1 : 0, e.stuck > 0 ? 1 : 0, r1(e.flare || 0), e.variant || '', r2(e.tele || 0), r2(e.roar || 0), r2(e.heartT || 0), e.lurk ? 1 : 0]),
+    en: st.enemies.map(e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.hp / (e.variant ? BOSS_DEF[e.variant].hp : ETYPES[e.type].hp)), e.flash > 0 ? 1 : 0, r2(e.mouth || 0), r2(e.t), e.mode || '', r2(e.eng || 0), e.slow > 0 ? 1 : 0, e.burn > 0 ? 1 : 0, r2(e.face || 0), r1(e.v || 0), e.crack > 0 ? 1 : 0, e.exposed > 0 ? 1 : 0, e.barb > 0 ? 1 : 0, e.stuck > 0 ? 1 : 0, r1(e.flare || 0), e.variant || '', r2(e.tele || 0), r2(e.roar || 0), r2(e.heartT || 0), e.lurk ? 1 : 0, r2(e.sink || 0)]),
     cg: st.cages.map(c => c.open ? -1 : r2(c.hp / 6)), ms: st.moss.map(t => t <= 0 ? 1 : 0),
     ff: st.ff.map(f => [r1(f.x), r1(f.y), f.st]),
     cp: st.cps.map(b => b ? 1 : 0).join(''), bc: st.beacon.map(r2), dr: DOOR_GROUPS.map(g => st.doorOpen[g] ? 1 : 0), dm: st.dim ? 1 : 0,
@@ -1235,6 +1347,7 @@ const copilot = {
     foes.forEach(e => {
       const ed = dist(e.x, e.y, ship.x, ship.y) || 1, ex = (ship.x - e.x) / ed, ey = (ship.y - e.y) / ed;
       if (e.type === 'whirl') { if (ed < 280) { fx += ex * (1 - ed / 280) * 1.2; fy += ey * (1 - ed / 280) * 1.2; } return; }
+      if (e.type === 'boss' && (e.mode === 'burrow' || e.mode === 'rumble')) { if (ed < 260) { const qx = ed < 12 ? Math.cos(ship.a) : ex, qy = ed < 12 ? Math.sin(ship.a) : ey; fx += qx * 1.8; fy += qy * 1.8; } return; }   // something is coming up under the ship: get off it
       if ((e.type === 'carapace' || e.type === 'boss') && (e.mode === 'charge' || e.mode === 'windup') && ed < 320) { const side = (ship.x - e.x) * e.dvy - (ship.y - e.y) * e.dvx > 0 ? 1 : -1; fx += -e.dvy * side * 1.1 + ex * .3; fy += e.dvx * side * 1.1 + ey * .3; return; }
       if (e.type === 'spore' || STATIC[e.type] || e.eng > 0) return;
       const covered = Math.abs(adiff(Math.atan2(e.y - ship.y, e.x - ship.x), ship.shieldA)) < arc / 2;
@@ -1313,7 +1426,40 @@ const copilot = {
 const audio = {
   ctx: null, muted: false, quiet: false,
   init() { try { this.muted = localStorage.getItem('ls-muted') === '1'; MUSIC.setEnabled(localStorage.getItem('ls-music') !== '0'); } catch (e) {} this.updateBtn(); },
-  ensure() { if (this.quiet) return; if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { this.ctx = new AC(); MUSIC.init(this.ctx); MUSIC.setMute(this.muted); } } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); },
+  /* Sound has to survive a phone. Three things a phone does to it:
+     - the ring/silent switch mutes Web Audio on an iPhone unless the page says it is playing media. It says so (the audio session, where the browser
+       has one; a silent looping clip everywhere else on iOS, which has the same effect). With the mic open the session is a call instead.
+     - a call, Siri, a notification, the other app, the mic opening: the audio context is stopped ("suspended", or "interrupted" on iOS). Any state
+       that is not running is resumed: on every tap, when the page comes back, when the state changes, and once a second from the frame loop.
+     - a context the browser closed outright is replaced, and the music rebuilt on the new one. (music.js has its own watchdog for the graph.) */
+  ensure() {
+    if (this.quiet) return;
+    if (this.ctx && this.ctx.state === 'closed') this.ctx = null;
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      const fresh = !this.made; this.ctx = new AC(); this.made = true;
+      MUSIC.init(this.ctx, !fresh); MUSIC.setMute(this.muted);
+      this.ctx.onstatechange = () => this.wake();
+      this.session(voice.on);
+    }
+    this.unmute();
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+  },
+  wake() { if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed' && document.visibilityState === 'visible') this.ctx.resume().catch(() => {}); },
+  session(call) { try { if (navigator.audioSession) navigator.audioSession.type = call ? 'play-and-record' : 'playback'; } catch (e) {} },
+  unmute() {
+    if (this.unmuted) return;
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (!ios) { this.unmuted = true; return; }
+    try {
+      if (!this.sil) {
+        const n = 4000, b = new Uint8Array(44 + n), dv = new DataView(b.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+        w(0, 'RIFF'); dv.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); w(36, 'data'); dv.setUint32(40, n, true); b.fill(128, 44);
+        this.sil = document.createElement('audio'); this.sil.loop = true; this.sil.setAttribute('playsinline', ''); this.sil.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+      }
+      const p = this.sil.play(); if (p && p.then) p.then(() => { this.unmuted = true; }).catch(() => {});
+    } catch (e) {}
+  },
   toggle() { this.muted = !this.muted; try { localStorage.setItem('ls-muted', this.muted ? '1' : '0'); } catch (e) {} this.updateBtn(); MUSIC.setMute(this.muted); if (!this.muted) { this.ensure(); this.tone(660, .15, 'sine', .05); } },
   toggleMusic() { MUSIC.setEnabled(!MUSIC.enabled); try { localStorage.setItem('ls-music', MUSIC.enabled ? '1' : '0'); } catch (e) {} this.updateBtn(); if (MUSIC.enabled) this.ensure(); },
   updateBtn() { $('btn-sound').textContent = this.muted ? '🔇' : '🔊'; $('btn-music').textContent = MUSIC.enabled ? 'Music: on' : 'Music: off'; },
@@ -1384,13 +1530,30 @@ const particles = [], rings = [];
 let hitStop = 0, zoom = 1, baseScale = 1, kick = 0, bossCard = null, phaseCard = null;
 function ring(x, y, r0, r1, life, col, w = 2) { rings.push({ x, y, r0, r1, life, life0: life, col, w }); if (rings.length > 24) rings.shift(); }
 
+/* how hard the picture works. The canvas keeps its place in the layout but its own resolution is dpr, and dpr is the screen's (2 at most, 1 on a TV,
+   and never more than a sensible width) times a step the frame loop lowers when frames run long and raises again when there is room. A phone that is
+   struggling gets a softer picture instead of a slow, hot one; steps 2 and 3 also drop the light shafts, half the motes and the lit bark */
+const quality = { level: 0, base: 1, slowT: 0, fastT: 0, ema: 16.7, work: 4, cool: false };
+const Q_STEPS = [1, .82, .66, .5];
+try { quality.cool = localStorage.getItem('ls-cool') === '1'; } catch (e) {}
 function resize() {
   const rect = $('stage').getBoundingClientRect();
   cssW = Math.max(1, rect.width); cssH = Math.max(1, rect.height);
-  dpr = TV ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  const screenDpr = TV ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  quality.base = screenDpr * Math.min(1, (TV ? 1280 : 1600) / (Math.max(cssW, cssH * .6) * screenDpr));
+  dpr = quality.base * Q_STEPS[quality.level];
   pad.x = cssW / 2; pad.y = cssH * .56; pad.r = Math.round(Math.min(cssW * .33, cssH * .24));
   canvas.width = dark.width = Math.round(cssW * dpr); canvas.height = dark.height = Math.round(cssH * dpr);
   baseScale = Math.min(cssW / VIEW_W, cssH / (VIEW_W * 1.3)); scale = baseScale * zoom;
+}
+function qualityTick(gap, work) {
+  if (gap > 120) return;                       // a tab coming back, not a slow frame
+  const Q = quality, target = Q.cool ? 33.4 : 16.7;
+  Q.ema += (gap - Q.ema) * .06; Q.work += (work - Q.work) * .06;
+  if (Q.ema > target * 1.3) { Q.slowT += gap; Q.fastT = 0; }
+  else { Q.slowT = Math.max(0, Q.slowT - gap * 2); Q.fastT = Q.work < target * .28 ? Q.fastT + gap : 0; }
+  if (Q.slowT > 2500 && Q.level < Q_STEPS.length - 1) { Q.level++; Q.slowT = 0; Q.fastT = 0; resize(); }
+  else if (Q.fastT > 30000 && Q.level > 0) { Q.level--; Q.fastT = 0; Q.slowT = 0; resize(); }
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 100));
@@ -1401,10 +1564,17 @@ function spawnParticles(x, y, color, n, speed, size = 2, life = 1) {
     particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, decay: (.8 + Math.random() * .8) / life, color, size: size * (.6 + Math.random() * .8) });
   }
 }
+// a soft round light. Each colour is painted once into a small sprite and stamped from then on: a fresh radial gradient per glow was a large part of every frame
+const glowSprites = new Map();
 function glow(g, x, y, r, rgb, a0) {
-  const grd = g.createRadialGradient(x, y, 0, x, y, r);
-  grd.addColorStop(0, `rgba(${rgb},${a0})`); grd.addColorStop(1, `rgba(${rgb},0)`);
-  g.fillStyle = grd; g.fillRect(x - r, y - r, r * 2, r * 2);
+  if (!(a0 > 0) || !(r > 0)) return;
+  const key = String(rgb); let sp = glowSprites.get(key);
+  if (!sp) {
+    if (glowSprites.size > 96) { const grd = g.createRadialGradient(x, y, 0, x, y, r); grd.addColorStop(0, `rgba(${rgb},${a0})`); grd.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = grd; g.fillRect(x - r, y - r, r * 2, r * 2); return; }
+    sp = document.createElement('canvas'); sp.width = sp.height = 192; const c = sp.getContext('2d'), grd = c.createRadialGradient(96, 96, 0, 96, 96, 96);
+    grd.addColorStop(0, `rgba(${key},1)`); grd.addColorStop(1, `rgba(${key},0)`); c.fillStyle = grd; c.fillRect(0, 0, 192, 192); glowSprites.set(key, sp);
+  }
+  const ga = g.globalAlpha; g.globalAlpha = ga * Math.min(1, a0); g.drawImage(sp, x - r, y - r, r * 2, r * 2); g.globalAlpha = ga;
 }
 const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >> 13)) * 1274126177; h ^= h >> 16; return (h >>> 0) / 4294967296; };
 
@@ -1417,7 +1587,7 @@ const PAL = [
   { sky: ['#1a0909', '#070303'], bark: [50, 24, 18], lit: [136, 64, 42], rim: '255,176,124', moss: '244,126,64', haze: '120,50,40', canopy: '26,8,6', fg: '8,3,2', shaft: '255,156,106', mote: '255,186,126', dark: '6,2,2', water: '170,70,50' },
 ];
 const palFor = idx => PAL[Math.min(PAL.length - 1, Math.max(0, idx | 0))];
-const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Noto Serif", serif';
+const SERIF = 'ui-rounded, "SF Pro Rounded", "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif';   // the name is older than the choice: it is a rounded sans now, the same as the page
 const BRASS = '214,186,124';
 
 // a brass frame: two hairlines and a small flourish at each corner, the way a lacquer panel is edged
@@ -1501,16 +1671,17 @@ function drawMotes(g, camx, camy, factor, chunk, count, size, rgb, alpha, t) {
   const ox = camx * factor, oy = camy * factor;
   const c0 = Math.floor((ox - cssW / 2) / chunk) - 1, c1 = Math.floor((ox + cssW / 2) / chunk) + 1;
   const r0 = Math.floor((oy - cssH / 2) / chunk) - 1, r1 = Math.floor((oy + cssH / 2) / chunk) + 1;
-  g.globalCompositeOperation = 'lighter';
+  g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgb(${rgb})`; if (quality.level >= 2) count = Math.ceil(count / 2);
   for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) for (let i = 0; i < count; i++) {
     const h1 = hash(cx * 7 + i * 131, cy * 13 + i * 17), h2 = hash(cx * 3 + i * 29, cy * 5 + i * 101), h3 = hash(cx + i, cy - i);
     const u = ((t * (5 + 8 * h3) / chunk + h2) % 1 + 1) % 1, dx = Math.sin(t * (.25 + h3 * .3) + h1 * 9) * 14;
     const sx = cx * chunk + h1 * chunk - ox + cssW / 2 + dx, sy = cy * chunk + (1 - u) * chunk - oy + cssH / 2;
     const a = alpha * Math.sin(u * Math.PI) * (.4 + .6 * (.5 + .5 * Math.sin(t * (1 + h3 * 2) + h1 * 20)));
-    g.fillStyle = `rgba(${rgb},${a})`; g.beginPath(); g.arc(sx, sy, size * (.6 + h3), 0, TAU); g.fill();
-    if (h3 > .72) { g.fillStyle = `rgba(${rgb},${a * .22})`; g.beginPath(); g.arc(sx, sy, size * 3.6, 0, TAU); g.fill(); }
+    if (a < .02) continue;
+    g.globalAlpha = a; g.beginPath(); g.arc(sx, sy, size * (.6 + h3), 0, TAU); g.fill();
+    if (h3 > .72) { g.globalAlpha = a * .22; g.beginPath(); g.arc(sx, sy, size * 3.6, 0, TAU); g.fill(); }
   }
-  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
 }
 // light through gaps in the canopy: a few slanting shafts that breathe
 function drawShafts(g, rgb, strength, t, camx) {
@@ -1530,7 +1701,7 @@ function drawForest(g, P, camx, camy, t, dim) {
   drawTrunks(g, camx, camy, .16, 230, 1, 22, P.canopy, .55, t);
   drawMotes(g, camx, camy, .2, 260, 3, 1.1, P.mote, .42, t);
   drawTrunks(g, camx, camy, .3, 420, 1, 44, P.canopy, .85, t);
-  drawShafts(g, P.shaft, dim ? .35 : 1, t, camx);
+  if (quality.level < 2) drawShafts(g, P.shaft, dim ? .35 : 1, t, camx);
   drawMotes(g, camx, camy, .42, 320, 2, 1.7, P.mote, .6, t);
 }
 // leaves hanging into the top of the frame, nearer than anything: the Hollow closing over you
@@ -1561,6 +1732,88 @@ function drawStars(g, camx, camy, factor, chunk, count, size, alpha) {
   }
   g.globalAlpha = 1;
 }
+/* the banks: knotted root and bark bulging into the water, roots reaching out of it, grain and knots through the body, moss along the top.
+   None of it moves, so it is painted once per tile of TILE_CELLS cells and kept. Each tile is kept twice: dim, as bark looks far from the lantern,
+   and lit, as it looks beside it. Every frame the dim tiles in view are stamped, then the lit ones near the ship through a soft round mask */
+const TILE_CELLS = 4, TILE = TILE_CELLS * CELL;
+const terrain = { lv: null, res: 0, pal: null, dim: new Map(), lit: new Map(), budget: 0, layer: document.createElement('canvas') };
+function paintBanks(g, lv, P, c0, r0, c1, r1, f) {
+  const C64 = 64; g.save(); g.scale(CS, CS);   // the brushwork was made for 64-unit squares: paint in those and let the canvas scale it
+  const rock = (c, r) => c < 0 || r < 0 || c >= lv.cols || r >= lv.rows || lv.grid[r][c] === '#';
+  const edgeCell = (c, r) => !(rock(c - 1, r) && rock(c + 1, r) && rock(c, r - 1) && rock(c, r + 1) && rock(c - 1, r - 1) && rock(c + 1, r - 1) && rock(c - 1, r + 1) && rock(c + 1, r + 1));
+  const bark = (k, a) => `rgba(${Math.round(P.bark[0] + (P.lit[0] - P.bark[0]) * k)},${Math.round(P.bark[1] + (P.lit[1] - P.bark[1]) * k)},${Math.round(P.bark[2] + (P.lit[2] - P.bark[2]) * k)},${a})`;
+  c0 = Math.max(0, c0); r0 = Math.max(0, r0); c1 = Math.min(lv.cols - 1, c1); r1 = Math.min(lv.rows - 1, r1);
+  let any = false; g.lineCap = 'round';
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    if (lv.grid[r][c] !== '#' || !edgeCell(c, r)) continue; any = true;
+    const x = (c + .5) * C64, y = (r + .5) * C64, hb = hash(c, r), hc = hash(r, c);
+    const bx = x + (hb - .5) * 8, by = y + (hc - .5) * 8, br = C64 * (.6 + hb * .08);
+    g.fillStyle = bark(.25 + .75 * f, .6 + .4 * f); blobPath(g, bx, by, br, 0, hb * 9, 5); g.fill();
+    g.strokeStyle = `rgba(${P.rim},${.05 + .3 * f})`; g.lineWidth = 1.5; g.stroke();
+    const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]].filter(([dc, dr]) => !rock(c + dc, r + dr));
+    if (dirs.length && hb > .3) {
+      const [dc, dr] = dirs[Math.floor(hc * dirs.length)], px = -dr, py = dc; g.strokeStyle = bark(.3 + .5 * f, .8);
+      for (let k = 0; k < 2; k++) {
+        const hk = hash(c * 7 + k, r * 3 + k), sx = bx + dc * br * .7 + px * (hk - .5) * 30, sy = by + dr * br * .7 + py * (hk - .5) * 30, L = 16 + 22 * hk, sw = (hk - .5) * 36;
+        g.lineWidth = 3 - 1.2 * k; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx + dc * L * .6 + px * sw * .5, sy + dr * L * .6 + py * sw * .5, sx + dc * L + px * sw, sy + dr * L + py * sw); g.stroke();
+      }
+    }
+  }
+  g.fillStyle = bark(.45 * f, 1);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { if (lv.grid[r][c] !== '#') continue; any = true; g.fillRect(c * C64 - 2, r * C64 - 2, C64 + 4, C64 + 4); }
+  if (!any) { g.restore(); return false; }
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    if (lv.grid[r][c] !== '#') continue;
+    const h = hash(c * 3, r * 7), h2 = hash(r * 5, c * 13), x = c * C64 + 6 + h * 52, y = r * C64 + 6 + h2 * 52;
+    g.strokeStyle = `rgba(${P.lit.join(',')},${.07 + .05 * h2})`; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 10 - h * 16); g.quadraticCurveTo(x + (h2 - .5) * 10, y, x + (h - .5) * 4, y + 10 + h2 * 16); g.stroke();
+    if (h > .82) { g.lineWidth = 1; g.beginPath(); g.ellipse(x, y, 5 + h2 * 5, 3 + h * 4, h * 3, 0, TAU); g.stroke(); }
+    if (edgeCell(c, r) && !rock(c, r - 1)) {
+      g.fillStyle = `rgba(${P.moss},${.3 + .6 * f})`;
+      for (let k = 0; k < 4; k++) { const hk = hash(c * 5 + k, r * 11 - k); g.beginPath(); g.ellipse(c * C64 + 8 + k * 16 + (hk - .5) * 6, r * C64 - 2 + hk * 5, 9 + hk * 5, 4 + hk * 3, 0, 0, TAU); g.fill(); }
+    }
+  }
+  g.restore(); return true;
+}
+// one tile, painted on first need (a few per frame at most, all of them on the first frame of a sea) and dropped oldest-first past the cap. null: not painted yet; false: nothing but water there
+function terrainTile(lv, P, tc, tr, lit) {
+  const M = lit ? terrain.lit : terrain.dim, key = tc + ',' + tr; let e = M.get(key);
+  if (e !== undefined) { M.delete(key); M.set(key, e); return e; }
+  if (terrain.budget <= 0) return null;
+  const px = Math.max(8, Math.round(TILE * terrain.res)), cv = document.createElement('canvas'); cv.width = cv.height = px;
+  const g = cv.getContext('2d'); g.setTransform(px / TILE, 0, 0, px / TILE, -tc * TILE * px / TILE, -tr * TILE * px / TILE);
+  const any = paintBanks(g, lv, P, tc * TILE_CELLS - 1, tr * TILE_CELLS - 1, (tc + 1) * TILE_CELLS, (tr + 1) * TILE_CELLS, lit ? 1 : 0);
+  if (any) terrain.budget--; else cv.width = cv.height = 0;
+  e = any ? cv : false; M.set(key, e);
+  const cap = lit ? 20 : 30; let live = 0;   // the lit disc can touch 16 tiles at once: keep fewer than that and they are repainted every frame M.forEach(x => { if (x) live++; });
+  if (live > cap) for (const [k, x] of M) { if (x) { x.width = x.height = 0; M.delete(k); if (--live <= cap) break; } }
+  return e;
+}
+function drawTerrain(lv, P, s, x0, y0, x1, y1, S, offx, offy) {
+  const res = baseScale * quality.base;
+  if (terrain.lv !== lv || terrain.pal !== P || Math.abs(terrain.res - res) > .01) {
+    terrain.dim.forEach(x => { if (x) x.width = x.height = 0; }); terrain.lit.forEach(x => { if (x) x.width = x.height = 0; });
+    terrain.dim.clear(); terrain.lit.clear(); terrain.lv = lv; terrain.pal = P; terrain.res = res; terrain.budget = 999;
+  } else terrain.budget = 2;
+  const tc0 = Math.max(0, Math.floor(x0 / TILE)), tc1 = Math.min(Math.ceil(lv.cols / TILE_CELLS) - 1, Math.floor(x1 / TILE)), tr0 = Math.max(0, Math.floor(y0 / TILE)), tr1 = Math.min(Math.ceil(lv.rows / TILE_CELLS) - 1, Math.floor(y1 / TILE));
+  const stamp = (g, tc, tr, lit) => {
+    const e = terrainTile(lv, P, tc, tr, lit);
+    if (e) g.drawImage(e, tc * TILE, tr * TILE, TILE + .7, TILE + .7);
+    else if (e === null && !lit) { g.fillStyle = `rgb(${P.bark})`; for (let r = tr * TILE_CELLS; r < Math.min(lv.rows, (tr + 1) * TILE_CELLS); r++) for (let c = tc * TILE_CELLS; c < Math.min(lv.cols, (tc + 1) * TILE_CELLS); c++) if (lv.grid[r][c] === '#') g.fillRect(c * CELL - 1, r * CELL - 1, CELL + 2, CELL + 2); }
+  };
+  for (let tr = tr0; tr <= tr1; tr++) for (let tc = tc0; tc <= tc1; tc++) stamp(ctx, tc, tr, false);
+  if (quality.level >= 2) return;
+  // the lit bark near the lantern: the lit tiles, cut to a soft disc around the ship on a layer of their own, laid over the dim ones
+  const R = 560, L = terrain.layer, g = L.getContext('2d');
+  if (L.width !== canvas.width || L.height !== canvas.height) { L.width = canvas.width; L.height = canvas.height; }
+  const dx0 = Math.max(0, Math.floor((s.x - R) * S + offx)), dy0 = Math.max(0, Math.floor((s.y - R) * S + offy)), dx1 = Math.min(L.width, Math.ceil((s.x + R) * S + offx)), dy1 = Math.min(L.height, Math.ceil((s.y + R) * S + offy));
+  if (dx1 <= dx0 || dy1 <= dy0) return;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(dx0, dy0, dx1 - dx0, dy1 - dy0);
+  g.save(); g.beginPath(); g.rect(dx0, dy0, dx1 - dx0, dy1 - dy0); g.clip(); g.setTransform(S, 0, 0, S, offx, offy);
+  const lc0 = Math.max(tc0, Math.floor((s.x - R) / TILE)), lc1 = Math.min(tc1, Math.floor((s.x + R) / TILE)), lr0 = Math.max(tr0, Math.floor((s.y - R) / TILE)), lr1 = Math.min(tr1, Math.floor((s.y + R) / TILE));
+  for (let tr = lr0; tr <= lr1; tr++) for (let tc = lc0; tc <= lc1; tc++) stamp(g, tc, tr, true);
+  g.globalCompositeOperation = 'destination-in'; glow(g, s.x, s.y, R, '0,0,0', 1); g.restore();
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(L, dx0, dy0, dx1 - dx0, dy1 - dy0, dx0, dy0, dx1 - dx0, dy1 - dy0); ctx.restore();
+}
 function blobPath(g, x, y, r, t, seed, k = 3) {
   g.beginPath();
   for (let i = 0; i <= 26; i++) { const an = i / 26 * TAU, rr = r * (1 + .1 * Math.sin(an * k + t * 4 + seed)); g.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); }
@@ -1582,6 +1835,22 @@ function drawEnemy(g, e, t, shipx, shipy) {
     const blink = Math.sin(t * 1.3 + e.id) > .92 ? .1 : 1;
     g.globalAlpha = a * blink; eyes(g, e.x, e.y, 6, -2, 2.4, '#d9c6ff'); g.globalAlpha = 1;
     return;
+  }
+  if (e.sink > .02) {
+    // going under, or gone: the King leaves a travelling mound, the others just thin into the dark
+    const k = 1 - e.sink;
+    if (e.variant === 'king' && e.sink > .4) {
+      const a = clamp((e.sink - .4) / .6, 0, 1), rr = r * .85, rum = e.mode === 'rumble';
+      g.save(); g.globalAlpha *= a;
+      g.fillStyle = 'rgba(46,32,20,.9)'; g.beginPath(); g.ellipse(e.x, e.y + 4, rr, rr * .6, 0, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(96,70,44,.95)'; for (let j = 0; j < 7; j++) { const an = j * 2.4 + Math.floor(t * (rum ? 22 : 9) + j) * 1.3, dd = rr * (.25 + .6 * ((j * 37 % 10) / 10)); g.beginPath(); g.arc(e.x + Math.cos(an) * dd, e.y + Math.sin(an) * dd * .6, 5 + (j % 3) * 3, 0, TAU); g.fill(); }
+      g.lineWidth = 2; for (let j = 0; j < 3; j++) { const ph = (t * (rum ? 2.6 : 1.3) + j / 3) % 1; g.strokeStyle = `rgba(214,186,124,${(.55 * (1 - ph)).toFixed(3)})`; g.beginPath(); g.ellipse(e.x, e.y + 4, rr * (1 + ph), rr * .6 * (1 + ph), 0, 0, TAU); g.stroke(); }
+      if (rum) { g.strokeStyle = `rgba(255,120,90,${(.55 + .35 * Math.sin(t * 28)).toFixed(3)})`; g.lineWidth = 3; g.setLineDash([10, 8]); g.beginPath(); g.arc(e.x, e.y, 112, 0, TAU); g.stroke(); g.setLineDash([]); }
+      g.restore();
+    }
+    if (k < .04) return;
+    g.save(); g.globalAlpha *= k; g.translate(e.x, e.y); g.scale(.6 + .4 * k, .3 + .7 * k); g.translate(-e.x, -e.y);
+    drawEnemy(g, Object.assign({}, e, { sink: 0 }), t, shipx, shipy); g.restore(); return;
   }
   if (e.type === 'boss' && e.variant && e.lurk) {
     // a guardian still sunk in the nest: low, dim, waiting
@@ -1882,6 +2151,17 @@ function rateShow(v) {
   if (el.hidden === show) el.hidden = !show;
   if (!show && rateFor >= 0 && performance.now() >= rateHideT) rateFor = -1;
 }
+let lastMine = null;   // this player's last input, for drawing
+// the Dash button: only at a helm whose gem can dash; it drains and refills with the cooldown
+let dashBtnKey = '';
+function dashButton(show, s, hg) {
+  const b = $('btn-dash'); if (!b) return;
+  const frac = show ? (s.dashCool <= 0 ? 1 : clamp(1 - s.dashCool / dashCooldown(hg), 0, 1)) : 0, key = show ? hg.k + ':' + Math.round(frac * 40) : '';
+  if (key === dashBtnKey) return; dashBtnKey = key;
+  b.hidden = !show; if (!show) return;
+  b.style.setProperty('--g', GEMS[hg.k].col); b.style.setProperty('--f', (frac * 100).toFixed(1) + '%'); b.classList.toggle('ready', frac >= 1);
+  b.firstElementChild.textContent = hg.k === 'phoenix' ? 'Blaze' : 'Dash';
+}
 let miniStatic = null, miniKey = '', dashPrime = 0;   // dashPrime: how close the helm finger is to a ready dash, for the burner
 // fog of war: the minimap only shows where this ship has been. Cells near the ship are revealed as it flies; the host keeps the fog in the save
 const fog = { idx: -1, cols: 0, rows: 0, seen: null, mask: null, dirty: true, pending: null };
@@ -1897,14 +2177,17 @@ function fogPack() {
 }
 function fogReveal(lv, x, y) {
   if (fog.idx !== lv.idx || fog.cols !== lv.cols || fog.rows !== lv.rows) fogReset(lv);
-  const R = 7, cc = x / CELL, cr = y / CELL;
+  const R = Math.max(4, Math.round(470 / CELL)), cc = x / CELL, cr = y / CELL;
   for (let r = Math.max(0, Math.floor(cr - R)); r <= Math.min(lv.rows - 1, Math.ceil(cr + R)); r++) for (let c = Math.max(0, Math.floor(cc - R)); c <= Math.min(lv.cols - 1, Math.ceil(cc + R)); c++) {
     const i = r * lv.cols + c; if (fog.seen[i]) continue;
     const dx = c + .5 - cc, dy = r + .5 - cr; if (dx * dx + dy * dy <= R * R) { fog.seen[i] = 1; fog.dirty = true; }
   }
 }
 function fogSeenAt(x, y) { if (!fog.seen) return true; const c = Math.floor(x / CELL), r = Math.floor(y / CELL); return c >= 0 && r >= 0 && c < fog.cols && r < fog.rows && !!fog.seen[r * fog.cols + c]; }
+let miniT = 0;
 function drawMini(v) {
+  // its own small canvas, so it need not be repainted with every frame
+  const nowM = performance.now(); if (nowM - miniT < 120 && miniKey && miniKey.startsWith(v.lv.idx + ':')) { fogReveal(v.lv, v.ship.x, v.ship.y); return; } miniT = nowM;
   const lv = v.lv, M = TV ? 2.2 : 1, px = Math.min(150 * M / lv.cols, 110 * M / lv.rows), w = Math.ceil(lv.cols * px), h = Math.ceil(lv.rows * px);
   if (mini.width !== w * 2 || mini.height !== h * 2) { mini.width = w * 2; mini.height = h * 2; mini.style.width = w + 'px'; mini.style.height = h + 'px'; }
   const key = lv.idx + ':' + w + ':' + DOOR_GROUPS.map(g => v.doorOpen[g] ? 1 : 0).join('');
@@ -1951,7 +2234,7 @@ function render(v, now, dt) {
     zoom = lerp(zoom, want, 1 - Math.exp(-dt * 2.2)); kick = Math.max(0, kick - dt * 3.5);
     scale = baseScale * zoom * (1 + kick * .35);
   }
-  const tx = s.x + s.vx * .35, ty = s.y + s.vy * .35;
+  const tx = s.x + s.vx * .35, ty = s.y + s.vy * .35 + (TV ? 0 : cssH * .055 / scale);
   if (!cam.init || cam.lv !== lv) { cam.x = tx; cam.y = ty; cam.init = true; cam.lv = lv; }
   const k = 1 - Math.exp(-dt * 3.5); cam.x = lerp(cam.x, tx, k); cam.y = lerp(cam.y, ty, k);
   const halfW = cssW / 2 / scale, halfH = cssH / 2 / scale;
@@ -1969,47 +2252,26 @@ function render(v, now, dt) {
   const c0 = Math.max(0, Math.floor((cam.x - halfW) / CELL) - 1), c1 = Math.min(lv.cols - 1, Math.floor((cam.x + halfW) / CELL) + 1);
   const r0 = Math.max(0, Math.floor((cam.y - halfH) / CELL) - 1), r1 = Math.min(lv.rows - 1, Math.floor((cam.y + halfH) / CELL) + 1);
   const rock = (c, r) => c < 0 || r < 0 || c >= lv.cols || r >= lv.rows || lv.grid[r][c] === '#';
-  const edgeCell = (c, r) => !(rock(c - 1, r) && rock(c + 1, r) && rock(c, r - 1) && rock(c, r + 1) && rock(c - 1, r - 1) && rock(c + 1, r - 1) && rock(c - 1, r + 1) && rock(c + 1, r + 1));
+  // nothing outside the frame is drawn: a sea holds far more than the screen does
+  const vx0 = cam.x - halfW - 20, vx1 = cam.x + halfW + 20, vy0 = cam.y - halfH - 20, vy1 = cam.y + halfH + 20;
+  const seen = (x, y, r) => x + r > vx0 && x - r < vx1 && y + r > vy0 && y - r < vy1;
+  const hole = (x, y, r, a) => { if (seen(x, y, r)) glow(dctx, x, y, r, '0,0,0', a); };
 
-  // the banks of the Hollow: knotted root and bark bulging into the water, roots reaching out of it, grain and knots through the body, moss where the light falls
-  const bark = (f, a) => `rgba(${Math.round(P.bark[0] + (P.lit[0] - P.bark[0]) * f)},${Math.round(P.bark[1] + (P.lit[1] - P.bark[1]) * f)},${Math.round(P.bark[2] + (P.lit[2] - P.bark[2]) * f)},${a})`;
-  ctx.lineCap = 'round';
+  // the banks of the Hollow, from the kept tiles (see drawTerrain); then the two things on them that move: ripples on the water and the moss catching the lantern
+  drawTerrain(lv, P, s, cam.x - halfW, cam.y - halfH, cam.x + halfW, cam.y + halfH, S, offx, offy);
+  ctx.lineCap = 'round'; ctx.lineWidth = 1;
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-    if (lv.grid[r][c] !== '#' || !edgeCell(c, r)) continue;
-    const x = (c + .5) * CELL, y = (r + .5) * CELL, f = clamp(1 - dist(x, y, s.x, s.y) / 560, 0, 1), hb = hash(c, r), hc = hash(r, c);
-    const bx = x + (hb - .5) * 8, by = y + (hc - .5) * 8, br = CELL * (.6 + hb * .08);
-    ctx.fillStyle = bark(.25 + .75 * f, .6 + .4 * f); blobPath(ctx, bx, by, br, 0, hb * 9, 5); ctx.fill();
-    ctx.strokeStyle = `rgba(${P.rim},${.05 + .3 * f})`; ctx.lineWidth = 1.5; ctx.stroke();
-    const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]].filter(([dc, dr]) => !rock(c + dc, r + dr));
-    if (dirs.length && hb > .3) {
-      const [dc, dr] = dirs[Math.floor(hc * dirs.length)], px = -dr, py = dc; ctx.strokeStyle = bark(.3 + .5 * f, .8);
-      for (let k = 0; k < 2; k++) {
-        const hk = hash(c * 7 + k, r * 3 + k), sx = bx + dc * br * .7 + px * (hk - .5) * 30, sy = by + dr * br * .7 + py * (hk - .5) * 30, L = 16 + 22 * hk, sw = (hk - .5) * 36;
-        ctx.lineWidth = 3 - 1.2 * k; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx + dc * L * .6 + px * sw * .5, sy + dr * L * .6 + py * sw * .5, sx + dc * L + px * sw, sy + dr * L + py * sw); ctx.stroke();
-      }
-    }
+    if (lv.grid[r][c] === '#') continue;
+    const h = hash(c * 3, r * 7); if (h <= .86) continue; const h2 = hash(r * 5, c * 13);
+    ctx.strokeStyle = `rgba(${P.water},${(.05 + .04 * Math.sin(t * 1.3 + h2 * 9)).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(c * CELL + (10 + h2 * 44) * CS, r * CELL + (10 + h * 44) * CS, (12 + 10 * h2) * CS, (4 + 3 * h) * CS, 0, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
   }
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-    if (lv.grid[r][c] !== '#') continue;
-    const f = clamp(1 - dist((c + .5) * CELL, (r + .5) * CELL, s.x, s.y) / 600, 0, 1);
-    ctx.fillStyle = bark(.45 * f, 1); ctx.fillRect(c * CELL - 2, r * CELL - 2, CELL + 4, CELL + 4);
-  }
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-    const h = hash(c * 3, r * 7), h2 = hash(r * 5, c * 13);
-    if (lv.grid[r][c] !== '#') {
-      // the water: a ripple here and there
-      if (h > .86) { ctx.strokeStyle = `rgba(${P.water},${.05 + .04 * Math.sin(t * 1.3 + h2 * 9)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(c * CELL + 10 + h2 * 44, r * CELL + 10 + h * 44, 12 + 10 * h2, 4 + 3 * h, 0, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
-      continue;
+  if (quality.level < 2) {
+    const sc = Math.floor(s.x / CELL), sr = Math.floor(s.y / CELL); ctx.globalCompositeOperation = 'lighter';
+    for (let r = Math.max(1, sr - 6); r <= Math.min(lv.rows - 1, sr + 6); r++) for (let c = Math.max(0, sc - 6); c <= Math.min(lv.cols - 1, sc + 6); c++) {
+      if (lv.grid[r][c] !== '#' || lv.grid[r - 1][c] === '#') continue;
+      const f = clamp(1 - dist((c + .5) * CELL, r * CELL, s.x, s.y) / 560, 0, 1); if (f > .4) glow(ctx, (c + .5) * CELL, r * CELL, 44, P.moss, (f - .4) * .3);
     }
-    const x = c * CELL + 6 + h * 52, y = r * CELL + 6 + h2 * 52;
-    ctx.strokeStyle = `rgba(${P.lit.join(',')},${.07 + .05 * h2})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y - 10 - h * 16); ctx.quadraticCurveTo(x + (h2 - .5) * 10, y, x + (h - .5) * 4, y + 10 + h2 * 16); ctx.stroke();
-    if (h > .82) { ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y, 5 + h2 * 5, 3 + h * 4, h * 3, 0, TAU); ctx.stroke(); }
-    if (edgeCell(c, r) && !rock(c, r - 1)) {
-      const f = clamp(1 - dist((c + .5) * CELL, r * CELL, s.x, s.y) / 560, 0, 1);
-      ctx.fillStyle = `rgba(${P.moss},${.3 + .6 * f})`;
-      for (let k = 0; k < 4; k++) { const hk = hash(c * 5 + k, r * 11 - k); ctx.beginPath(); ctx.ellipse(c * CELL + 8 + k * 16 + (hk - .5) * 6, r * CELL - 2 + hk * 5, 9 + hk * 5, 4 + hk * 3, 0, 0, TAU); ctx.fill(); }
-      if (f > .4) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, (c + .5) * CELL, r * CELL, 44, P.moss, (f - .4) * .3); ctx.globalCompositeOperation = 'source-over'; }
-    }
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   // currents
@@ -2024,13 +2286,14 @@ function render(v, now, dt) {
   });
   // glow moss
   lv.moss.forEach((m, i) => {
+    if (!seen(m.x, m.y, 80)) return;
     const ready = v.moss && v.moss[i], b = ready ? 1 : .25, pulse = 1 + Math.sin(t * 2 + i) * .08;
     if (ready) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, m.x, m.y, 60 * pulse, '216,255,122', .45); ctx.globalCompositeOperation = 'source-over'; }
     for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + i, rr = 10 + (k % 2) * 6; ctx.fillStyle = `rgba(${ready ? '190,255,140' : '70,90,70'},${.9 * b + .1})`; ctx.beginPath(); ctx.arc(m.x + Math.cos(a) * rr, m.y + Math.sin(a) * rr * .6 + 6, 6 + (k % 2) * 2, 0, TAU); ctx.fill(); }
   });
   // cages
   lv.cages.forEach((cg, i) => {
-    const c = v.cages && v.cages[i]; if (!c) return;
+    const c = v.cages && v.cages[i]; if (!c || !seen(cg.x, cg.y, 60)) return;
     const open = c.open, R = 24;
     ctx.strokeStyle = open ? 'rgba(214,220,234,0.25)' : 'rgba(214,220,234,0.85)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(cg.x, cg.y - R, R, Math.PI, TAU); ctx.stroke();
@@ -2050,6 +2313,7 @@ function render(v, now, dt) {
   });
   // beacons
   lv.beacons.forEach((b, i) => {
+    if (!seen(b.x, b.y, 110)) return;
     const ch = v.beacon[i], lit = b.timed ? ch >= .6 : ch >= 1, pulse = 1 + Math.sin(t * 3 + i) * .06;
     const litRgb = b.timed ? '159,243,236' : '255,210,122';
     ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, (lit ? 90 : 40 + ch * 40) * pulse, lit ? litRgb : '138,108,255', lit ? .55 : .35); ctx.globalCompositeOperation = 'source-over';
@@ -2062,7 +2326,7 @@ function render(v, now, dt) {
     ctx.fillStyle = lit ? 'rgba(255,230,170,0.9)' : 'rgba(201,184,255,0.8)'; ctx.font = '700 12px -apple-system, "Segoe UI", Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, b.x, b.y + 48);
   });
   // nest
-  if (v.arena && !v.bossDead) {
+  if (v.arena && !v.bossDead && seen(v.arena.x, v.arena.y, v.arena.r + 70)) {
     // the ring: a circle of roots around the nest clearing, loose and faint while open, knotted shut and glowing once the guardian wakes
     const A = v.arena, closed = v.arenaClosed, N = 72, spin = closed ? t * .06 : 0;
     if (closed) { ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(140,70,220,.35)'; ctx.lineWidth = 14; ctx.beginPath(); ctx.arc(A.x, A.y, A.r, 0, TAU); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
@@ -2076,7 +2340,7 @@ function render(v, now, dt) {
     if (!closed) { ctx.setLineDash([4, 14]); ctx.lineDashOffset = -t * 12; ctx.strokeStyle = 'rgba(196,150,255,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(A.x, A.y, A.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
     ctx.lineCap = 'butt';
   }
-  {
+  if (seen(lv.nestC.x, lv.nestC.y, lv.nestC.r * 2.4 + 20)) {
     const n = lv.nestC, open = v.nestOpen, pulse = 1 + Math.sin(t * 2.5) * .05;
     ctx.globalCompositeOperation = 'lighter'; glow(ctx, n.x, n.y, n.r * (open ? 2.2 : 1.3) * pulse, '255,214,150', open ? .5 : .12); ctx.globalCompositeOperation = 'source-over';
     ctx.strokeStyle = open ? 'rgba(255,224,170,0.9)' : 'rgba(255,224,170,0.3)'; ctx.lineWidth = 2; ctx.setLineDash([6, 8]); ctx.lineDashOffset = -t * 20;
@@ -2087,6 +2351,7 @@ function render(v, now, dt) {
   }
   // checkpoints
   lv.checkpoints.forEach((c, i) => {
+    if (!seen(c.x, c.y, 70)) return;
     const lit = v.cps[i], pulse = 1 + Math.sin(t * 3 + i) * .08;
     if (lit) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, c.x, c.y, 60 * pulse, '138,215,255', .5); ctx.globalCompositeOperation = 'source-over'; }
     ctx.fillStyle = lit ? '#e6f7ff' : '#3a4f7a'; ctx.strokeStyle = lit ? '#8ad7ff' : '#5a7ab0'; ctx.lineWidth = 1.5;
@@ -2094,7 +2359,7 @@ function render(v, now, dt) {
   });
   // idle / stolen fireflies
   v.ff.forEach((f, i) => {
-    if (f.st === 1) return;
+    if (f.st === 1 || !seen(f.x, f.y, 30)) return;
     const b = .6 + .4 * Math.sin(t * 4 + i * 1.7), bob = f.st === 0 ? Math.sin(t * 1.5 + i) * 4 : 0;
     ctx.globalCompositeOperation = 'lighter'; glow(ctx, f.x, f.y + bob, 22, '216,255,122', .55 * b); ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = `rgba(240,255,190,${.6 + .4 * b})`; ctx.beginPath(); ctx.arc(f.x, f.y + bob, 3, 0, TAU); ctx.fill();
@@ -2108,6 +2373,7 @@ function render(v, now, dt) {
     }
   });
   (v.slime || []).forEach(z => {
+    if (!seen(z.x, z.y, 90)) return;
     const a = clamp(z.life, 0, 1), rr = z.r * (.5 + .5 * a);
     if (z.lit || z.hot) {
       const fl = .8 + .2 * Math.sin(t * 23 + z.id);
@@ -2120,6 +2386,7 @@ function render(v, now, dt) {
     ctx.globalAlpha = a * .25; ctx.fillStyle = z.nap ? '#e8ff9a' : '#c6ffb0'; ctx.beginPath(); ctx.arc(z.x - z.r * .3, z.y - z.r * .3, z.r * .3, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
   });
   (v.webs || []).forEach((w, i) => {
+    if (!seen(w.x, w.y, 140)) return;
     const a = .4 + .6 * clamp(w.life, 0, 1);
     for (let j = i + 1; j < v.webs.length; j++) { const o = v.webs[j]; if (dist(w.x, w.y, o.x, o.y) > 130) continue; ctx.strokeStyle = `rgba(200,255,225,${.4 * a})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(w.x, w.y); ctx.quadraticCurveTo((w.x + o.x) / 2 + Math.sin(t * 2 + i) * 4, (w.y + o.y) / 2 + 6, o.x, o.y); ctx.stroke(); }
     ctx.globalCompositeOperation = 'lighter'; glow(ctx, w.x, w.y, 26, '168,240,208', .25 * a); ctx.globalCompositeOperation = 'source-over';
@@ -2127,20 +2394,23 @@ function render(v, now, dt) {
     for (let k = 0; k < 4; k++) { const an = k / 4 * TAU + w.id; ctx.strokeStyle = `rgba(200,255,225,${.5 * a})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(w.x + Math.cos(an) * 9, w.y + Math.sin(an) * 9); ctx.lineTo(w.x + Math.cos(an) * 22, w.y + Math.sin(an) * 22); ctx.stroke(); }
   });
   (v.torches || []).forEach(z => {
+    if (!seen(z.x, z.y, 120)) return;
     const a = clamp(z.life * 3, 0, 1), fl = .85 + .15 * Math.sin(t * 17 + z.id);
     ctx.globalCompositeOperation = 'lighter'; glow(ctx, z.x, z.y, 110 * fl, '255,210,110', .55 * a); ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = `rgba(255,236,170,${a})`; blobPath(ctx, z.x, z.y - 5 * fl, 9, t * 5, z.id, 3); ctx.fill();
     ctx.fillStyle = `rgba(255,180,80,${.8 * a})`; ctx.beginPath(); ctx.arc(z.x, z.y + 3, 5, 0, TAU); ctx.fill();
   });
-  lv.gems.forEach((gm, i) => { if (!v.gemTaken || !v.gemTaken[i]) drawGem(ctx, gm.x, gm.y, gm.k, t, true); });
-  (v.drops || []).forEach(d => drawGem(ctx, d.x, d.y, d.k, t, false));
+  lv.gems.forEach((gm, i) => { if ((!v.gemTaken || !v.gemTaken[i]) && seen(gm.x, gm.y, 70)) drawGem(ctx, gm.x, gm.y, gm.k, t, true); });
+  (v.drops || []).forEach(d => { if (seen(d.x, d.y, 60)) drawGem(ctx, d.x, d.y, d.k, t, false); });
   (v.chunks || []).forEach(c => {
+    if (!seen(c.x, c.y, 30)) return;
     if (c.hot) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, c.x, c.y, 22, '255,150,60', .6 + .2 * Math.sin(t * 20 + c.id)); ctx.globalCompositeOperation = 'source-over'; }
     if (c.barb) { ctx.globalAlpha = .35; ctx.fillStyle = '#5ad94a'; blobPath(ctx, c.x, c.y, 11, t * .5, c.id, 4); ctx.fill(); ctx.globalAlpha = 1; }
     ctx.fillStyle = c.hot ? '#ffb070' : c.barb ? '#9fe0b0' : '#a39b8b'; ctx.strokeStyle = c.hot ? '#fff1d0' : '#e6dfd0'; ctx.lineWidth = 1; ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.id * 1.3 + t * 2);
     ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(5, -6); ctx.lineTo(7, 3); ctx.lineTo(-2, 6); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
   });
   v.blobs.forEach(b => {
+    if (!seen(b.x, b.y, 34)) return;
     const rgb = b.goo ? '141,255,106' : b.ref ? '255,154,60' : '160,90,255';
     ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, b.goo ? 30 : 18, rgb, .6); ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = b.goo ? '#1d3a12' : b.ref ? '#5a2a10' : '#2a1050'; ctx.strokeStyle = b.goo ? 'rgba(200,255,160,0.9)' : b.ref ? 'rgba(255,200,120,0.9)' : 'rgba(196,150,255,0.8)'; ctx.lineWidth = 1.5;
@@ -2148,6 +2418,7 @@ function render(v, now, dt) {
     else { ctx.beginPath(); ctx.arc(b.x, b.y, 7, 0, TAU); ctx.fill(); ctx.stroke(); }
   });
   v.enemies.forEach(e => {
+    if (!seen(e.x, e.y, e.r * 2.6 + (e.type === 'whirl' ? 260 : e.type === 'boss' ? 240 : e.type === 'siphon' || e.flare > 0 ? 130 : 40))) return;
     if (e.flare > 0) { const fl = .8 + .2 * Math.sin(t * 15); ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, 120 * fl, '255,224,138', .6); ctx.globalCompositeOperation = 'source-over'; }
     drawEnemy(ctx, e, t, s.x, s.y);
     if (e.tele > 0) {
@@ -2167,7 +2438,7 @@ function render(v, now, dt) {
       if (pr > 0) { ctx.strokeStyle = '#fff3cf'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(e.x, e.y, rr + 9, -Math.PI / 2, -Math.PI / 2 + TAU * pr); ctx.stroke(); }
       ctx.fillStyle = '#fff3cf'; ctx.font = `700 13px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pr > 0 ? 'HOLD' : 'FLY IN', e.x, e.y - rr - 18);
     }
-    if (e.type === 'boss' && !(e.roar > 0) && (e.exposed || e.crack || ((e.variant === 'mother') && e.v > .5))) {
+    if (e.type === 'boss' && !(e.roar > 0) && !(e.sink > .3) && (e.exposed || e.crack || ((e.variant === 'mother') && e.v > .5))) {
       // the weak point is open: a turning reticle and a word
       const rr = e.r + 22 + 3 * Math.sin(t * 8); ctx.strokeStyle = `rgba(255,154,192,${.6 + .3 * Math.sin(t * 8)})`; ctx.lineWidth = 2.5; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 60; ctx.beginPath(); ctx.arc(e.x, e.y, rr, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
       for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + t * 1.5; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * (rr - 6), e.y + Math.sin(a) * (rr - 6)); ctx.lineTo(e.x + Math.cos(a) * (rr + 8), e.y + Math.sin(a) * (rr + 8)); ctx.stroke(); }
@@ -2179,6 +2450,7 @@ function render(v, now, dt) {
   });
   ctx.lineCap = 'round';
   v.bullets.forEach(b => {
+    if (!seen(b.x, b.y, 44)) return;
     if (b.k === 'metal') { ctx.fillStyle = '#e6ebf7'; ctx.beginPath(); ctx.arc(b.x, b.y, 2.6, 0, TAU); ctx.fill(); return; }
     if (b.k === 'shard') { ctx.strokeStyle = '#fff1d0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(b.a) * 9, b.y - Math.sin(b.a) * 9); ctx.stroke(); return; }
     if (b.k === 'flak') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 28, '255,170,80', .9); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff1d0'; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); ctx.fillStyle = '#d6dcea'; for (let k = 0; k < 4; k++) { const an = k / 4 * TAU + t * 8; ctx.beginPath(); ctx.arc(b.x + Math.cos(an) * 7, b.y + Math.sin(an) * 7, 1.8, 0, TAU); ctx.fill(); } return; }
@@ -2266,21 +2538,21 @@ function render(v, now, dt) {
   dctx.fillStyle = `rgba(${P.dark},0.52)`; dctx.fillRect(0, 0, dark.width, dark.height);
   dctx.globalCompositeOperation = 'destination-out';
   dctx.setTransform(S, 0, 0, S, offx, offy);
-  glow(dctx, s.x, s.y, v.dim ? 290 : 430, '0,0,0', 1);
-  lv.checkpoints.forEach((c, i) => { if (v.cps[i]) glow(dctx, c.x, c.y, 160, '0,0,0', .9); });
-  lv.beacons.forEach((b, i) => glow(dctx, b.x, b.y, v.beacon[i] >= 1 ? 220 : 110, '0,0,0', .9));
-  lv.doors.forEach(d => { if (!v.doorOpen[d.g]) glow(dctx, (d.c + .5) * CELL, (d.r + .5) * CELL, 90, '0,0,0', .7); });
-  lv.moss.forEach((m, i) => { if (v.moss && v.moss[i]) glow(dctx, m.x, m.y, 100, '0,0,0', .8); });
-  v.enemies.forEach(e => { if (e.mode === 'heart') glow(dctx, e.x, e.y, 380, '0,0,0', .9); if ((e.type === 'siphon' || e.variant === 'mother') && e.v > .3) glow(dctx, e.x, e.y, 200 * e.v, '0,0,0', .8); if (e.type === 'spore') glow(dctx, e.x, e.y, 80, '0,0,0', .7); });
-  glow(dctx, lv.nestC.x, lv.nestC.y, v.nestOpen ? 300 : 170, '0,0,0', .9);
-  v.ff.forEach(f => { if (f.st !== 1) glow(dctx, f.x, f.y, 70, '0,0,0', .8); });
-  v.bullets.forEach(b => glow(dctx, b.x, b.y, (b.k === 'ember' || b.k === 'flak') ? 90 : b.k === 'flare' ? 120 : 40, '0,0,0', .8));
-  (v.torches || []).forEach(z => glow(dctx, z.x, z.y, 240, '0,0,0', .85));
-  v.enemies.forEach(e => { if (e.flare > 0) glow(dctx, e.x, e.y, 240, '0,0,0', .85); });
-  (v.slime || []).forEach(z => { if (z.lit || z.hot) glow(dctx, z.x, z.y, 70, '0,0,0', .7); });
-  if (s.drone) glow(dctx, s.drone.x, s.drone.y, 70, '0,0,0', .6);
-  lv.gems.forEach((gm, i) => { if (!v.gemTaken || !v.gemTaken[i]) glow(dctx, gm.x, gm.y, 110, '0,0,0', .85); });
-  (v.drops || []).forEach(d => glow(dctx, d.x, d.y, 80, '0,0,0', .8));
+  hole(s.x, s.y, v.dim ? 290 : 430, 1);
+  lv.checkpoints.forEach((c, i) => { if (v.cps[i]) hole(c.x, c.y, 160, .9); });
+  lv.beacons.forEach((b, i) => hole(b.x, b.y, v.beacon[i] >= 1 ? 220 : 110, .9));
+  lv.doors.forEach(d => { if (!v.doorOpen[d.g]) hole((d.c + .5) * CELL, (d.r + .5) * CELL, 90, .7); });
+  lv.moss.forEach((m, i) => { if (v.moss && v.moss[i]) hole(m.x, m.y, 100, .8); });
+  v.enemies.forEach(e => { if (e.mode === 'heart') hole(e.x, e.y, 380, .9); if ((e.type === 'siphon' || e.variant === 'mother') && e.v > .3) hole(e.x, e.y, 200 * e.v, .8); if (e.type === 'spore') hole(e.x, e.y, 80, .7); });
+  hole(lv.nestC.x, lv.nestC.y, v.nestOpen ? 300 : 170, .9);
+  v.ff.forEach(f => { if (f.st !== 1) hole(f.x, f.y, 70, .8); });
+  v.bullets.forEach(b => hole(b.x, b.y, (b.k === 'ember' || b.k === 'flak') ? 90 : b.k === 'flare' ? 120 : 40, .8));
+  (v.torches || []).forEach(z => hole(z.x, z.y, 240, .85));
+  v.enemies.forEach(e => { if (e.flare > 0) hole(e.x, e.y, 240, .85); });
+  (v.slime || []).forEach(z => { if (z.lit || z.hot) hole(z.x, z.y, 70, .7); });
+  if (s.drone) hole(s.drone.x, s.drone.y, 70, .6);
+  lv.gems.forEach((gm, i) => { if (!v.gemTaken || !v.gemTaken[i]) hole(gm.x, gm.y, 110, .85); });
+  (v.drops || []).forEach(d => hole(d.x, d.y, 80, .8));
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(dark, 0, 0);
 
   // screen-space overlays
@@ -2356,36 +2628,40 @@ function render(v, now, dt) {
     ctx.fillText(v.idx + 1 < LEVELS.length ? 'Onward: ' + LEVELS[v.idx + 1].name : 'That was the last of it', cssW / 2, top + (66 + 6 * 27 + 44) * UI);
     ctx.globalAlpha = 1;
   }
-  // pointer marker: where you are steering / aiming
-  if (touch.active) {
-    const col = me ? '95,227,217' : '255,179,71';
-    const st = v.crew[me] ? v.crew[me].st : -1;
-    ctx.strokeStyle = `rgba(${col},0.35)`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 7]);
-    ctx.beginPath(); ctx.moveTo(shipScreen.x, shipScreen.y); ctx.lineTo(touch.x, touch.y); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle = `rgba(${col},0.9)`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(touch.x, touch.y, st === 0 ? 14 : 10, 0, TAU); ctx.stroke();
-    if (st === 0) {
-      const mag = clamp((dist(shipScreen.x, shipScreen.y, touch.x, touch.y) - 24) / 170, 0, 1.3); ctx.fillStyle = `rgba(${col},0.6)`; ctx.beginPath(); ctx.arc(touch.x, touch.y, 3 + Math.min(1, mag) * 9, 0, TAU); ctx.fill();
-      const hg = v.gems && v.gems[0];
-      dashPrime = 0;
-      if (hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix')) {
-        // the dash ring: fling the finger past it to dash. It brightens as the finger nears, fills while recharging
-        const G = GEMS[hg.k], R = 24 + 170 * 1.18, ready = s.dashCool <= 0, near = clamp((mag - .75) / .43, 0, 1);
-        const total = dashCooldown(hg), frac = ready ? 1 : clamp(1 - s.dashCool / total, 0, 1);
-        if (ready) dashPrime = near;
-        ctx.strokeStyle = `rgba(${G.rgb},${ready ? .3 + .6 * near : .2})`; ctx.lineWidth = ready ? 2 + 2.5 * near : 1.5; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.arc(shipScreen.x, shipScreen.y, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-        if (!ready) { ctx.strokeStyle = `rgba(${G.rgb},.85)`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(shipScreen.x, shipScreen.y, R, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke(); }
-        else if (near > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, shipScreen.x, shipScreen.y, R + 10, G.rgb, .12 * near); ctx.globalCompositeOperation = 'source-over'; }
-        ctx.fillStyle = `rgba(${G.rgb},.9)`; ctx.font = '600 11px -apple-system, "Segoe UI", Roboto, sans-serif'; ctx.textAlign = 'center';
-        if (!ready && mag > .75) ctx.fillText('dash in ' + s.dashCool.toFixed(1), touch.x, touch.y - 22);
-        else if (ready && near > .35 && mag <= 1.18) ctx.fillText(hg.k === 'phoenix' ? 'fling to blaze' : 'fling to dash', touch.x, touch.y - 22);
-      }
+  // the thumbstick under the thumb, and the same push shown at the ship, where the eyes are
+  dashPrime = 0;
+  {
+    const col = me ? '95,227,217' : '255,179,71', myC = v.crew[me], st = myC ? myC.st : -1, inp = lastMine;
+    const hg = v.gems && v.gems[0], dasher = st === 0 && hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix');
+    if (touch.active && steerMode === 'stick') {
+      ctx.strokeStyle = `rgba(${col},.28)`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(touch.ax, touch.ay, STICK_R, 0, TAU); ctx.stroke();
+      ctx.fillStyle = `rgba(${col},.1)`; ctx.fill();
+      ctx.fillStyle = `rgba(${col},.55)`; ctx.beginPath(); ctx.arc(touch.x, touch.y, 20, 0, TAU); ctx.fill();
+    } else if (touch.active) {
+      ctx.strokeStyle = `rgba(${col},0.35)`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 7]); ctx.beginPath(); ctx.moveTo(shipScreen.x, shipScreen.y); ctx.lineTo(touch.x, touch.y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = `rgba(${col},0.9)`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(touch.x, touch.y, st === 0 ? 14 : 10, 0, TAU); ctx.stroke();
     }
+    const m = inp ? Math.hypot(inp.x, inp.y) : 0;
+    if (m > .12 && st >= 0 && myC.travel <= 0 && mode !== 'tv') {
+      // a chevron out from the ship in the direction pushed, longer for harder
+      const a = Math.atan2(inp.y, inp.x), R0 = (st === 3 ? SHIELD_R + 22 : 62) * scale, R1 = R0 + (8 + 16 * m) * scale;
+      ctx.save(); ctx.translate(shipScreen.x, shipScreen.y); ctx.rotate(a); ctx.strokeStyle = `rgba(${col},.75)`; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(R0, -7); ctx.lineTo(R1, 0); ctx.lineTo(R0, 7); ctx.stroke(); ctx.restore();
+    }
+    if (dasher) {
+      // the dash: a thin ring round the ship that fills as it comes back
+      const G = GEMS[hg.k], ready = s.dashCool <= 0, frac = ready ? 1 : clamp(1 - s.dashCool / dashCooldown(hg), 0, 1), R = 50 * scale;
+      if (ready) dashPrime = m > .5 ? .5 : .2;
+      ctx.strokeStyle = `rgba(${G.rgb},${ready ? .5 + .2 * Math.sin(t * 5) : .22})`; ctx.lineWidth = ready ? 2 : 1.5; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.arc(shipScreen.x, shipScreen.y, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      if (!ready) { ctx.strokeStyle = `rgba(${G.rgb},.9)`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(shipScreen.x, shipScreen.y, R, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke(); }
+    }
+    dashButton(dasher, s, hg);
   }
   drawMini(v);
 }
 
 /* ------------------------------------------------------------------ the controller: what a phone shows while the TV runs the sea */
-const ST_HINT = ['Hold anywhere on the pad to steer. Further out is faster.', 'Hold on the pad to aim the beam.', 'Hold on the pad to aim the beam.', 'Hold on the pad to turn the shield.'];
+const ST_HINT = ['Thumb down anywhere, push to steer. Eyes on the TV.', 'Thumb down anywhere, push to aim. It fires while you hold.', 'Thumb down anywhere, push to aim. It fires while you hold.', 'Thumb down anywhere, push to turn the shield.'];
 const CTRL_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif';
 function gemLabel(g) { return g ? (g.mix ? `${GEMS[g.k].name}${g.tier > 2 ? ' II' : ''}` : `${GEMS[g.k].name} ${['', 'I', 'II', 'III'][g.tier]}`) : ''; }
 function wrapText(g, text, x, y, maxW, lh) { let line = ''; for (const w of text.split(' ')) { const test = line ? line + ' ' + w : w; if (line && g.measureText(test).width > maxW) { g.fillText(line, x, y); y += lh; line = w; } else line = test; } if (line) g.fillText(line, x, y); }
@@ -2396,11 +2672,16 @@ function bossTell(b) {
   if (b.mode === 'heart') return 'the heart is open — one FLIES IN, one holds the SHIELD';
   if (b.roar > 0) return `${name} roars — brace`;
   if (b.exposed || b.crack) return `${name} is open — SHOOT IT`;
+  if (b.mode === 'sink' || b.mode === 'burrow') return `${name} has gone under — helm, keep MOVING`;
+  if (b.mode === 'rumble') return 'the ground shakes — GET CLEAR';
+  if (b.mode === 'skitter') return `${name} sidesteps — shield, follow him`;
+  if (b.mode === 'throw') return `${name} throws — shield up`;
+  if (b.mode === 'blink') return `${name} slips into the dark — watch your back`;
   if (b.mode === 'windup') return `${name} winds up — SHIELD the charge`;
   if (b.mode === 'charge') return `${name} is charging!`;
   if (b.mode === 'stun' || b.mode === 'stunned') return `${name} reels`;
   if (k === 'mother') return b.mode === 'open' ? `maw open — shoot — ${b.cool.toFixed(1)} s` : `maw opens in ${b.cool.toFixed(1)} s — shield up`;
-  if (k === 'king') return b.cool > 0 ? `next charge in about ${b.cool.toFixed(1)} s` : `${name} is about to rear`;
+  if (k === 'king') return b.cool > 0 ? `${name} prowls — his next move in ${b.cool.toFixed(1)} s` : `${name} is about to move`;
   return b.cool > 0 ? `${name} spits in ${b.cool.toFixed(1)} s` : `${name} spits — shield!`;
 }
 function renderCtrl(v, now, dt) {
@@ -2449,7 +2730,7 @@ function renderCtrl(v, now, dt) {
       (v.lv.gems || []).forEach((gm, i) => { if (!v.gemTaken || !v.gemTaken[i]) mark(gm.x, gm.y, GEMS[gm.k].col, 4); });
       (v.drops || []).forEach(d => mark(d.x, d.y, GEMS[d.k].col, 4));
       if (v.nestOpen) { mark(v.lv.nestC.x, v.lv.nestC.y, '#ffd27a', 7, '255,210,122'); label = 'sonar · the nest is open · fly home'; labelCol = '#ffd27a'; }
-      else if (best < 1e9) { label = `sonar · nearest firefly ${Math.round(best / CELL)} lengths off`; labelCol = '#d8ff7a'; }
+      else if (best < 1e9) { label = `sonar · nearest firefly ${Math.round(best / 64)} lengths off`; labelCol = '#d8ff7a'; }
       else label = 'sonar · nothing left to find here';
     } else {
       let threats = 0;
@@ -2485,30 +2766,26 @@ function renderCtrl(v, now, dt) {
     ctx.strokeStyle = `rgba(${aRgb},.9)`; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(px, py, R * .86, s.shieldA - s.arc / 2, s.shieldA + s.arc / 2); ctx.stroke(); ctx.lineCap = 'butt';
     ctx.fillStyle = '#1a1727'; ctx.strokeStyle = 'rgba(214,186,124,.85)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(px, py, 13, 9, s.a, 0, TAU); ctx.fill(); ctx.stroke();
   }
-  // the dash ring, for a dashing helm gem
-  const hg = v.gems[0];
-  if (st === 0 && !walking && hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix')) {
-    const G = GEMS[hg.k], DR = 10 + R * 1.18, ready = s.dashCool <= 0;
-    const mag = touch.active ? clamp((dist(px, py, touch.x, touch.y) - 10) / R, 0, 1.3) : 0, near = clamp((mag - .75) / .43, 0, 1);
-    const total = dashCooldown(hg), frac = ready ? 1 : clamp(1 - s.dashCool / total, 0, 1);
-    ctx.strokeStyle = `rgba(${G.rgb},${ready ? .35 + .55 * near : .2})`; ctx.lineWidth = ready ? 2 + 2.5 * near : 1.5; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.arc(px, py, DR, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  // the dash, for a dashing helm gem: a ring round the dial that fills as it comes back
+  const hg = v.gems[0], dasher = st === 0 && !walking && hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix');
+  if (dasher) {
+    const G = GEMS[hg.k], DR = 10 + R * 1.18, ready = s.dashCool <= 0, total = dashCooldown(hg), frac = ready ? 1 : clamp(1 - s.dashCool / total, 0, 1);
+    ctx.strokeStyle = `rgba(${G.rgb},${ready ? .6 : .2})`; ctx.lineWidth = ready ? 2.5 : 1.5; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.arc(px, py, DR, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     if (!ready) { ctx.strokeStyle = `rgba(${G.rgb},.85)`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py, DR, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke(); }
-    else if (near > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, px, py, DR + 12, G.rgb, .14 * near); ctx.globalCompositeOperation = 'source-over'; }
     ctx.fillStyle = `rgba(${G.rgb},.9)`; ctx.font = `600 12px ${CTRL_FONT}`; ctx.textAlign = 'center';
-    ctx.fillText(!ready ? 'dash in ' + s.dashCool.toFixed(1) : hg.k === 'phoenix' ? 'fling past the ring to blaze' : 'fling past the ring to dash', px, py + DR + 22); ctx.textAlign = 'left';
+    ctx.fillText(!ready ? 'dash in ' + s.dashCool.toFixed(1) : 'tap a second finger to ' + (hg.k === 'phoenix' ? 'blaze' : 'dash'), px, py + DR + 22); ctx.textAlign = 'left';
   }
-  // the finger
+  dashButton(dasher, s, hg);
+  // the thumb: the stick is wherever it came down
   if (touch.active && !walking && st >= 0) {
-    const mag = clamp((dist(px, py, touch.x, touch.y) - 10) / R, 0, 1.3);
-    ctx.strokeStyle = `rgba(${aRgb},.35)`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 7]); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(touch.x, touch.y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = `rgba(${aRgb},.4)`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(touch.ax, touch.ay, STICK_R, 0, TAU); ctx.stroke(); ctx.fillStyle = `rgba(${aRgb},.08)`; ctx.fill();
     ctx.globalCompositeOperation = 'lighter'; glow(ctx, touch.x, touch.y, 44, aRgb, .22); ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = `rgba(${aRgb},.95)`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(touch.x, touch.y, st === 0 ? 16 : 12, 0, TAU); ctx.stroke();
-    ctx.fillStyle = `rgba(${aRgb},${st === 0 ? .7 : .9})`; ctx.beginPath(); ctx.arc(touch.x, touch.y, st === 0 ? 3 + Math.min(1, mag) * 10 : 4, 0, TAU); ctx.fill();
+    ctx.fillStyle = `rgba(${aRgb},.7)`; ctx.beginPath(); ctx.arc(touch.x, touch.y, 20, 0, TAU); ctx.fill();
   }
 }
 
 /* ------------------------------------------------------------------ input */
-const touch = { active: false, id: null, x: 0, y: 0 }; const keys = {};
+const touch = { active: false, id: null, x: 0, y: 0, ax: 0, ay: 0 }; const keys = {};
 let mode = null, me = 0;
 // TV mode: ?tv=1 makes this page the big screen. It runs the sea; up to two phones join as controllers (mode 'ctrl')
 const TV = new URLSearchParams(location.search).get('tv') === '1';
@@ -2516,40 +2793,59 @@ const TV = new URLSearchParams(location.search).get('tv') === '1';
 try { $('tv-url').textContent = location.host + location.pathname.replace(/\/(index\.html)?$/, '') + '/tv'; } catch (e) {}
 const pad = { x: 0, y: 0, r: 120 };                        // the controller's pad: centre, and the radius that means full speed
 const ctl = { in: [null, null], ready: [false, false], paused: [false, false], holdKey: null, hold: false };   // the TV's view of its two controllers
-const ZERO = { x: 0, y: 0 };
+const ZERO = { x: 0, y: 0, h: 0, d: 0 };
 let ctrlMe = 0, ctrlLobby = null, ctrlClear = -1;
 const isRemote = () => mode === 'guest' || mode === 'ctrl';
 function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
+/* the thumbstick. Wherever a thumb comes down on the sea becomes the centre of a stick, and the drag from there is the push: a little for slow,
+   STICK_R for full. Past that the centre is dragged along, so a thumb never has to find its way back. Nothing has to be reached for and nothing
+   near the ship is covered: the thumb can live in a bottom corner. A second finger anywhere (or the Dash button, or space) is the dash.
+   The older way, where the ship flies toward the finger itself, is still in the menu as Steering: follow finger */
+const STICK_R = 54;
+let steerMode = 'stick', dashUntil = 0;
+try { if (localStorage.getItem('ls-steer') === 'point') steerMode = 'point'; } catch (e) {}
+function requestDash() { dashUntil = performance.now() + 220; }
 canvas.addEventListener('pointerdown', e => {
   if (!mode) return; audio.ensure();
-  if (touch.active) return;
+  if (touch.active) { requestDash(); e.preventDefault(); return; }
   const r = canvas.getBoundingClientRect();
-  touch.active = true; touch.id = e.pointerId; touch.x = e.clientX - r.left; touch.y = e.clientY - r.top;
+  touch.active = true; touch.id = e.pointerId; touch.x = touch.ax = e.clientX - r.left; touch.y = touch.ay = e.clientY - r.top;
   try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  const db = $('btn-dash'); if (db) db.classList.toggle('left', touch.ax > cssW / 2);   // the Dash button sits on the side the steering thumb is not
   e.preventDefault();
 });
 canvas.addEventListener('pointermove', e => {
   if (!touch.active || e.pointerId !== touch.id) return;
-  const r = canvas.getBoundingClientRect(); touch.x = e.clientX - r.left; touch.y = e.clientY - r.top; e.preventDefault();
+  const r = canvas.getBoundingClientRect(); touch.x = e.clientX - r.left; touch.y = e.clientY - r.top;
+  const dx = touch.x - touch.ax, dy = touch.y - touch.ay, d = Math.hypot(dx, dy), lim = STICK_R * 1.2;
+  if (d > lim) { touch.ax = touch.x - dx / d * lim; touch.ay = touch.y - dy / d * lim; }
+  e.preventDefault();
 });
 const endTouch = e => { if (e.pointerId === touch.id) { touch.active = false; touch.id = null; } };
 canvas.addEventListener('pointerup', endTouch); canvas.addEventListener('pointercancel', endTouch);
-window.addEventListener('keydown', e => { const k = e.key.toLowerCase(); keys[k] = true; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); if (/^[1-4]$/.test(k) && running) requestStation(+k - 1); });
+window.addEventListener('keydown', e => { const k = e.key.toLowerCase(); keys[k] = true; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); if ((k === ' ' || k === 'shift') && running && !e.repeat) requestDash(); if (/^[1-4]$/.test(k) && running) requestStation(+k - 1); });
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+// what this player is asking for: x, y the push (length 0 to 1); h a finger or key is down (a light keeps firing where it points); d a dash was asked for
 function myInput() {
-  let x = 0, y = 0;
+  let x = 0, y = 0, h = 0;
   if (touch.active) {
-    const c = mode === 'ctrl', ox = c ? pad.x : shipScreen.x, oy = c ? pad.y : shipScreen.y, dz = c ? 10 : 24, unit = c ? pad.r : 170;
-    const dx = touch.x - ox, dy = touch.y - oy, d = Math.hypot(dx, dy);
-    if (d > 6) { const mag = clamp((d - dz) / unit, 0.08, 1.3); x = dx / d * mag; y = dy / d * mag; }
+    h = 1;
+    if (steerMode === 'stick' || mode === 'ctrl') {
+      const dx = touch.x - touch.ax, dy = touch.y - touch.ay, d = Math.hypot(dx, dy);
+      if (d > 7) { const mag = clamp((d - 7) / (STICK_R - 7), 0, 1); x = dx / d * mag; y = dy / d * mag; }
+    } else {
+      const dx = touch.x - shipScreen.x, dy = touch.y - shipScreen.y, d = Math.hypot(dx, dy);
+      if (d > 6) { const mag = clamp((d - 24) / 170, 0.08, 1); x = dx / d * mag; y = dy / d * mag; }
+    }
   }
-  if (keys['a'] || keys['arrowleft']) x -= 1; if (keys['d'] || keys['arrowright']) x += 1; if (keys['w'] || keys['arrowup']) y -= 1; if (keys['s'] || keys['arrowdown']) y += 1;
-  let m = Math.hypot(x, y); if (m > 1 && !touch.active) { x /= m; y /= m; m = 1; if (keys['shift']) { x *= 1.3; y *= 1.3; } }
-  else if (m > 1.3) { x *= 1.3 / m; y *= 1.3 / m; }
-  return { x, y };
+  let kx = 0, ky = 0;
+  if (keys['a'] || keys['arrowleft']) kx -= 1; if (keys['d'] || keys['arrowright']) kx += 1; if (keys['w'] || keys['arrowup']) ky -= 1; if (keys['s'] || keys['arrowdown']) ky += 1;
+  if (kx || ky) { h = 1; x += kx; y += ky; }
+  const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+  return { x, y, h, d: performance.now() < dashUntil ? 1 : 0 };
 }
 const forced = [null, null];
-window.__ls = { setInput(i, x, y) { forced[i] = x === null ? null : { x, y }; }, get state() { return state; }, get mode() { return mode; }, station(i, s) { setStation(i, s); }, fit(k, s) { return state && fitGem(state, k, s); }, touch, shipScreen, get save() { return loadSave(); }, get voice() { return voice; }, get net() { return net; }, get audio() { return audio; } };
+window.__ls = { setInput(i, x, y, h, d) { forced[i] = x === null ? null : { x, y, h: h ? 1 : 0, d: d ? 1 : 0 }; }, get quality() { return quality; }, get terrain() { return terrain; }, level(i) { loadLevel(i); }, boss() { if (state) { state.bossSpawned = true; riseBoss(state); } }, get state() { return state; }, get mode() { return mode; }, station(i, s) { setStation(i, s); }, fit(k, s) { return state && fitGem(state, k, s); }, touch, shipScreen, get save() { return loadSave(); }, get voice() { return voice; }, get net() { return net; }, get audio() { return audio; } };
 
 /* ------------------------------------------------------------------ networking */
 const net = {
@@ -2617,10 +2913,11 @@ const voice = {
   async toggle() {
     if (this.on) { this.stop(); toast('Your mic is off', 1600); return; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('This browser cannot share the microphone', 2600); return; }
+    audio.session(true);
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
-    } catch (e) { toast(e && e.name === 'NotAllowedError' ? 'Microphone permission was refused' : 'Could not open the microphone', 2800); return; }
-    this.on = true; this.updateBtn(); net.send({ t: 'voice', on: true });
+    } catch (e) { audio.session(false); toast(e && e.name === 'NotAllowedError' ? 'Microphone permission was refused' : 'Could not open the microphone', 2800); return; }
+    this.on = true; this.updateBtn(); net.send({ t: 'voice', on: true }); setTimeout(() => audio.wake(), 400);
     toast(net.connected ? 'Your mic is on' : 'Your mic is on. You can talk once you are connected', 2000);
     if (net.connected) this.place();
   },
@@ -2656,7 +2953,7 @@ const voice = {
   },
   stop(quiet) {
     if (this.stream) { this.stream.getTracks().forEach(t => t.stop()); this.stream = null; }
-    const was = this.on; this.on = false; this.closeCall();
+    const was = this.on; this.on = false; this.closeCall(); if (was) { audio.session(false); setTimeout(() => audio.wake(), 400); }
     if (was && !quiet) net.send({ t: 'voice', on: false });
     if (quiet) this.partnerOn = false;
     this.updateBtn();
@@ -2815,7 +3112,7 @@ function writeSave(d, i) { try { if (d) localStorage.setItem(slotKey(i), typeof 
 function selectSlot(i) { slot = clamp(i, 0, SLOTS - 1); try { localStorage.setItem('ls-slot', String(slot)); } catch (e) {} refreshSaveRow(); }
 function ago(t) { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; }
 function saveData(st) {
-  return { idx: st.idx, gems: st.gems, hold: st.hold, log: st.log, cps: st.cps.map(b => b ? 1 : 0), ff: st.ff.map(f => f.st === 1 ? 1 : 0), waves: st.waves.map(b => b ? 1 : 0), beacon: st.beacon, doorOpen: st.doorOpen, gemTaken: st.gemTaken.map(b => b ? 1 : 0), cages: st.cages.map(c => c.open ? 1 : 0), fog: fog.idx === st.idx ? fogPack() : undefined, when: Date.now() };
+  return { idx: st.idx, lay: LAYOUT, gems: st.gems, hold: st.hold, log: st.log, cps: st.cps.map(b => b ? 1 : 0), ff: st.ff.map(f => f.st === 1 ? 1 : 0), waves: st.waves.map(b => b ? 1 : 0), beacon: st.beacon, latch: st.latch, doorOpen: st.doorOpen, gemTaken: st.gemTaken.map(b => b ? 1 : 0), cages: st.cages.map(c => c.open ? 1 : 0), fog: fog.idx === st.idx ? fogPack() : undefined, when: Date.now() };
 }
 function persistSave(force) {
   if (!state || state.phase === 'end') return;
@@ -3021,13 +3318,18 @@ function handleEvents(evs) {
       case 'crack': audio.crack(); toast('Its armour cracked — shoot it now!', 2600); spawnParticles(ev.x, ev.y, '#ff9ac0', 24, 150, 2.2, .9); ring(ev.x, ev.y, 20, 120, .5, '#ffd3e4', 3); hitStop = Math.max(hitStop, .14); break;
       case 'expose': audio.crack(); toast('The Big Dark reels — hit it!', 2600); spawnParticles(ev.x, ev.y, '#ff9ac0', 30, 170, 2.5, 1); ring(ev.x, ev.y, 30, 150, .55, '#ffd3e4', 3); hitStop = Math.max(hitStop, .14); break;
       case 'rear': audio.rear(); break;
+      case 'burrow': audio.tone(70, .7, 'sawtooth', .05, 0, 42); audio.noise(.6, .05, 180); spawnParticles(ev.x, ev.y, '#8a6a44', 16, 110, 3, .7); toast('He has gone under. Keep moving!', 2200); break;
+      case 'rumble': audio.tone(55, .6, 'sawtooth', .06, 0, 90); buzz([20, 40, 20, 40, 20]); break;
+      case 'erupt': audio.pop(true); audio.noise(.5, .08, 260); spawnParticles(ev.x, ev.y, '#8a6a44', 30, 230, 3.4, .9); ring(ev.x, ev.y, 30, 150, .5, 'rgba(214,186,124,.9)', 4); hitStop = Math.max(hitStop, .08); break;
+      case 'blink': audio.dive(); ring(ev.x, ev.y, 110, 20, .45, 'rgba(196,150,255,.8)', 3); spawnParticles(ev.x, ev.y, '#c496ff', 14, 90, 2, .6); break;
       case 'rising': audio.boss(); toast('Something stirs at the nest. Fly in when you are ready.', 3600); break;
       case 'gate': audio.maw(); toast('The roots close. Face the guardian.', 3000); ring(ev.x, ev.y, 520, 560, .8, 'rgba(196,150,255,.7)', 6); break;
       case 'heart': audio.nest(); MUSIC.stinger('victory'); phaseCard = { t: performance.now(), variant: 'dark2', p: 'heart' }; hitStop = Math.max(hitStop, .25); ring(ev.x, ev.y, 40, 520, 1.4, 'rgba(255,224,170,.9)', 4); break;
       case 'maw': audio.maw(); toast('The siphon is open — hit it while it drags you', 2600); break;
       case 'husk': toast('It left a husk… it will wake again', 2200); break;
       case 'wake': audio.rear(); break;
-      case 'doorshut': audio.door(); toast('The door closed — keep its beacon lit', 2400); break;
+      case 'doorshut': audio.door(); toast('The gate closed. Light its beacon and be quick', 2400); break;
+      case 'doorlatch': audio.checkpoint(); toast('Through! That gate stays open now', 2600); break;
       case 'eat': audio.eat(); spawnParticles(ev.x, ev.y, '#8dff6a', 20, 90, 2.5, .9); break;
       case 'wallhit': audio.hurt(); audio.clank(); spawnParticles(ev.x, ev.y, '#8a7fcf', 14, 120, 2, .6); hitStop = Math.max(hitStop, .06); kick = .1; if (!wallToastShown) { wallToastShown = true; toast('Hitting rock that hard costs a light — ease off near walls', 3000); } break;
       case 'unfit': audio.fit(1); break;
@@ -3060,7 +3362,7 @@ function onMessage(d, i) {
   if (d.t === 'voice') { voice.partnerOn = !!d.on; voice.updateBtn(); toast(d.on ? 'Your partner’s mic is on' : 'Your partner’s mic is off', 1800); if (!d.on && voice.on) setTimeout(() => { if (voice.on && net.connected) voice.place(); }, 400); return; }
   if (net.role === 'host' || net.role === 'tv') {
     const tv = net.role === 'tv', who = tv ? (i | 0) : 1;
-    if (d.t === 'in') { const v = { x: clamp(+d.x || 0, -1.3, 1.3), y: clamp(+d.y || 0, -1.3, 1.3) }; if (tv) ctl.in[who] = v; else guestInput = v; }
+    if (d.t === 'in') { const v = { x: clamp(+d.x || 0, -1, 1), y: clamp(+d.y || 0, -1, 1), h: d.h ? 1 : 0, d: d.d ? 1 : 0 }; if (tv) ctl.in[who] = v; else guestInput = v; }
     else if (d.t !== 'cmd') return;
     else if (d.c === 'st') { const s = d.s | 0; if (tv && state && !net.has(1) && state.crew[1].st === s) { state.crew[1].st = -1; copilot.think = .6; } setStation(who, s); }
     else if (d.c === 'fit' && state) fitGem(state, String(d.k), d.s | 0);
@@ -3121,7 +3423,7 @@ function guestView(now) {
     bullets: B.bl.map(x => { const p = Ab.get(x[0]); return { x: p ? lerp(p[1], x[1], u) : x[1], y: p ? lerp(p[2], x[2], u) : x[2], a: x[3], k: x[4] }; }),
     blobs: B.bb.map(x => { const p = Abb.get(x[0]); return { x: p ? lerp(p[1], x[1], u) : x[1], y: p ? lerp(p[2], x[2], u) : x[2], ref: x[3], goo: x[4] }; }),
     cages: (L.cg || []).map(c => ({ open: c < 0, hpf: c < 0 ? 0 : c })), moss: (L.ms || []).map(m => !!m),
-    enemies: B.en.map(x => { const p = Ae.get(x[0]); return { id: x[0], type: x[1], x: p ? lerp(p[2], x[2], u) : x[2], y: p ? lerp(p[3], x[3], u) : x[3], hpf: x[4], flash: x[5], mouth: x[6], t: x[7], mode: x[8], eng: x[9], slow: x[10], burn: x[11], face: x[12], v: x[13], crack: x[14], exposed: x[15], barb: x[16], stuck: x[17], flare: x[18], variant: x[19] || undefined, tele: x[20] || 0, roar: x[21] || 0, heartT: x[22] || 0, lurk: !!x[23], r: x[19] ? BOSS_DEF[x[19]].r : ETYPES[x[1]].r, vx: p ? x[2] - p[2] : 0, vy: p ? x[3] - p[3] : 0 }; }),
+    enemies: B.en.map(x => { const p = Ae.get(x[0]); return { id: x[0], type: x[1], x: p ? lerp(p[2], x[2], u) : x[2], y: p ? lerp(p[3], x[3], u) : x[3], hpf: x[4], flash: x[5], mouth: x[6], t: x[7], mode: x[8], eng: x[9], slow: x[10], burn: x[11], face: x[12], v: x[13], crack: x[14], exposed: x[15], barb: x[16], stuck: x[17], flare: x[18], variant: x[19] || undefined, tele: x[20] || 0, roar: x[21] || 0, heartT: x[22] || 0, lurk: !!x[23], sink: x[24] || 0, r: x[19] ? BOSS_DEF[x[19]].r : ETYPES[x[1]].r, vx: p ? x[2] - p[2] : 0, vy: p ? x[3] - p[3] : 0 }; }),
     ff: B.ff.map((x, i) => ({ x: A.ff[i] ? lerp(A.ff[i][0], x[0], u) : x[0], y: A.ff[i] ? lerp(A.ff[i][1], x[1], u) : x[1], st: x[2] })),
     cps: [...L.cp].map(c => c === '1'), beacon: L.bc, doorOpen: Object.fromEntries(DOOR_GROUPS.map((g, i) => [g, !!L.dr[i]])), dim: !!L.dm,
     stats: L.stt ? { time: L.stt[0], hurt: L.stt[1], dark: L.stt[2], swaps: L.stt[3], kills: L.stt[4], dashes: L.stt[5] } : null,
@@ -3133,7 +3435,7 @@ function hostView(st) {
     ship: { x: st.ship.x, y: st.ship.y, a: st.ship.a, vx: st.ship.vx, vy: st.ship.vy, shieldA: st.ship.shieldA, lan: [st.ship.lan[0].a, st.ship.lan[1].a], light: st.ship.light, inv: st.ship.inv, mass: st.ship.mass, dash: st.ship.dash, dashCool: st.ship.dashCool, arc: shieldArc(st), podA: st.ship.pod ? st.ship.pod.a : 0, podLen: st.ship.pod ? st.ship.pod.len : 0, reach: podReach(st), drone: st.ship.drone },
     crew: st.crew, bullets: st.bullets, blobs: st.blobs, gems: st.gems, hold: st.hold, gemTaken: st.gemTaken, drops: st.drops, chunks: st.chunks, slime: st.slime.map(z => ({ id: z.id, x: z.x, y: z.y, r: z.r, life: z.life / z.life0, nap: z.nap, hot: z.hot, lit: z.lit })),
     webs: st.webs.map(w => ({ id: w.id, x: w.x, y: w.y, life: w.life / w.life0 })), torches: st.torches.map(z => ({ id: z.id, x: z.x, y: z.y, life: z.life / z.life0 })),
-    enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / (e.variant ? BOSS_DEF[e.variant].hp : ETYPES[e.type].hp), flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, eng: e.eng, slow: e.slow > 0, burn: e.burn > 0, face: e.face, v: e.v || 0, crack: e.crack > 0, exposed: e.exposed > 0, barb: e.barb > 0, stuck: e.stuck > 0, flare: e.flare || 0, variant: e.variant, tele: e.tele || 0, roar: e.roar || 0, heartT: e.heartT || 0, lurk: !!e.lurk, r: e.r, vx: e.vx, vy: e.vy })),
+    enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / (e.variant ? BOSS_DEF[e.variant].hp : ETYPES[e.type].hp), flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, eng: e.eng, slow: e.slow > 0, burn: e.burn > 0, face: e.face, v: e.v || 0, crack: e.crack > 0, exposed: e.exposed > 0, barb: e.barb > 0, stuck: e.stuck > 0, flare: e.flare || 0, variant: e.variant, tele: e.tele || 0, roar: e.roar || 0, heartT: e.heartT || 0, lurk: !!e.lurk, sink: e.sink || 0, r: e.r, vx: e.vx, vy: e.vy })),
     cages: st.cages.map(c => ({ open: c.open, hpf: c.hp / 6 })), moss: st.moss.map(t => t <= 0),
     ff: st.ff, cps: st.cps, beacon: st.beacon, doorOpen: st.doorOpen, dim: st.dim, stats: st.stats, boss: null };
 }
@@ -3141,7 +3443,10 @@ function hostView(st) {
 function frame(now) {
   if (!running) return;
   requestAnimationFrame(frame);
-  const dt = Math.min(.1, (now - lastFrame) / 1000); lastFrame = now;
+  // never more than 60 pictures a second (some screens offer 120), 30 with Cool running on or on a phone that is only a TV's controller
+  const gap = now - lastFrame; if (gap < (quality.cool || mode === 'ctrl' ? 30 : 14)) return;
+  const work0 = performance.now();
+  const dt = Math.min(.067, gap / 1000); lastFrame = now;
   dlgTick(dt); cutTick(dt);
   let view = null;
   if (mode === 'host' || mode === 'solo' || mode === 'tv') {
@@ -3150,6 +3455,7 @@ function frame(now) {
     if (!paused && state && state.phase !== 'end') {
       const inputs = mode === 'tv' ? [forced[0] || ctl.in[0] || ZERO, net.has(1) ? (ctl.in[1] || ZERO) : (forced[1] || copilot.update(state, dt))]
         : [forced[0] || myInput(), mode === 'solo' ? (forced[1] || copilot.update(state, dt)) : guestInput];
+      lastMine = mode === 'tv' ? null : inputs[0];
       if (hitStop > 0) hitStop -= dt;
       else {
         acc += dt;
@@ -3163,21 +3469,23 @@ function frame(now) {
     view = state ? hostView(state) : null;
     if (view) updateHud(view);
     saveT += dt; if (saveT > 2) { saveT = 0; persistSave(false); }
-    if ((mode === 'host' || mode === 'tv') && net.connected && now - lastSnapSent >= SNAP_MS) { lastSnapSent = now; net.send(snapshot(state)); }
+    if ((mode === 'host' || mode === 'tv') && net.connected && now - lastSnapSent >= (mode === 'tv' ? 100 : SNAP_MS)) { lastSnapSent = now; net.send(snapshot(state)); }
   } else if (isRemote()) {
-    const inp = forced[me] || myInput();
-    if (now - lastInputSent >= INPUT_MS && (!lastInput || inp.x !== lastInput.x || inp.y !== lastInput.y || now - lastInputSent > 400)) {
-      lastInputSent = now; lastInput = inp; net.send({ t: 'in', x: Math.round(inp.x * 100) / 100, y: Math.round(inp.y * 100) / 100 });
+    const inp = forced[me] || myInput(); lastMine = inp;
+    if (now - lastInputSent >= INPUT_MS && (!lastInput || inp.x !== lastInput.x || inp.y !== lastInput.y || inp.h !== lastInput.h || inp.d !== lastInput.d || now - lastInputSent > 400)) {
+      lastInputSent = now; lastInput = inp; net.send({ t: 'in', x: Math.round(inp.x * 100) / 100, y: Math.round(inp.y * 100) / 100, h: inp.h, d: inp.d });
     }
     view = guestView(now); if (view) updateHud(view);
   }
   render(view, now, dt);
   updateMusic(view, now);
+  qualityTick(gap, performance.now() - work0);
 }
 // what the soundtrack should be doing: a fight is any two shadows close to the ship; it winds down a few seconds after they go
 let musicT = 0, musicQuietSince = 0, musicMood = 'calm';
 function updateMusic(v, now) {
   if (now - musicT < 250) return; musicT = now;
+  if (audio.ctx && audio.ctx.state !== 'running') audio.wake();
   let m = 'calm';
   if (v && running) {
     if (v.phase === 'victory') m = 'victory';
@@ -3195,6 +3503,10 @@ function updateMusic(v, now) {
 
 /* ------------------------------------------------------------------ UI wiring */
 audio.init();
+// any tap anywhere is a chance to start or restart the sound; so is the page coming back to the front
+document.addEventListener('pointerdown', () => audio.ensure(), { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { audio.wake(); if (audio.sil && audio.unmuted) { try { const p = audio.sil.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } } });
+window.addEventListener('pageshow', () => audio.wake());
 document.querySelectorAll('.st').forEach(b => { b.addEventListener('pointerdown', e => { e.preventDefault(); requestStation(+b.dataset.st); }); });
 $('btn-host').onclick = () => { audio.ensure(); show('s-host'); net.host(); };
 $('btn-join').onclick = () => { audio.ensure(); show('s-join'); $('join-status').textContent = ''; setTimeout(() => $('join-code').focus(), 50); };
@@ -3222,6 +3534,12 @@ $('btn-join-go').onclick = () => {
 $('join-code').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-join-go').click(); });
 $('join-code').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); });
 $('btn-sound').onclick = () => audio.toggle();
+// Dash: its own button, so nothing has to be reached for
+{ const db = $('btn-dash'); db.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.ensure(); requestDash(); buzz(12); }); db.addEventListener('contextmenu', e => e.preventDefault()); }
+function optLabels() { $('btn-steer').textContent = steerMode === 'stick' ? 'Steering: thumbstick' : 'Steering: follow finger'; $('btn-cool').textContent = quality.cool ? 'Picture: cool running' : 'Picture: smooth'; }
+$('btn-steer').onclick = () => { steerMode = steerMode === 'stick' ? 'point' : 'stick'; try { localStorage.setItem('ls-steer', steerMode); } catch (e) {} optLabels(); toast(steerMode === 'stick' ? 'Thumb down anywhere, then push' : 'The ship flies toward your finger', 2400); };
+$('btn-cool').onclick = () => { quality.cool = !quality.cool; try { localStorage.setItem('ls-cool', quality.cool ? '1' : '0'); } catch (e) {} optLabels(); toast(quality.cool ? 'Cool running: half the pictures, a cooler phone' : 'Smooth: every picture', 2600); };
+optLabels();
 $('btn-music').onclick = () => { if (mode === 'ctrl') { net.send({ t: 'cmd', c: 'music' }); toast('Music switched on the TV', 1600); } else audio.toggleMusic(); };
 $('btn-voice').onclick = () => { if (!voice.on) stats.send('/voice/on', '', true); voice.toggle(); };
 $('btn-menu').onclick = () => { if (!running) return; show('s-menu'); if (isRemote()) net.send({ t: 'cmd', c: 'pause' }); };

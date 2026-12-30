@@ -51,12 +51,20 @@ window.MUSIC = (() => {
   const freq = (deg, oct = 0) => { const m = MODES[w().mode]; const o = Math.floor(deg / 7) + oct, d = ((deg % 7) + 7) % 7; return w().root * Math.pow(2, o + m[d] / 12); };
   const stepDur = () => 60 / w().bpm / 4;
 
-  function init(c) {
-    if (ctx) return; ctx = c;
+  /* init builds the whole graph; called again with force it builds a fresh one and lets the old one fall silent. That is the cure for the two ways
+     a long session can lose its music for good: a filter or the echo loop going unstable (after which every sample through it is NaN, forever),
+     and a browser that quietly drops the graph after an interruption. The watchdog below listens for both */
+  let ana = null, abuf = null, wd = 0, silentT = 0, rebuilds = 0;
+  function init(c, force) {
+    if (ctx && !force) return;
+    if (timer) { clearInterval(timer); timer = null; }
+    try { if (outG) outG.disconnect(); if (master) master.disconnect(); if (dlyG) dlyG.disconnect(); if (revG) revG.disconnect(); } catch (e) {}
+    ctx = c; layers = {};
     master = c.createGain(); duckG = c.createGain(); comp = c.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 2.5; comp.attack.value = .01; comp.release.value = .2;
     outG = c.createGain(); outG.gain.value = muted || !enabled ? 0 : LEVEL; duckG.gain.value = 1; master.gain.value = 1;
     master.connect(comp).connect(duckG).connect(outG).connect(c.destination);   // the level control sits after the compressor's make-up gain
+    try { ana = c.createAnalyser(); ana.fftSize = 256; duckG.connect(ana); abuf = ana.getFloatTimeDomainData ? new Float32Array(ana.fftSize) : new Uint8Array(ana.fftSize); } catch (e) { ana = null; }
     // reverb: a generated stereo impulse
     const n = Math.floor(c.sampleRate * 2.2), ir = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6); }
@@ -103,8 +111,19 @@ window.MUSIC = (() => {
   // ---- the sequencer
   function tick() {
     if (!ctx) return;
-    if (ctx.state !== 'running') { nextT = ctx.currentTime + .1; return; }
-    while (nextT < ctx.currentTime + .16) { schedule(step, nextT); nextT += stepDur(); step++; }
+    if (ctx.state !== 'running') { nextT = ctx.currentTime + .1; silentT = 0; return; }
+    if (nextT < ctx.currentTime - .4) nextT = ctx.currentTime + .05;    // the timer was held up (a busy phone, a hidden tab): pick up from now, not in a burst
+    let n = 0; while (nextT < ctx.currentTime + .16 && n++ < 8) { try { schedule(step, nextT); } catch (e) {} nextT += stepDur(); step++; }
+    if (++wd >= 25) { wd = 0; watchdog(); }
+  }
+  // once a second: is anything coming out? Not-a-number anywhere, or eight seconds of nothing while music is meant to be playing, and the graph is rebuilt
+  function watchdog() {
+    if (!ana || muted || !enabled || !MIX[mood] || !Object.keys(MIX[mood]).some(k => MIX[mood][k] > 0)) { silentT = 0; return; }
+    let peak = 0, bad = false;
+    if (abuf instanceof Float32Array) { ana.getFloatTimeDomainData(abuf); for (let i = 0; i < abuf.length; i++) { const x = abuf[i]; if (x !== x || x === Infinity || x === -Infinity) { bad = true; break; } const a = x < 0 ? -x : x; if (a > peak) peak = a; } }
+    else { ana.getByteTimeDomainData(abuf); for (let i = 0; i < abuf.length; i++) { const a = Math.abs(abuf[i] - 128) / 128; if (a > peak) peak = a; } }
+    silentT = peak < 1e-4 ? silentT + 1 : 0;
+    if (bad || silentT >= 8) { silentT = 0; rebuilds++; init(ctx, true); }
   }
   function schedule(s, t) {
     const d = stepDur(), i = s % 16, bar = Math.floor(s / 16), ph = bar % 8, cfg = w(), M = MIX[barMood] || MIX.calm;
@@ -161,7 +180,7 @@ window.MUSIC = (() => {
     else if (name === 'theft') { const o = ctx.createOscillator(), gn = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(55, t); o.frequency.exponentialRampToValueAtTime(27, t + 6); env(gn, t, 1.5, .5, 2, .8, 6, 2.5); o.connect(gn).connect(layers.heart); gn.connect(rev); o.start(t); o.stop(t + 9); }
     else if (name === 'victory') { const run = [0, 2, 4, 7, 9, 11, 14]; run.forEach((dg, k) => pluck(t + k * .11, freq(dg, 1), .9, .3, layers.lead, true)); kick(t + .8, .8); }
   }
-  function state() { return { mood, world, dim, running: !!ctx, step, bpm: w().bpm }; }
+  function state() { return { mood, world, dim, running: !!ctx, step, bpm: w().bpm, rebuilds, silentT }; }
   function nodes() { return { master, comp, outG, layers }; }
-  return { init, setMood, setWorld, duck, setMute, setEnabled, stinger, state, nodes, get enabled() { return enabled; } };
+  return { init, rebuild() { if (ctx) init(ctx, true); }, setMood, setWorld, duck, setMute, setEnabled, stinger, state, nodes, get enabled() { return enabled; } };
 })();
