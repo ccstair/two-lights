@@ -15,7 +15,7 @@ const SHIELD_R = 50, SHIELD_ARC = Math.PI * 0.62, SHIELD_TURN = 4.2;
 const LIGHT_MAX = 5, REGEN_EVERY = 14, INVUL = 1.4;
 const FF_PICK_R = 100, CP_R = 125, WAVE_R = 300, BEACON_R = 24, BEACON_HIT = 0.07;
 const SNAP_MS = 50, INPUT_MS = 33;
-const PEER_PREFIX = 'lantern-ship-v4-';
+const PEER_PREFIX = 'lantern-ship-v5-';
 const SAVE_KEY = 'ls-save-v2', SLOTS = 3, WALL_HURT = 195;
 /* usage counts: anonymous events for Cloudflare Web Analytics (no cookies, no ids, nothing personal: a path like /ev/sea-2/complete/10-15 and nothing else).
    cf.js loads Cloudflare's beacon only on the live Cloudflare site with a token set, and never with Do Not Track or ?nostats; page views come from the beacon
@@ -218,7 +218,7 @@ function newState(idx, keepCrew, keep) {
     cages: lv.cages.map(() => ({ hp: 6, open: false })), moss: lv.moss.map(() => 0), spores: lv.spores.map(() => false),
     cps: lv.checkpoints.map(() => false), cp: { x: lv.start.x, y: lv.start.y },
     waves: lv.waves.map(() => false), beacon: lv.beacons.map(() => 0), latch: {}, doorOpen: Object.fromEntries(DOOR_GROUPS.map(g => [g, false])),
-    bossSpawned: false, bossDead: !lv.boss, arena: null, arenaClosed: false, nestOpen: false, dim: lv.dim, dark1: false, said: {}, cues: [],
+    bossSpawned: false, bossDead: !lv.boss, arena: null, arenaClosed: false, nestOpen: false, dim: lv.dim, dark1: false, said: {}, cues: [], scene: [], sceneT: 0, calm: null,
     ambientT: 8, shake: 0, hurtT: 0, events: [],
     stats: { hurt: 0, dark: 0, swaps: 0, kills: 0, dashes: 0, time: 0 }, log: keep.log ? JSON.parse(JSON.stringify(keep.log)) : {},
   };
@@ -227,7 +227,7 @@ function newState(idx, keepCrew, keep) {
   lv.lurkers.forEach(l => { const e = spawnEnemy(st, 'lurker', l.x, l.y); e.mode = 'hide'; e.cool = 1; });
   lv.statics.forEach(sd => { const e = spawnEnemy(st, sd.type, sd.x, sd.y); e.husky = !!sd.husky; e.mode = sd.type === 'carapace' || sd.type === 'brood' ? 'sleep' : sd.type === 'siphon' ? 'closed' : ''; e.cool = sd.type === 'siphon' ? 4 : rnd(1, 2); e.face = -Math.PI / 2; });
   if (keep.resume && keep.resume.idx === idx && keep.resume.lay === LAYOUT) {
-    const r = keep.resume;
+    const r = keep.resume; if ((r.ff || []).some(Boolean) || (r.cps || []).some(Boolean)) st.cues.length = 0;   // picking a sea back up: the opening conversation has been had
     (r.cps || []).forEach((b, i) => { if (b && lv.checkpoints[i]) { st.cps[i] = true; st.cp = { x: lv.checkpoints[i].x, y: lv.checkpoints[i].y }; } });
     st.ship.x = st.cp.x; st.ship.y = st.cp.y;
     (r.ff || []).forEach((b, i) => { if (b && st.ff[i]) { st.ff[i].st = 1; st.ff[i].x = st.ship.x; st.ff[i].y = st.ship.y; } });
@@ -441,24 +441,24 @@ const SCRIPT = {
   win4: ['wick', "Linnet. I'm sorry. I thought I could do it alone."], win5: ['keeper', "I know, you daft old bird. Come home."],
 };
 const WHO = window.CAST;   // see cast.js: who everyone is, and their faces
+// Two ways to talk. say() is an aside: a subtitle in the corner while the game carries on. scene() is a conversation: the sea holds still until the line is tapped on.
 function say(st, id, once) { if (!SCRIPT[id]) return; if (st.said[id]) return; st.said[id] = 1; st.events.push({ e: 'say', id }); }
-function cue(st, lines) { let t = 0; lines.forEach(([dt, id]) => { t += dt; st.cues.push({ t, id }); }); }
-function runCues(st, dt) { for (let i = st.cues.length - 1; i >= 0; i--) { st.cues[i].t -= dt; if (st.cues[i].t <= 0) { say(st, st.cues[i].id); st.cues.splice(i, 1); } } }
+function scene(st, ids) { ids.forEach(id => { if (!SCRIPT[id] || st.said[id]) return; st.said[id] = 1; if (!st.scene.length) st.sceneT = 0; st.scene.push(id); }); }
+function sceneNext(st, id) { if (!st.scene.length || (id && st.scene[0] !== id)) return; st.scene.shift(); st.sceneT = 0; }
+const sceneHold = id => 6 + SCRIPT[id][1].length * .09;   // nobody tapped: it moves on by itself, slowly
+function cue(st, lines) { let t = 0; lines.forEach(([dt, id]) => { t += dt; st.cues.push({ t, id }); }); }   // an id is an aside, a list of ids is a scene
+function runCues(st, dt) { for (let i = st.cues.length - 1; i >= 0; i--) { st.cues[i].t -= dt; if (st.cues[i].t <= 0) { const id = st.cues[i].id; st.cues.splice(i, 1); if (Array.isArray(id)) scene(st, id); else say(st, id); } } }
 function cueStory(st, when) {
   const w = st.idx + 1, k = st.lv.bossKind;
   if (when === 'start') {
-    if (w === 1) cue(st, [[2.5, 'w1a'], [5.5, 'w1b'], [5, 'w1c'], [5, 'w1d'], [3, 'w1e']]);
-    if (w === 2) cue(st, [[2.5, 'w2a'], [5.5, 'w2b'], [5, 'w2c'], [2.5, 'w2d'], [3, 'w2e']]);
-    if (w === 3) cue(st, [[2.5, 'w3a'], [5.5, 'w3b'], [5, 'w3c']]);
-    if (w === 4) cue(st, [[2.5, 'w4a'], [6, 'w4b'], [6, 'w4c']]);
-    if (w === 5) cue(st, [[2.5, 'w5a'], [5, 'w5b'], [2.5, 'w5c'], [2.5, 'w5d']]);
+    cue(st, [[3.7, { 1: ['w1a', 'w1b', 'w1c', 'w1d', 'w1e'], 2: ['w2a', 'w2b', 'w2c', 'w2d', 'w2e'], 3: ['w3a', 'w3b', 'w3c'], 4: ['w4a', 'w4b', 'w4c'], 5: ['w5a', 'w5b', 'w5c', 'w5d'] }[w] || []]]);
   }
-  if (when === 'boss') cue(st, [[1.2, 'boss_' + k]]);
-  if (when === 'bossdead') cue(st, [[1, 'dead_' + k], [4, 'dead_' + k + '2']]);
-  if (when === 'theft') cue(st, [[.5, 'theft1'], [3, 'theft2'], [3.2, 'theft3'], [3.2, 'theft4'], [3.4, 'theft5'], [2.6, 'theft6']]);
-  if (when === 'flee') cue(st, [[.5, 'flee1'], [2.5, 'flee2'], [3, 'flee3']]);
-  if (when === 'heart') cue(st, [[.8, 'heart1'], [4.2, 'heart2'], [2.6, 'heart3']]);
-  if (when === 'victory') cue(st, [[1, 'win1'], [2.5, 'win2'], [2.5, 'win3'], [3.5, 'win4'], [4, 'win5']]);
+  if (when === 'boss') cue(st, [[1.9, ['boss_' + k]]]);
+  if (when === 'bossdead') cue(st, [[1.2, ['dead_' + k, 'dead_' + k + '2']]]);
+  if (when === 'theft') cue(st, [[.6, ['theft1', 'theft2']], [4.2, ['theft3', 'theft4']], [4.4, ['theft5', 'theft6']]]);
+  if (when === 'flee') cue(st, [[.5, ['flee1']], [2.6, ['flee2', 'flee3']]]);
+  if (when === 'heart') cue(st, [[1.7, ['heart1', 'heart2', 'heart3']]]);
+  if (when === 'victory') cue(st, [[1, ['win1', 'win2']], [3.5, ['win3']], [4, ['win4', 'win5']]]);
 }
 // a guardian crosses into a new phase: it roars, shrugs the ship off, and for a breath nothing hurts it
 function bossPhase(st, e) {
@@ -482,6 +482,7 @@ function hurtShip(st, ax, ay, knock, force) {
 }
 
 function step(st, inputs, dt) {
+  if (st.scene.length) return null;   // someone is talking: the sea holds still
   st.time += dt;
   st.introT = Math.max(0, st.introT - dt);
   st.shake = Math.max(0, st.shake - dt * 2.5);
@@ -1159,7 +1160,7 @@ function step(st, inputs, dt) {
   /* fireflies */
   st.ff.forEach((f, i) => {
     if (f.st === 0) {
-      if (dist(f.x, f.y, ship.x, ship.y) < FF_PICK_R) { f.st = 1; st.events.push({ e: 'firefly', x: f.x, y: f.y, n: st.ff.filter(z => z.st === 1).length }); if (f.heart) { st.events.push({ e: 'heart', x: f.x, y: f.y }); say(st, ['heart1', 'heart2', 'heart3'][st.said.hearts = ((st.said.hearts || 0) + 1) % 3]); } }
+      if (dist(f.x, f.y, ship.x, ship.y) < FF_PICK_R) { f.st = 1; st.events.push({ e: 'firefly', x: f.x, y: f.y, n: st.ff.filter(z => z.st === 1).length }); if (f.heart) st.events.push({ e: 'heart', x: f.x, y: f.y }); }
     } else if (f.st === 1) {
       const k = i % 3, ang = f.ph + st.time * (1.1 + k * .2), rad = 40 + k * 9;
       const tx = ship.x + Math.cos(ang) * rad, ty = ship.y + Math.sin(ang) * rad;
@@ -1169,7 +1170,8 @@ function step(st, inputs, dt) {
   const got = st.ff.filter(f => f.st === 1).length;
   if (got === 1 && !st.said.first) { st.said.first = 1; say(st, 'f' + (st.idx + 1)); }
   if (got * 2 >= st.ff.length && st.ff.length && !st.said.half && got < st.ff.length) { st.said.half = 1; say(st, 'half'); }
-  if (got === st.ff.length && st.ff.length && !st.said.all) { st.said.all = 1; say(st, 'all' + (st.idx + 1)); }
+  if (got === st.ff.length && st.ff.length && !st.said.all) { st.said.all = 1; st.calm = { ids: ['all' + (st.idx + 1)], t: 0 }; }
+  if (st.calm) { st.calm.t += dt; if (st.calm.t > .8 && (st.calm.t > 7 || !st.enemies.some(e => !e.lurk && e.hp > 0 && e.mode !== 'hide' && e.mode !== 'sleep' && e.mode !== 'closed' && dist(e.x, e.y, ship.x, ship.y) < 560))) { scene(st, st.calm.ids); st.calm = null; } }
 
   /* gems: placed pickups and drops */
   lv.gems.forEach((g, i) => { if (!st.gemTaken[i] && dist(g.x, g.y, ship.x, ship.y) < FF_PICK_R) { if (st.hold.length >= HOLD_MAX) return; st.gemTaken[i] = true; st.hold.push(g.k); st.events.push({ e: 'gem', k: g.k, x: g.x, y: g.y }); } });
@@ -1258,6 +1260,7 @@ function snapshot(st) {
     stt: st.phase !== 'play' ? [r1(st.stats.time), st.stats.hurt, st.stats.dark, st.stats.swaps, st.stats.kills, st.stats.dashes] : 0, jl: st.phase === 'end' ? logLine(st.log) : undefined,
     cu: cut && !cut.remote ? [cut.id, cut.i, cut.lines[cut.i][0], cut.lines[cut.i][1], cut.place, cut.lines.length] : 0,
     bi: (() => { const b = st.enemies.find(e => e.type === 'boss'); return b ? [r1(b.cool), r1(b.lungeT || 0), b.mode || '', b.variant, b.exposed > 0 ? 1 : 0, b.crack > 0 ? 1 : 0, r2(b.v || 0), r2(b.roar || 0)] : 0; })(),
+    sc: st.scene[0] || 0,
     sk: r2(st.shake), ht: r2(st.hurtT), pz: !$('s-refit').hidden ? 2 : mode === 'tv' ? (!net.has(0) ? 4 : ctl.paused.some(Boolean) ? 1 : [0, 1].some(k => net.has(k) && !ctl.ready[k]) ? 3 : 0) : !$('s-menu').hidden ? 1 : 0,
     ev: st.events.splice(0),
   };
@@ -2823,7 +2826,7 @@ canvas.addEventListener('pointermove', e => {
 });
 const endTouch = e => { if (e.pointerId === touch.id) { touch.active = false; touch.id = null; } };
 canvas.addEventListener('pointerup', endTouch); canvas.addEventListener('pointercancel', endTouch);
-window.addEventListener('keydown', e => { const k = e.key.toLowerCase(); keys[k] = true; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); if ((k === ' ' || k === 'shift') && running && !e.repeat) requestDash(); if (/^[1-4]$/.test(k) && running) requestStation(+k - 1); });
+window.addEventListener('keydown', e => { const k = e.key.toLowerCase(); keys[k] = true; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); if ((k === ' ' || k === 'enter') && running && talk.id) { if (!e.repeat) talkTap(); return; } if ((k === ' ' || k === 'shift') && running && !e.repeat) requestDash(); if (/^[1-4]$/.test(k) && running) requestStation(+k - 1); });
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 // what this player is asking for: x, y the push (length 0 to 1); h a finger or key is down (a light keeps firing where it points); d a dash was asked for
 function myInput() {
@@ -2845,7 +2848,7 @@ function myInput() {
   return { x, y, h, d: performance.now() < dashUntil ? 1 : 0 };
 }
 const forced = [null, null];
-window.__ls = { setInput(i, x, y, h, d) { forced[i] = x === null ? null : { x, y, h: h ? 1 : 0, d: d ? 1 : 0 }; }, get quality() { return quality; }, get terrain() { return terrain; }, level(i) { loadLevel(i); }, boss() { if (state) { state.bossSpawned = true; riseBoss(state); } }, get state() { return state; }, get mode() { return mode; }, station(i, s) { setStation(i, s); }, fit(k, s) { return state && fitGem(state, k, s); }, touch, shipScreen, get save() { return loadSave(); }, get voice() { return voice; }, get net() { return net; }, get audio() { return audio; } };
+window.__ls = { setInput(i, x, y, h, d) { forced[i] = x === null ? null : { x, y, h: h ? 1 : 0, d: d ? 1 : 0 }; }, get quality() { return quality; }, get terrain() { return terrain; }, level(i) { loadLevel(i); }, boss() { if (state) { state.bossSpawned = true; riseBoss(state); } }, get state() { return state; }, get mode() { return mode; }, station(i, s) { setStation(i, s); }, fit(k, s) { return state && fitGem(state, k, s); }, touch, shipScreen, get save() { return loadSave(); }, get voice() { return voice; }, get net() { return net; }, get audio() { return audio; }, get talk() { return talk; }, talkTap() { return talkTap(); }, scene(ids) { if (state) scene(state, ids); }, say(id) { if (state) { delete state.said[id]; say(state, id); } } };
 
 /* ------------------------------------------------------------------ networking */
 const net = {
@@ -3042,24 +3045,42 @@ function cutRemote(cu) {
 }
 function show(id) { const wasHowto = !$('s-howto').hidden; screens.forEach(s => { $(s).hidden = s !== id; }); if (wasHowto && id !== 's-howto') howtoClosed(); if (id === 's-howto' && typeof howto !== 'undefined') howto.reset(); document.body.classList.add('screen-open'); document.body.classList.toggle('screen-refit', id === 's-refit'); MUSIC.duck(running && (id === 's-menu' || id === 's-refit' || id === 's-wait')); }
 function hideScreens() { const wasHowto = !$('s-howto').hidden; screens.forEach(s => { $(s).hidden = true; }); if (wasHowto) howtoClosed(); document.body.classList.remove('screen-open', 'screen-refit'); MUSIC.duck(false); }
-const dlg = { q: [], cur: null, shown: 0, t: 0 };
-function dlgSay(id) { if (SCRIPT[id]) dlg.q.push({ id, at: performance.now() }); }
-function dlgReset() { dlg.q.length = 0; dlg.cur = null; $('dlg').classList.remove('show'); }
-function dlgTick(dt) {
-  const el = $('dlg');
-  if (!dlg.cur) {
-    if (!dlg.q.length) { if (el.classList.contains('show')) { dlg.t += dt; if (dlg.t > .5) el.classList.remove('show'); } return; }
-    // a line that waited too long behind others is stale: skip it
-    let nx = dlg.q.shift(); while (nx && performance.now() - nx.at > 9000 && dlg.q.length) nx = dlg.q.shift();
-    dlg.cur = nx.id; dlg.shown = 0; dlg.t = 0;
-    const [who] = SCRIPT[dlg.cur], W = WHO[who], av = el.querySelector('.who');
-    av.style.background = 'transparent'; av.innerHTML = portraitSVG(who, 44); el.querySelector('.nm').textContent = W.name; el.querySelector('.nm').style.color = W.col; el.querySelector('.tx').textContent = ''; el.classList.add('show'); audio.talk(who);
-  }
-  const text = SCRIPT[dlg.cur][1];
-  if (dlg.shown < text.length) { dlg.shown = Math.min(text.length, dlg.shown + dt * 46); el.querySelector('.tx').textContent = text.slice(0, Math.floor(dlg.shown)); }
-  else { dlg.t += dt; if (dlg.t > 2.2 + text.length * .028) { dlg.cur = null; dlg.t = 0; } }
+// asides: a line of subtitle in the corner, no box, nothing to tap, never in the way
+const sub = { q: [], cur: null, t: 0 };
+function subSay(id) { if (SCRIPT[id]) sub.q.push({ id, at: performance.now() }); }
+function subTick(dt) {
+  const el = $('sub');
+  if (talk.id) { if (sub.cur) { sub.cur = null; el.classList.remove('show'); } return; }   // a conversation has the floor
+  if (sub.cur) { sub.t -= dt; if (sub.t <= 0) { sub.cur = null; el.classList.remove('show'); sub.t = .35; } return; }
+  if (sub.t > 0) { sub.t -= dt; return; }
+  if (!sub.q.length) return;
+  // a line that waited too long behind others is stale: skip it
+  let nx = sub.q.shift(); while (nx && performance.now() - nx.at > 9000 && sub.q.length) nx = sub.q.shift();
+  const [who, text] = SCRIPT[nx.id], W = WHO[who];
+  sub.cur = nx.id; sub.t = 2.6 + text.length * .055;
+  el.querySelector('.who').innerHTML = portraitSVG(who, 44); el.querySelector('.nm').textContent = W.name; el.querySelector('.nm').style.color = W.col; el.querySelector('.tx').textContent = text; el.classList.add('show'); audio.talk(who);
 }
-function dlgAdvance() { if (!dlg.cur) return; const text = SCRIPT[dlg.cur][1]; if (dlg.shown < text.length) { dlg.shown = text.length; $('dlg').querySelector('.tx').textContent = text; dlg.t = 0; } else { dlg.cur = null; dlg.t = 0; } }
+// conversations: the host holds the game on a line (view.talk) until either of you taps it on
+const talk = { id: null, shown: 0, at: 0 };
+function talkTick(v, dt) {
+  const id = (v && v.talk) || null, el = $('dlg');
+  if (id !== talk.id) {
+    talk.id = id; talk.shown = 0; talk.at = performance.now(); el.classList.remove('done');
+    $('stage').classList.toggle('talking', !!id); el.classList.toggle('show', !!id);
+    if (id) { const [who] = SCRIPT[id], W = WHO[who]; el.querySelector('.who').innerHTML = portraitSVG(who, 64); el.querySelector('.nm').textContent = W.name; el.querySelector('.nm').style.color = W.col; el.querySelector('.tx').textContent = ''; audio.talk(who); bossCard = phaseCard = null; }
+  }
+  if (!id) return;
+  const text = SCRIPT[id][1];
+  if (talk.shown < text.length) { talk.shown = Math.min(text.length, talk.shown + dt * 60); el.querySelector('.tx').textContent = text.slice(0, Math.floor(talk.shown)); if (talk.shown >= text.length) el.classList.add('done'); }
+}
+function talkTap() {
+  if (!talk.id || performance.now() - talk.at < 320) return false;   // a thumb that was already coming down does not skip a line unread
+  const text = SCRIPT[talk.id][1];
+  if (talk.shown < text.length) { talk.shown = text.length; $('dlg').querySelector('.tx').textContent = text; $('dlg').classList.add('done'); return true; }
+  if (isRemote()) { net.send({ t: 'cmd', c: 'talk', id: talk.id }); talk.at = performance.now(); } else if (state) sceneNext(state, talk.id);
+  return true;
+}
+function dlgReset() { sub.q.length = 0; sub.cur = null; sub.t = 0; $('sub').classList.remove('show'); talk.id = null; $('dlg').classList.remove('show', 'done'); $('stage').classList.remove('talking'); }
 function toast(text, ms = 2200) { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
 function showIntro(idx) {
   if (introShownFor === idx) return; introShownFor = idx;
@@ -3279,7 +3300,7 @@ function handleEvents(evs) {
       case 'theftblow': audio.dark(); break;
       case 'maw': audio.spit(); break;
       case 'heart': audio.nest(); spawnParticles(ev.x, ev.y, '#ffffff', 30, 120, 2.4, 1.2); break;
-      case 'say': dlgSay(ev.id); break;
+      case 'say': subSay(ev.id); break;
       case 'spit': audio.spit(); break;
       case 'dive': audio.dive(); break;
       case 'lunge': audio.lunge(); spawnParticles(ev.x, ev.y, '#c496ff', 10, 120, 2, .6); break;
@@ -3373,6 +3394,7 @@ function onMessage(d, i) {
     else if (d.c === 'pause') { if (tv) ctl.paused[who] = true; else setPartnerPaused(true); }
     else if (d.c === 'resume') { if (tv) ctl.paused[who] = false; else setPartnerPaused(false); }
     else if (d.c === 'ready') ctl.ready[who] = true;
+    else if (d.c === 'talk') { if (state) sceneNext(state, String(d.id)); }
     else if (d.c === 'cutnext') cutAdvance();
     else if (d.c === 'cutskip') closeCut(true);
     else if (tv && d.c === 'start') tvStart();
@@ -3414,7 +3436,7 @@ function guestView(now) {
   const byId = (arr) => { const m = new Map(); arr.forEach(x => m.set(x[0], x)); return m; };
   const Ab = byId(A.bl), Ae = byId(A.en), Abb = byId(A.bb);
   return {
-    lv: remote.lv, idx: L.idx, phase: L.ph, completeT: L.ct, introT: L.it, time: lerp(A.tm, B.tm, u), shake: L.sk, hurtT: L.ht, nestOpen: !!L.no, bossDead: !!L.bd, arena: L.ar ? { x: L.ar[0], y: L.ar[1], r: L.ar[2] } : null, arenaClosed: !!(L.ar && L.ar[3]),
+    lv: remote.lv, talk: L.sc || null, idx: L.idx, phase: L.ph, completeT: L.ct, introT: L.it, time: lerp(A.tm, B.tm, u), shake: L.sk, hurtT: L.ht, nestOpen: !!L.no, bossDead: !!L.bd, arena: L.ar ? { x: L.ar[0], y: L.ar[1], r: L.ar[2] } : null, arenaClosed: !!(L.ar && L.ar[3]),
     ship: { x: lerp(A.sh[0], B.sh[0], u), y: lerp(A.sh[1], B.sh[1], u), a: lerpAngle(A.sh[2], B.sh[2], u), vx: B.sh[3], vy: B.sh[4], shieldA: lerpAngle(A.sh[5], B.sh[5], u), lan: [lerpAngle(A.sh[6], B.sh[6], u), lerpAngle(A.sh[7], B.sh[7], u)], light: L.sh[8], inv: L.sh[9], mass: L.sh[10], dash: L.sh[11], arc: L.sh[12], podA: L.sh[13], podLen: L.sh[14], reach: L.sh[15], dashCool: L.sh[19] || 0, drone: L.sh[18] > 0 ? { x: lerp(A.sh[16] || L.sh[16], L.sh[16], u), y: lerp(A.sh[17] || L.sh[17], L.sh[17], u), z: L.sh[18] } : null },
     gems: (L.gm || []).map(g => g ? { k: g[0], tier: g[1], mix: g[2] || undefined } : null), hold: L.hd || [], gemTaken: [...(L.gt || '')].map(c => c === '1'),
     drops: (L.dp || []).map(d => ({ id: d[0], x: d[1], y: d[2], k: d[3] })), chunks: (L.ck || []).map(c => ({ id: c[0], x: c[1], y: c[2], hot: c[3] === 1, barb: c[3] === 2 })), slime: (L.sl || []).map(z => ({ id: z[0], x: z[1], y: z[2], r: z[3], life: z[4], nap: z[5] === 1, hot: z[5] === 2, lit: z[5] === 3 })),
@@ -3431,7 +3453,7 @@ function guestView(now) {
   };
 }
 function hostView(st) {
-  return { lv: st.lv, idx: st.idx, phase: st.phase, completeT: st.completeT, introT: st.introT, time: st.time, shake: st.shake, hurtT: st.hurtT, nestOpen: st.nestOpen, bossDead: st.bossDead, arena: st.arena, arenaClosed: st.arenaClosed,
+  return { lv: st.lv, talk: st.scene[0] || null, idx: st.idx, phase: st.phase, completeT: st.completeT, introT: st.introT, time: st.time, shake: st.shake, hurtT: st.hurtT, nestOpen: st.nestOpen, bossDead: st.bossDead, arena: st.arena, arenaClosed: st.arenaClosed,
     ship: { x: st.ship.x, y: st.ship.y, a: st.ship.a, vx: st.ship.vx, vy: st.ship.vy, shieldA: st.ship.shieldA, lan: [st.ship.lan[0].a, st.ship.lan[1].a], light: st.ship.light, inv: st.ship.inv, mass: st.ship.mass, dash: st.ship.dash, dashCool: st.ship.dashCool, arc: shieldArc(st), podA: st.ship.pod ? st.ship.pod.a : 0, podLen: st.ship.pod ? st.ship.pod.len : 0, reach: podReach(st), drone: st.ship.drone },
     crew: st.crew, bullets: st.bullets, blobs: st.blobs, gems: st.gems, hold: st.hold, gemTaken: st.gemTaken, drops: st.drops, chunks: st.chunks, slime: st.slime.map(z => ({ id: z.id, x: z.x, y: z.y, r: z.r, life: z.life / z.life0, nap: z.nap, hot: z.hot, lit: z.lit })),
     webs: st.webs.map(w => ({ id: w.id, x: w.x, y: w.y, life: w.life / w.life0 })), torches: st.torches.map(z => ({ id: z.id, x: z.x, y: z.y, life: z.life / z.life0 })),
@@ -3447,12 +3469,13 @@ function frame(now) {
   const gap = now - lastFrame; if (gap < (quality.cool || mode === 'ctrl' ? 30 : 14)) return;
   const work0 = performance.now();
   const dt = Math.min(.067, gap / 1000); lastFrame = now;
-  dlgTick(dt); cutTick(dt);
+  subTick(dt); cutTick(dt);
   let view = null;
   if (mode === 'host' || mode === 'solo' || mode === 'tv') {
     if (mode === 'tv') tvSync();
     const paused = (mode === 'host' && (!net.connected || partnerPaused)) || (mode === 'tv' && ctl.hold) || !$('s-menu').hidden || !$('s-refit').hidden || !$('s-howto').hidden || !$('s-wait').hidden || !$('s-cut').hidden;
     if (!paused && state && state.phase !== 'end') {
+      if (state.scene.length) { state.sceneT += dt; if (state.sceneT > sceneHold(state.scene[0])) sceneNext(state); }
       const inputs = mode === 'tv' ? [forced[0] || ctl.in[0] || ZERO, net.has(1) ? (ctl.in[1] || ZERO) : (forced[1] || copilot.update(state, dt))]
         : [forced[0] || myInput(), mode === 'solo' ? (forced[1] || copilot.update(state, dt)) : guestInput];
       lastMine = mode === 'tv' ? null : inputs[0];
@@ -3477,6 +3500,7 @@ function frame(now) {
     }
     view = guestView(now); if (view) updateHud(view);
   }
+  talkTick(view, dt);
   render(view, now, dt);
   updateMusic(view, now);
   qualityTick(gap, performance.now() - work0);
@@ -3550,7 +3574,7 @@ $('btn-leave').onclick = endGame; $('btn-wait-leave').onclick = endGame; $('btn-
 $('btn-tv-begin').onclick = tvBegin;
 $('btn-ctrl-start').onclick = () => { audio.ensure(); net.send({ t: 'cmd', c: 'start' }); };
 $('btn-ctrl-leave').onclick = endGame;
-$('dlg').addEventListener('pointerdown', e => { e.stopPropagation(); dlgAdvance(); });
+['dlg', 'veil'].forEach(id => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.ensure(); talkTap(); }));
 $('s-cut').addEventListener('pointerdown', e => { if (e.target.closest('#btn-cut-skip')) return; cutTap(); });
 $('btn-cut-skip').onclick = () => { if (!cut) return; if (cut.remote) net.send({ t: 'cmd', c: 'cutskip' }); else closeCut(true); };
 document.querySelectorAll('#rate button').forEach(b => b.addEventListener('pointerdown', e => {
