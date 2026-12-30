@@ -386,7 +386,7 @@ const SCRIPT = {
   half: ['keeper', "Half of them aboard. The Dark knows you're here now. Let it watch."],
   all1: ['keeper', "That's every firefly in the Shallows. Go to the nest. Something is waiting there."],
   boss_queen: ['pip', "The Hollow Mother! The Dark hollowed her out. Her brood is coming out of the goo!"],
-  queenp2: ['keeper', "She's hurt, and she's calling her hunters. Keep the shield between you and them."],
+  queenp2: ['keeper', "She's hurt, and she's calling her hunters. Stay close to each other."],
   dead_queen: ['keeper', "She isn't dead, loves. She's waking up. You lit her."], dead_queen2: ['pip', "The nest is open! Fly home!"],
   gate_again: ['keeper', "The roots threw you out, and the guardian is whole again. Breathe. Then go back in together."],
   dark_first: ['keeper', "The lantern went out. You're back at the last crystal. Breathe, both of you. Then go again."],
@@ -396,20 +396,20 @@ const SCRIPT = {
   w2b: ['dark', "Two small lights in my halls. Come deeper. There is room."],
   w2c: ['wren', "Did you hear that?"], w2d: ['keeper', "I heard it. It wants you frightened. Fly anyway."], w2e: ['pip', "I wasn't frightened. That was a brave noise."],
   f2: ['pip', "Got one. She says the big one down here has a shell like a mountain and a temper like a wasp."],
-  all2: ['keeper', "That's all of them. The Shell King waits at the nest, and bolts won't hurt him. This fight belongs to the shield."],
-  boss_king: ['keeper', "Armour front and back. Let him charge, block it with the shield, then shoot the crack. And if he digs, move."],
-  king_crack: ['pip', "The shell split! Lights, now!"],
-  king_burrow: ['pip', "He's gone under! Helm, don't sit still!"],
-  kingp2: ['pip', "He's calling hunters! Helm, stay off the bark. Shield, hold!"],
+  all2: ['keeper', "That's all of them. The Shell King waits at the nest. In forty years I have not once seen him in a good mood."],
+  boss_king: ['pip', "That's him. That's the mountain. And there's the temper."],
+  king_crack: ['pip', "The shell split! He looks so surprised!"],
+  king_burrow: ['pip', "He's gone under! I don't like not seeing him!"],
+  kingp2: ['pip', "He's calling hunters! That's cheating! Kings cheat!"],
   dead_king: ['keeper', "The shell's open and he's blinking at you. That took both of you."], dead_king2: ['robin', "Everything does."],
   // Sea 3: Undertow
   w3a: ['keeper', "Undertow. The currents carry you where they like. Lean into them. Don't fight them."],
   w3b: ['pip', "There's a hum in the water. Like something singing under us. Badly."],
   w3c: ['dark', "The Siren Mother keeps my gate. Sing with her, little lights."],
   f3: ['pip', "One more aboard. She won't stop staring at the deep water."],
-  all3: ['keeper', "Every firefly. The Siren Mother waits at the nest. She can only be hurt while her mouth is open. Be quick."],
-  boss_mother: ['pip', "She's pulling us in! Helm, fight it! Lights, hit her while she's open!"],
-  motherp2: ['keeper', "She's spitting between pulls. Shield up. You're nearly through."],
+  all3: ['keeper', "Every firefly. The Siren Mother waits at the nest. Don't let her sing you to sleep."],
+  boss_mother: ['pip', "She's pulling us in! And she's still singing! Still badly!"],
+  motherp2: ['keeper', "She's tiring, loves. You're nearly through."],
   theft1: ['pip', "She's down! Keeper, we did it, the gate's open—"],
   theft2: ['dark', "Thank you. You gathered them so neatly."],
   theft3: ['pip', "It's got me. Keeper, it's got all of us—"],
@@ -423,7 +423,7 @@ const SCRIPT = {
   f4: ['pip', "Is that you? I knew you'd come. The others are in cages all over this sea. Rubbish cages. I've been heckling."],
   all4: ['keeper', "That's all of them back aboard. And it's waiting at the nest. It came for them."],
   boss_dark: ['dark', "Mine. You carried them for me."],
-  darkp2: ['keeper', "It's rearing up. Block the charge with the shield. When it reels, give it everything."],
+  darkp2: ['keeper', "It's rearing up. It's frightened of you. Good."],
   flee1: ['dark', "Not yet. Not here."], flee2: ['pip', "It's running! And look, the lantern—"],
   flee3: ['keeper', "Your light's back. And now you know where it lives. Go and wake it."],
   // Sea 5: the Heartwood
@@ -431,7 +431,7 @@ const SCRIPT = {
   w5b: ['pip', "I'm not scared."], w5c: ['pip', "I'm a bit scared."], w5d: ['keeper', "Good. Scared and still flying is what brave is."],
   f5: ['pip', "She was hiding right in its halls. Brave little thing. Or lost. Brave sounds better."],
   all5: ['dark', "Enough. Come to me, lanterns. We finish where it began."],
-  boss_dark2: ['keeper', "This is it. Shield for the charges, lights when it reels. Trade stations when you need to. Together."],
+  boss_dark2: ['keeper', "This is it, my loves. Whatever you do in there, do it together."],
   dark2p2: ['dark', "You cannot block forever."], dark2p2b: ['robin', "Watch us."],
   dark2p3: ['keeper', "It's throwing everything it has. Mines, spores, all of it. Hold on. It's almost spent."],
   heart1: ['keeper', "Stop shooting. Stop. Look. There's a heart in there, and it's one of ours."],
@@ -453,7 +453,7 @@ function cueStory(st, when) {
   if (when === 'start') {
     cue(st, [[3.7, { 1: ['w1a', 'w1b', 'w1c', 'w1d', 'w1e'], 2: ['w2a', 'w2b', 'w2c', 'w2d', 'w2e'], 3: ['w3a', 'w3b', 'w3c'], 4: ['w4a', 'w4b', 'w4c'], 5: ['w5a', 'w5b', 'w5c', 'w5d'] }[w] || []]]);
   }
-  if (when === 'boss') cue(st, [[1.9, ['boss_' + k]]]);
+  if (when === 'boss') cue(st, [[1.2, 'boss_' + k]]);
   if (when === 'bossdead') cue(st, [[1.2, ['dead_' + k, 'dead_' + k + '2']]]);
   if (when === 'theft') cue(st, [[.6, ['theft1', 'theft2']], [4.2, ['theft3', 'theft4']], [4.4, ['theft5', 'theft6']]]);
   if (when === 'flee') cue(st, [[.5, ['flee1']], [2.6, ['flee2', 'flee3']]]);
@@ -2671,21 +2671,21 @@ function wrapText(g, text, x, y, maxW, lh) { let line = ''; for (const w of text
 // the guardian's tell, in words, for the lookout's phone
 function bossTell(b) {
   const D = BOSS_DEF[b.variant] || BOSS_DEF.dark, name = D.name.replace(/^the /, 'The '), k = b.variant;
-  if (b.lurk) return 'the guardian waits in the nest ring — fly in when you are ready';
-  if (b.mode === 'heart') return 'the heart is open — one FLIES IN, one holds the SHIELD';
-  if (b.roar > 0) return `${name} roars — brace`;
-  if (b.exposed || b.crack) return `${name} is open — SHOOT IT`;
-  if (b.mode === 'sink' || b.mode === 'burrow') return `${name} has gone under — helm, keep MOVING`;
-  if (b.mode === 'rumble') return 'the ground shakes — GET CLEAR';
-  if (b.mode === 'skitter') return `${name} sidesteps — shield, follow him`;
-  if (b.mode === 'throw') return `${name} throws — shield up`;
-  if (b.mode === 'blink') return `${name} slips into the dark — watch your back`;
-  if (b.mode === 'windup') return `${name} winds up — SHIELD the charge`;
+  if (b.lurk) return 'the guardian waits in the nest ring';
+  if (b.mode === 'heart') return 'the heart is open';
+  if (b.roar > 0) return `${name} roars`;
+  if (b.exposed || b.crack) return `${name} is open`;
+  if (b.mode === 'sink' || b.mode === 'burrow') return `${name} has gone under`;
+  if (b.mode === 'rumble') return 'the ground shakes';
+  if (b.mode === 'skitter') return `${name} sidesteps`;
+  if (b.mode === 'throw') return `${name} throws`;
+  if (b.mode === 'blink') return `${name} slips into the dark`;
+  if (b.mode === 'windup') return `${name} winds up`;
   if (b.mode === 'charge') return `${name} is charging!`;
   if (b.mode === 'stun' || b.mode === 'stunned') return `${name} reels`;
-  if (k === 'mother') return b.mode === 'open' ? `maw open — shoot — ${b.cool.toFixed(1)} s` : `maw opens in ${b.cool.toFixed(1)} s — shield up`;
-  if (k === 'king') return b.cool > 0 ? `${name} prowls — his next move in ${b.cool.toFixed(1)} s` : `${name} is about to move`;
-  return b.cool > 0 ? `${name} spits in ${b.cool.toFixed(1)} s` : `${name} spits — shield!`;
+  if (k === 'mother') return b.mode === 'open' ? `maw open — ${b.cool.toFixed(1)} s` : `maw opens in ${b.cool.toFixed(1)} s`;
+  if (k === 'king') return b.cool > 0 ? `${name} prowls` : `${name} is about to move`;
+  return b.cool > 0 ? `${name} gathers itself` : `${name} spits`;
 }
 function renderCtrl(v, now, dt) {
   const t = now / 1000, R = pad.r, px = pad.x, py = pad.y;

@@ -540,7 +540,7 @@ const WORLDS = [
     hint: 'A wide field with five caves off it. Every cave hides fireflies; gather them all and the guardian will come for you.',
     pockets: [{ p: 'shallows', side: 'L', at: .24, reward: 'A' }, { p: 'hunters', side: 'L', at: .76 }, { p: 'run', side: 'T', at: .5 }, { p: 'spitter', side: 'R', at: .24, reward: 'E' }, { p: 'garden', side: 'R', at: .76 }] },
   { name: 'The Warrens', act: 'Act II · Trials', seed: 2202, rock: .58, hubFF: 4, waves: 'wbbwpbwbp', gems: '', moss: 2, spores: 1, whirls: 0, carapace: 2, brood: 0, lurkers: 2, boss: 'king', grade: 1,
-    hint: 'Honeycomb caves and a shelled guardian that cannot be shot, only stopped. Keep the shield facing it.',
+    hint: 'Honeycomb caves, tight tunnels, and at the bottom of them a guardian with a shell and a temper.',
     pockets: [{ p: 'warren', side: 'L', at: .24, reward: 'E' }, { p: 'longdark', side: 'L', at: .76 }, { p: 'tidelock', side: 'T', at: .5, reward: 'A' }, { p: 'hollow', side: 'R', at: .3 }, { p: 'run', side: 'R', at: .8 }] },
   { name: 'Undertow', act: 'Act III · The Ordeal', seed: 3303, rock: .6, hubFF: 4, waves: 'bpbwpmbwp', gems: 'A', moss: 3, spores: 2, whirls: 3, carapace: 1, brood: 1, lurkers: 2, boss: 'mother', grade: 2,
     hint: 'Currents, whirls and a mother of sirens in the deep. Her lair is by the nest; she wakes when the last firefly is yours.',
