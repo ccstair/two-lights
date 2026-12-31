@@ -1,0 +1,84 @@
+# Glossary: Lantern Ship
+
+The word on the left is the one to use. Some of the code is older than the words; where they differ, the code's name is given. How the pieces fit: [docs/architecture.md](docs/architecture.md).
+
+## Who is playing
+
+**Host**: the phone that started the game. It runs the sea. _Avoid_: server.
+**Guest**: the phone that joined with the code. It sends input and draws snapshots. _Avoid_: client.
+**TV**: a page opened with `?tv=1`. It runs the sea in the host's place.
+**Controller**: a phone that joined a TV. In code: `ctrl`.
+**Copilot**: the computer partner, when one person plays. In code: `copilot`. _Avoid_: bot, AI.
+**Code**: the four letters that join two devices.
+**Crew**: the two players aboard, copilot included. In code: `crew`, 0 for the host or Player 1.
+**Seat**: a controller's place at a TV. There are two. In code: `seats`.
+
+## What is kept and what is sent
+
+**Journey**: one crew's way through the five seas, from the dock to the end.
+**Save**: a journey as it is kept on a device. A device has three **slots** for them.
+**Log**: how each sea of a journey went. In code: `log`.
+**Snapshot**: the sea as it is at one moment, sent to the devices that do not run it. _Avoid_: frame, update.
+**Event**: something that just happened in the rules, for the app to show or sound.
+**Held**: the sea stands still because someone is in a menu, reading, refitting or gone. In code: `WAIT` says why. Not the **hold**, where gems are.
+
+## The code
+
+**Engine**: what any game can use, in `engine/`. It knows no game.
+**Content**, **rules**, **graphics**, **app**: the four layers of Lantern Ship. What there is, what happens, what it looks like, and what this device has to do with it.
+**Mind**: what a shadow does with itself. In code: `MINDS`. _Avoid_: AI.
+**View**: the sea as `render()` wants it, from `hostView()` or `guestView()`.
+**Push**: where a thumb asks a station to go or point. In code: `x`, `y`, `h`, `d`.
+
+## The place
+
+**Sea**: one of the five levels. In code: `LEVELS`, `WORLDS`, `idx`; the intro card says "World". _Avoid_: level, world.
+**Field**: the wide open middle of a sea, laid out by `composeWorld()`.
+**Cave**: a small hand-drawn map stitched on to the field. In code: `POCKETS`. _Avoid_: pocket, level.
+**Nest**: where a sea ends, and where its guardian rises.
+**Ring**: the roots that close round the nest for the fight. In code: `arena`.
+**Crystal**: where the ship wakes after going dark. In code: `checkpoint`, `cps`.
+**Beacon** and **door**: shoot the one to open the other. A **timed door** shuts again unless the ship gets through.
+
+## The ship
+
+**Station**: Helm, Front light, Back light or Shield. In code: `station` on a crew member, and `STATION` for which is which. (`st` is always the state of the sea.)
+**Lights**: the lantern's five points of health. In code: `ship.light`. _Avoid_: health, lives.
+**Front light** and **Back light**: the two turrets. In code: `ship.lan`. Say "a light" for a turret only when the sentence leaves no doubt.
+**Going dark**: running out of lights.
+**Hold**: where gems wait before they are fitted.
+**Refit**: the screen for moving gems between stations.
+
+**Gem**: **Stone** (`metal`), **Ember** (`ember`) or **Flytrap** (`mire`).
+**Tier**: how many gems of a kind a station has, I to III.
+**Combo**: two kinds of gem in one station.
+
+| | Shield | Helm | Lights |
+|---|---|---|---|
+| Stone + Flytrap | Bramble (`barnacle`) | Burr (`caltrops`) | Web (`net`) |
+| Ember + Flytrap | Pitcher (`gut`) | Phoenix (`phoenix`) | Lure (`flare`) |
+| Stone + Ember | Kiln (`forge`) | Comet (`comet`) | Shale (`flak`) |
+
+`barnacle` is also a shadow. Check which one you are looking at.
+
+## What is out there
+
+**Shadow**: anything hostile. In code: `enemies`, `ETYPES`. _Avoid_: enemy, monster, mob.
+**Guardian**: the great shadow of a sea. In code: `boss`, `BOSS_DEF`. _Avoid_: boss.
+**Firefly**: gather them all to raise the guardian. In code: `ff`, with a `status` from `FIREFLY`: loose, aboard, stolen or caged. A **heart firefly** is a cave's prize; a **caged firefly** has to be shot free.
+**Heart**: what the last Big Dark leaves, for the lantern to be carried into. Its event is `bossheart`; the heart firefly's is `heart`.
+
+## What is adrift
+
+**Bullet**: what a light fires. In code: `bullets`.
+**Blob**: what a shadow spits; a shield can stop it or send it back. In code: `blobs`.
+**Flint**, **burr** and **hot stone**: what a Stone, Burr or Comet helm drops behind the ship. In code: all three are `chunks`.
+**Dew**: the trail of a Flytrap helm. In code: `slime`, as is what a Kiln shield drips.
+**Web**: what a Web light leaves; two close together hold what passes between them.
+**Torch**: what a Lure light leaves; shadows go to it instead of the ship.
+
+## How people talk
+
+**Aside**: one line of subtitle while the game goes on. In code: `say()`.
+**Conversation**: lines that hold the sea still until tapped on. In code: `scene()`, `talk`.
+**Scene**: portraits on the dock or at a nest, between seas. In code: `SCENES`, `openCut()`, `cut`. The function `scene()` starts a conversation, not a scene.

@@ -1,0 +1,100 @@
+/* What the rules report, turned into sound, sparks, shakes and words. */
+import { device } from '../../engine/device.js';
+import { $, buzz } from '../../engine/dom.js';
+import { ring, screen, spawnParticles } from '../../engine/screen.js';
+import { COMBOS, GEMS } from '../content/gems.js';
+import { BOSS_DEF } from '../content/shadows.js';
+import { HELM_FEEL, SHIP_R, STATION, STATIONS } from '../content/tuning.js';
+import { MUSIC, audio } from './audio.js';
+import { statsEvent } from './counts.js';
+import { toast } from './screens.js';
+import { session } from './session.js';
+import { subSay } from './talk.js';
+import { titles } from '../graphics/overlay.js';
+
+const BUZZ = { hurt: [60, 40, 60], wallhit: 50, dash: 18, firefly: 12, heart: [20, 30, 20], gem: 25, fit: 20, boss: [40, 60, 40, 60, 80], nest: [20, 40, 20], complete: [30, 30, 30, 30, 80] };
+
+export function handleEvents(evs) {
+  if (device.mode === 'ctrl') evs.forEach(ev => { const b = BUZZ[ev.e]; if (b) buzz(b); });
+  evs.forEach(ev => {
+    statsEvent(ev);
+    switch (ev.e) {
+      case 'shoot': audio.shoot(); break;
+      case 'spark': spawnParticles(ev.x, ev.y, '#ffe9a8', 5, 90, 1.6, .5); break;
+      case 'pop': audio.pop(ev.big); spawnParticles(ev.x, ev.y, '#c496ff', ev.big ? 40 : 14, ev.big ? 160 : 90, ev.big ? 3 : 2, ev.big ? 1.4 : .8); ring(ev.x, ev.y, 6, ev.big ? 90 : 36, ev.big ? .5 : .3, ev.big ? '#e6d2ff' : 'rgba(196,150,255,.8)', ev.big ? 3.5 : 2); if (ev.big) screen.hitStop = Math.max(screen.hitStop, .06); break;
+      case 'block': audio.block(); spawnParticles(ev.x, ev.y, '#c9fffa', 10, 120, 1.8, .5); break;
+      case 'hurt': audio.hurt(); screen.hitStop = Math.max(screen.hitStop, .08); screen.kick = .14; if (ev.x !== undefined) ring(ev.x, ev.y, SHIP_R, SHIP_R + 70, .4, 'rgba(255,120,140,.9)', 3); break;
+      case 'bump': audio.bump(); break;
+      case 'firefly': audio.firefly(ev.n); spawnParticles(ev.x, ev.y, '#d8ff7a', 12, 60, 1.6, .9); ring(ev.x, ev.y, 4, 46, .5, 'rgba(216,255,122,.9)', 2); { const el = $('hud-ff'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } break;
+      case 'checkpoint': audio.checkpoint(); toast('✦ Crystal lit — you’ll return here'); spawnParticles(ev.x, ev.y, '#8ad7ff', 24, 110, 2, 1.2); break;
+      case 'beacon': audio.beacon(); toast('Beacon charged'); spawnParticles(ev.x, ev.y, '#ffd27a', 30, 130, 2.2, 1.3); break;
+      case 'door': audio.door(); toast(`Door ${ev.g.toUpperCase()} is open — check the map`, 3200); break;
+      case 'nest': audio.nest(); toast('The nest is open. Fly home!', 3000); break;
+      case 'dark': audio.dark(); MUSIC.stinger('dark'); toast(ev.ring ? 'The roots threw you out. The guardian is whole again.' : 'The lantern went dark… back to the last crystal', 3200); break;
+      case 'complete': audio.complete(); break;
+      case 'wave': audio.wave(); if (ev.type === 'b') toast('Hunters! They dive where the shield isn’t', 2600); else if (ev.type === 'm') toast('Magpies — guard the fireflies', 2600); break;
+      case 'boss': audio.boss(); MUSIC.stinger('boss'); titles.guardian = { t: performance.now(), variant: ev.variant }; screen.hitStop = Math.max(screen.hitStop, .12); break;
+      case 'phase': audio.rear(); audio.boss(); titles.phase = { t: performance.now(), variant: ev.variant, p: ev.p }; screen.hitStop = Math.max(screen.hitStop, .22); screen.kick = .12; ring(ev.x, ev.y, 30, 260, .7, 'rgba(230,200,255,.9)', 4); break;
+      case 'bossdead': if (ev.variant === 'mother') MUSIC.stinger('theft'); if (ev.variant === 'dark2') MUSIC.stinger('victory'); if (ev.variant !== 'mother' && ev.variant !== 'dark2') toast((BOSS_DEF[ev.variant] || BOSS_DEF.dark).name.replace(/^the /, 'The ') + ' is gone ✦', 3000); else audio.boss(); break;
+      case 'bossflee': audio.boss(); toast('It flees… and your light comes back', 3200); break;
+      case 'theftblow': audio.dark(); break;
+      case 'maw': audio.spit(); break;
+      case 'heart': audio.nest(); spawnParticles(ev.x, ev.y, '#ffffff', 30, 120, 2.4, 1.2); break;
+      case 'say': subSay(ev.id); break;
+      case 'spit': audio.spit(); break;
+      case 'dive': audio.dive(); break;
+      case 'lunge': audio.lunge(); spawnParticles(ev.x, ev.y, '#c496ff', 10, 120, 2, .6); break;
+      case 'steal': audio.steal(); toast('A magpie took a firefly! Shoot it to get it back', 2800); break;
+      case 'regen': audio.regen(); break;
+      case 'feed': audio.regen(); spawnParticles(ev.x, ev.y, '#ffb46a', 16, 110, 2, .9); if (!session.feedToasted) { session.feedToasted = true; toast('The Phoenix fed the lantern', 2200); } break;
+      case 'toast': toast(ev.m); break;
+      case 'gem': audio.gem(); toast(`${GEMS[ev.k].name} gem in the hold — tap it, then a station`, 3000); spawnParticles(ev.x, ev.y, GEMS[ev.k].col, 18, 90, 2, 1); break;
+      case 'fit':
+        audio.fit(ev.tier); spawnParticles(ev.x, ev.y, GEMS[ev.k].col, 24, 120, 2, 1);
+        if (ev.combo) { const c = COMBOS[ev.k], [p1, p2] = c.pair.split('+'); audio.combo(); toast(`${GEMS[p1].name} + ${GEMS[p2].name}: the ${c.name}${ev.tier > 2 ? ' II' : ''} on the ${STATIONS[ev.s].toLowerCase()} — ${c.desc}`, 5200); }
+        else toast(`${GEMS[ev.k].name} ${['', 'I', 'II', 'III'][ev.tier]} fitted to the ${STATIONS[ev.s].toLowerCase()}` + (ev.s === STATION.HELM && HELM_FEEL[ev.k] ? ' — ' + HELM_FEEL[ev.k] : ''), ev.s === STATION.HELM ? 4800 : 2600);
+        break;
+      case 'ignite': audio.ignite(); spawnParticles(ev.x, ev.y, '#ff9a3c', 10, 90, 2.2, .6); break;
+      case 'slag': audio.ignite(); spawnParticles(ev.x, ev.y, '#ff6a30', 10, 80, 2, .6); break;
+      case 'web': audio.web(); spawnParticles(ev.x, ev.y, '#c8f5de', 8, 60, 1.6, .6); break;
+      case 'torch': audio.torch(); spawnParticles(ev.x, ev.y, '#ffe08a', 14, 70, 2, .9); break;
+      case 'lantern': audio.torch(); toast('Lantern lit — the shadows will go for it', 2200); break;
+      case 'flareburst': audio.crack(); break;
+      case 'bite': audio.spike(); spawnParticles(ev.x, ev.y, '#b8f0c8', 8, 110, 1.8, .5); break;
+      case 'spitfire': audio.spike(); spawnParticles(ev.x, ev.y, '#ffc46a', 12, 100, 2, .6); break;
+      case 'dash': audio.dash(); if (ev.x !== undefined) ring(ev.x, ev.y, 10, 60, .35, 'rgba(255,200,120,.8)', 2.5); break;
+      case 'trail': spawnParticles(ev.x, ev.y, '#ff9a3c', 3, 60, 2.5, .5); break;
+      case 'burst': audio.burst(); spawnParticles(ev.x, ev.y, '#ffb060', 22, 170, 2.5, .7); break;
+      case 'glob': spawnParticles(ev.x, ev.y, '#8dff6a', 10, 100, 2, .6); break;
+      case 'chunk': audio.chunk(); spawnParticles(ev.x, ev.y, '#d6dcea', 8, 110, 1.8, .5); break;
+      case 'spike': audio.spike(); spawnParticles(ev.x, ev.y, '#ffffff', 10, 160, 1.6, .4); break;
+      case 'mirror': audio.block(); spawnParticles(ev.x, ev.y, '#ffd9a8', 8, 100, 1.8, .5); break;
+      case 'ember': spawnParticles(ev.x, ev.y, '#ff9a3c', 1, 40, 2, .5); break;
+      case 'grab': audio.grab(); break;
+      case 'clank': audio.clank(); spawnParticles(ev.x, ev.y, '#d6dcea', 4, 80, 1.4, .4); break;
+      case 'cage': audio.cage(); toast('The cage is open — mind its guards', 2800); spawnParticles(ev.x, ev.y, '#d6dcea', 20, 120, 2, .9); break;
+      case 'moss': audio.regen(); audio.firefly(3); toast('Glow moss: +1 light', 1600); spawnParticles(ev.x, ev.y, '#d8ff7a', 14, 70, 2, .9); break;
+      case 'beep': audio.beep(); toast('Something is ticking… shoot it, or fly', 2800); break;
+      case 'bloom': audio.boss(); toast('It bloomed — get out of the dark', 2600); break;
+      case 'crack': audio.crack(); toast('Its armour cracked — shoot it now!', 2600); spawnParticles(ev.x, ev.y, '#ff9ac0', 24, 150, 2.2, .9); ring(ev.x, ev.y, 20, 120, .5, '#ffd3e4', 3); screen.hitStop = Math.max(screen.hitStop, .14); break;
+      case 'expose': audio.crack(); toast('The Big Dark reels — hit it!', 2600); spawnParticles(ev.x, ev.y, '#ff9ac0', 30, 170, 2.5, 1); ring(ev.x, ev.y, 30, 150, .55, '#ffd3e4', 3); screen.hitStop = Math.max(screen.hitStop, .14); break;
+      case 'rear': audio.rear(); break;
+      case 'burrow': audio.tone(70, .7, 'sawtooth', .05, 0, 42); audio.noise(.6, .05, 180); spawnParticles(ev.x, ev.y, '#8a6a44', 16, 110, 3, .7); toast('He has gone under. Keep moving!', 2200); break;
+      case 'rumble': audio.tone(55, .6, 'sawtooth', .06, 0, 90); buzz([20, 40, 20, 40, 20]); break;
+      case 'erupt': audio.pop(true); audio.noise(.5, .08, 260); spawnParticles(ev.x, ev.y, '#8a6a44', 30, 230, 3.4, .9); ring(ev.x, ev.y, 30, 150, .5, 'rgba(214,186,124,.9)', 4); screen.hitStop = Math.max(screen.hitStop, .08); break;
+      case 'blink': audio.dive(); ring(ev.x, ev.y, 110, 20, .45, 'rgba(196,150,255,.8)', 3); spawnParticles(ev.x, ev.y, '#c496ff', 14, 90, 2, .6); break;
+      case 'rising': audio.boss(); toast('Something stirs at the nest. Fly in when you are ready.', 3600); break;
+      case 'gate': audio.maw(); toast('The roots close. Face the guardian.', 3000); ring(ev.x, ev.y, 520, 560, .8, 'rgba(196,150,255,.7)', 6); break;
+      case 'bossheart': audio.nest(); MUSIC.stinger('victory'); titles.phase = { t: performance.now(), variant: 'dark2', p: 'heart' }; screen.hitStop = Math.max(screen.hitStop, .25); ring(ev.x, ev.y, 40, 520, 1.4, 'rgba(255,224,170,.9)', 4); break;
+      case 'bossmaw': audio.maw(); toast('The siphon is open — hit it while it drags you', 2600); break;
+      case 'husk': toast('It left a husk… it will wake again', 2200); break;
+      case 'wake': audio.rear(); break;
+      case 'doorshut': audio.door(); toast('The gate closed. Light its beacon and be quick', 2400); break;
+      case 'doorlatch': audio.checkpoint(); toast('Through! That gate stays open now', 2600); break;
+      case 'eat': audio.eat(); spawnParticles(ev.x, ev.y, '#8dff6a', 20, 90, 2.5, .9); break;
+      case 'wallhit': audio.hurt(); audio.clank(); spawnParticles(ev.x, ev.y, '#8a7fcf', 14, 120, 2, .6); screen.hitStop = Math.max(screen.hitStop, .06); screen.kick = .1; if (!session.wallToastShown) { session.wallToastShown = true; toast('Hitting rock that hard costs a light — ease off near walls', 3000); } break;
+      case 'unfit': audio.fit(1); break;
+      case 'drop': audio.pop(false); toast(`${GEMS[ev.k] ? GEMS[ev.k].name : ''} gem jettisoned`, 2000); break;
+    }
+  });
+}
