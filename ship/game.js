@@ -1163,9 +1163,11 @@ function step(st, inputs, dt) {
     if (f.st === 0) {
       if (dist(f.x, f.y, ship.x, ship.y) < FF_PICK_R) { f.st = 1; st.events.push({ e: 'firefly', x: f.x, y: f.y, n: st.ff.filter(z => z.st === 1).length }); if (f.heart) st.events.push({ e: 'heart', x: f.x, y: f.y }); }
     } else if (f.st === 1) {
-      const k = i % 3, ang = f.ph + st.time * (1.1 + k * .2), rad = 40 + k * 9;
-      const tx = ship.x + Math.cos(ang) * rad, ty = ship.y + Math.sin(ang) * rad;
-      const s = Math.min(1, dt * 5); f.x = lerp(f.x, tx, s); f.y = lerp(f.y, ty, s);
+      // aboard: a loose swarm. Each keeps an orbit of its own (some one way round, some the other, breathing in and out) and hangs back by its own
+      // amount when the ship moves, so a ship at speed trails them like a comet's tail and a ship at rest wears them like a halo
+      const k = i % 5, dir = i % 2 ? 1 : -1, ang = f.ph + st.time * dir * (.9 + k * .22), rad = 46 + ((i * 7) % 5) * 7 + Math.sin(st.time * 1.7 + f.ph * 3) * 7, lag = .05 + k * .03;
+      const tx = ship.x - ship.vx * lag + Math.cos(ang) * rad, ty = ship.y - ship.vy * lag + Math.sin(ang) * rad * .84;
+      const s = Math.min(1, dt * (7 - k * .7)); f.x = lerp(f.x, tx, s); f.y = lerp(f.y, ty, s);
     }
   });
   const got = st.ff.filter(f => f.st === 1).length;
@@ -1579,6 +1581,53 @@ function glow(g, x, y, r, rgb, a0) {
     grd.addColorStop(0, `rgba(${key},1)`); grd.addColorStop(1, `rgba(${key},0)`); c.fillStyle = grd; c.fillRect(0, 0, 192, 192); glowSprites.set(key, sp);
   }
   const ga = g.globalAlpha; g.globalAlpha = ga * Math.min(1, a0); g.drawImage(sp, x - r, y - r, r * 2, r * 2); g.globalAlpha = ga;
+}
+/* the fireflies: little beetles with a lit tail and a blur of wings. One that is waiting hovers about its spot in a lazy figure of eight with quick
+   darts in it, and leans toward the lantern and flashes faster when the ship comes near; one aboard faces the way it flies and draws a thread of
+   light behind it; a stolen one flashes in a panic and a caged one beats about its cage. Where each was last frame is kept here, for facing and trail */
+const flies = [];
+function drawFly(g, f, i, t, dt, v) {
+  const p = i * 2.399, heart = !!(v.lv.fireflies[i] && v.lv.fireflies[i].heart), aboard = f.st === 1;
+  let x = f.x, y = f.y, near = 0;
+  if (f.st === 0) {
+    const dx = v.ship.x - f.x, dy = v.ship.y - f.y, d = Math.hypot(dx, dy) || 1, dart = Math.pow(Math.max(0, Math.sin(t * .7 + p * 3)), 8);
+    near = clamp(1 - (d - 110) / 200, 0, 1);
+    x += Math.sin(t * .9 + p) * 11 + Math.sin(t * 2.7 + p * 2) * 4 + Math.cos(t * 6 + p) * 8 * dart + dx / d * 13 * near;
+    y += Math.sin(t * 1.8 + p * 2) * 6 + Math.cos(t * 2.1 + p) * 3 + Math.sin(t * 6 + p) * 8 * dart + dy / d * 13 * near;
+  } else if (f.st === 3) { x += Math.cos(t * 5 + p) * 5; y += Math.sin(t * 6.5 + p) * 4; }
+  let fx = flies[i];
+  if (!fx || Math.hypot(x - fx.x, y - fx.y) > 240) fx = flies[i] = { x, y, a: -Math.PI / 2, sp: 0, tt: 0, tr: [x, y, x, y, x, y] };
+  const step = Math.max(dt, .004), vx = (x - fx.x) / step, vy = (y - fx.y) / step, sp = Math.hypot(vx, vy);
+  fx.sp = lerp(fx.sp, sp, Math.min(1, dt * 8));
+  if (sp > 5) fx.a = lerpAngle(fx.a, Math.atan2(vy, vx), Math.min(1, dt * (aboard ? 12 : 7)));
+  fx.tt += dt; if (fx.tt > .04) { fx.tt = 0; fx.tr.unshift(fx.x, fx.y); fx.tr.length = 6; }
+  fx.x = x; fx.y = y;
+  // the flash: a slow swell and a quick fade, each to its own beat; never quite out, so one can always be found
+  const fl = Math.pow(.5 + .5 * Math.sin(t * (f.st === 2 ? 11 : f.st === 3 ? 2.4 : 1.7 + near * 2.2) + p * 1.9), 3);
+  const b = (f.st === 3 ? .55 : 1) * (heart ? .78 + .22 * fl : .5 + .5 * fl), big = aboard ? 1.1 : heart ? 2.1 : 1.7, rgb = heart ? '255,226,150' : '216,255,122';
+  const ca = Math.cos(fx.a), sa = Math.sin(fx.a), tx = x - ca * 2.6 * big, ty = y - sa * 2.6 * big;
+  g.globalCompositeOperation = 'lighter';
+  if (fx.sp > 45 && quality.level < 2) {   // a thread of light behind one that is moving
+    g.lineCap = 'round'; let px = tx, py = ty;
+    for (let k = 0; k < 3; k++) { g.strokeStyle = `rgba(${rgb},${(.34 - k * .1) * b})`; g.lineWidth = (3.2 - k * .9) * big; g.beginPath(); g.moveTo(px, py); px = fx.tr[k * 2]; py = fx.tr[k * 2 + 1]; g.lineTo(px, py); g.stroke(); }
+    g.lineCap = 'butt';
+  }
+  glow(g, tx, ty, (aboard ? 11 : 13) * big + 10 * fl, rgb, (aboard ? .5 : .6) * b);
+  g.globalCompositeOperation = 'source-over';
+  g.save(); g.translate(x, y); g.rotate(fx.a); g.scale(big, big);
+  // wings: two pale blades, beating too fast to follow
+  const beat = Math.sin(t * 47 + p * 5);
+  g.fillStyle = `rgba(214,240,255,${.2 + .16 * Math.abs(beat)})`;
+  for (let sgn = -1; sgn <= 1; sgn += 2) { const wa = sgn * (1.85 + .5 * beat); g.beginPath(); g.ellipse(.8 + Math.cos(wa) * 4.6, Math.sin(wa) * 4.6, 4.9, 1.8, wa, 0, TAU); g.fill(); }
+  // the beetle: head and wing case, dark with a warm rim so it reads against its own light
+  g.fillStyle = '#2b2314'; g.strokeStyle = 'rgba(255,214,150,.55)'; g.lineWidth = .7;
+  g.beginPath(); g.ellipse(1.9, 0, 2.7, 2.1, 0, 0, TAU); g.fill(); g.stroke();
+  g.beginPath(); g.arc(4.7, 0, 1.3, 0, TAU); g.fill(); g.stroke();
+  // the tail: the lantern itself
+  g.fillStyle = heart ? `rgba(255,240,196,${.6 + .4 * b})` : `rgba(240,255,184,${.6 + .4 * b})`;
+  g.beginPath(); g.ellipse(-2.7, 0, 3.7, 2.5, 0, 0, TAU); g.fill();
+  g.fillStyle = `rgba(255,255,255,${.25 + .75 * fl})`; g.beginPath(); g.arc(-3.1, 0, .9 + .8 * fl, 0, TAU); g.fill();
+  g.restore();
 }
 const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >> 13)) * 1274126177; h ^= h >> 16; return (h >>> 0) / 4294967296; };
 
@@ -2362,12 +2411,7 @@ function render(v, now, dt) {
     ctx.beginPath(); ctx.moveTo(c.x, c.y - 16 * pulse); ctx.lineTo(c.x + 9, c.y); ctx.lineTo(c.x, c.y + 16 * pulse); ctx.lineTo(c.x - 9, c.y); ctx.closePath(); ctx.fill(); ctx.stroke();
   });
   // idle / stolen fireflies
-  v.ff.forEach((f, i) => {
-    if (f.st === 1 || !seen(f.x, f.y, 30)) return;
-    const b = .6 + .4 * Math.sin(t * 4 + i * 1.7), bob = f.st === 0 ? Math.sin(t * 1.5 + i) * 4 : 0;
-    ctx.globalCompositeOperation = 'lighter'; glow(ctx, f.x, f.y + bob, 22, '216,255,122', .55 * b); ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = `rgba(240,255,190,${.6 + .4 * b})`; ctx.beginPath(); ctx.arc(f.x, f.y + bob, 3, 0, TAU); ctx.fill();
-  });
+  v.ff.forEach((f, i) => { if (f.st !== 1 && seen(f.x, f.y, 60)) drawFly(ctx, f, i, t, dt, v); });
   // lantern arc hints
   v.crew.forEach((cm, i) => {
     if ((cm.st === 1 || cm.st === 2) && cm.travel <= 0) {
@@ -2518,12 +2562,7 @@ function render(v, now, dt) {
     }
   }
   drawShip(ctx, v, t);
-  v.ff.forEach((f, i) => {
-    if (f.st !== 1) return;
-    const b = .6 + .4 * Math.sin(t * 5 + i * 1.3);
-    ctx.globalCompositeOperation = 'lighter'; glow(ctx, f.x, f.y, 14, '216,255,122', .6 * b); ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = `rgba(240,255,190,${.7 + .3 * b})`; ctx.beginPath(); ctx.arc(f.x, f.y, 2.5, 0, TAU); ctx.fill();
-  });
+  v.ff.forEach((f, i) => { if (f.st === 1) drawFly(ctx, f, i, t, dt, v); });
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.life -= dt * p.decay; if (p.life <= 0) { particles.splice(i, 1); continue; }
@@ -3162,7 +3201,7 @@ function startGame(asMode) {
   mode = asMode; me = asMode === 'guest' ? 1 : asMode === 'ctrl' ? ctrlMe : 0; applyCrewColors(); stats.send('/play/' + asMode);
   document.body.classList.toggle('ctrl', mode === 'ctrl');
   hideScreens(); $('hud').hidden = false; $('stations').classList.add('on'); mini.classList.toggle('on', mode !== 'ctrl'); $('btn-voice').hidden = mode === 'solo' || mode === 'tv' || mode === 'ctrl'; voice.updateBtn();
-  particles.length = 0; rings.length = 0; hitStop = 0; zoom = 1; kick = 0; bossCard = phaseCard = null; cam.init = false; hudCache = ''; introShownFor = -1; armed = null; lastSaveJson = ''; saveT = 0; fog.idx = -1; fog.pending = null;
+  particles.length = 0; rings.length = 0; flies.length = 0; hitStop = 0; zoom = 1; kick = 0; bossCard = phaseCard = null; cam.init = false; hudCache = ''; introShownFor = -1; armed = null; lastSaveJson = ''; saveT = 0; fog.idx = -1; fog.pending = null;
   if (!isRemote()) {
     const sv = loadSave();
     state = sv ? newState(sv.idx, null, { gems: sv.gems, hold: sv.hold, resume: sv, log: sv.log }) : newState(0);
