@@ -650,5 +650,4 @@ function composeWorld(W) {
   for (let i = 0; i < W.lurkers; i++) place('L', 7, true);
   return Object.assign({}, W, { map: g.map(r => r.join('')) });
 }
-window.WORLDS = WORLDS; window.POCKETS = POCKETS;
-window.LEVELS = WORLDS.map(composeWorld);
+export const LEVELS = WORLDS.map(composeWorld);

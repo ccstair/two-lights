@@ -81,6 +81,13 @@ If a phone locks or the app goes to the background, the game pauses and reconnec
 - `levels.js` – levels as ASCII maps (easy to edit or add to; the legend is at the top of the file)
 - `peerjs.min.js` – PeerJS 1.5.4
 
+## Working on it
+
+- [docs/architecture.md](docs/architecture.md) – how it works, with diagrams
+- [GLOSSARY.md](GLOSSARY.md) – what things are called
+- [acceptance/README.md](acceptance/README.md) – tests that play the game on two phones and a TV
+- [AGENTS.md](AGENTS.md) – the working rules, shared by Claude, Codex, Copilot and Gemini
+
 ## Running locally
 
 Any static file server works:

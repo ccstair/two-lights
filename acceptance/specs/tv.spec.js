@@ -1,0 +1,42 @@
+const { test, expect } = require('../harness');
+
+test('two phones crew the ship on the TV', async ({ crew }) => {
+  const { tv, pads: [one, two] } = await crew.tvSail(2); await tv.calmSea();
+  const x0 = await tv.sim(ls => ls.state.ship.x);
+  await one.push(1, 0, () => tv.until((ls, x) => ls.state.ship.x > x + 40, x0));
+  await two.push(0, -1, () => tv.until(ls => ls.state.bullets.length > 0));
+  await two.tap('.st[data-st="3"]'); await tv.until(ls => ls.state.crew[1].st === 3);
+  await two.tap('#btn-menu'); await expect(tv.$('#wait-sub')).toHaveText('Player 2 opened the menu');
+  await two.tap('#btn-resume'); await expect(tv.$('#s-wait')).toBeHidden();
+});
+
+test('one phone sails with the copilot, and a second joins on the way', async ({ crew }) => {
+  const { tv, code } = await crew.tvSail(1); await tv.calmSea();
+  await tv.until(ls => ls.state.crew[1].st > 0);
+  const two = await crew.phone('Player 2', `?join=${code}`); await two.readHowto();
+  await tv.until(ls => ls.net.has(1)); const was = await tv.sim(ls => ls.state.crew[1].st), to = was === 3 ? 2 : 3;
+  await two.tap(`.st[data-st="${to}"]`); await tv.until((ls, s) => ls.state.crew[1].st === s, to);
+});
+
+test('the TV holds the sea while Player 1 is gone', async ({ crew }) => {
+  const { tv, code, pads: [one] } = await crew.tvSail(1);
+  await one.page.goto('about:blank'); await expect(tv.$('#s-wait')).toBeVisible(); await expect(tv.$('#wait-code')).toHaveText(code);
+  const t = await tv.sim(ls => ls.state.time); await tv.page.waitForTimeout(400); expect(await tv.sim(ls => ls.state.time)).toBe(t);
+  const back = await crew.phone('Player 1 again', `?join=${code}`); await back.readHowto();
+  await expect(tv.$('#s-wait')).toBeHidden(); await tv.until((ls, was) => ls.state.time > was, t);
+});
+
+/* KNOWN BUG, so expected to fail; when it is fixed this test turns red and the test.fail() line comes out.
+   A phone that vanishes without a goodbye (flat battery, lost signal) leaves its link "disconnected" about 6 s later. PeerJS closes a link only when it
+   is "failed", and the TV was still sailing 60 s on, with the last push it was sent */
+test('the TV holds the sea when Player 1’s phone dies', async ({ crew }) => {
+  test.fail();
+  const { tv, pads: [one] } = await crew.tvSail(1);
+  await one.page.close(); await expect(tv.$('#s-wait')).toBeVisible({ timeout: 12_000 });
+});
+
+test('a third phone finds no seat', async ({ crew }) => {
+  const { tv, code } = await crew.tvLobby(2); const three = await crew.phone('Third', `?join=${code}`);
+  await three.page.waitForTimeout(2000); await expect(three.$('#s-ctrl')).toBeHidden();
+  await expect(tv.$('.tvp.on')).toHaveCount(2);
+});

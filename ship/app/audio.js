@@ -1,0 +1,56 @@
+/* This game's sounds, played on the engine's sound card. */
+import { $ } from '../../engine/dom.js';
+import { makeMusic } from '../../engine/music.js';
+import { soundCard } from '../../engine/sound.js';
+import { voice } from '../../engine/voice.js';
+import { CAST } from '../content/cast.js';
+import { TUNES } from '../content/tunes.js';
+
+export const MUSIC = makeMusic(TUNES);
+export const audio = {
+  ...soundCard,
+  started(again) { MUSIC.init(this.ctx, again); MUSIC.setMute(this.muted); }, inCall: () => voice.on,
+  init() { try { this.muted = localStorage.getItem('ls-muted') === '1'; MUSIC.setEnabled(localStorage.getItem('ls-music') !== '0'); } catch (e) {} this.updateBtn(); },
+  toggle() { this.muted = !this.muted; try { localStorage.setItem('ls-muted', this.muted ? '1' : '0'); } catch (e) {} this.updateBtn(); MUSIC.setMute(this.muted); if (!this.muted) { this.ensure(); this.tone(660, .15, 'sine', .05); } },
+  toggleMusic() { MUSIC.setEnabled(!MUSIC.enabled); try { localStorage.setItem('ls-music', MUSIC.enabled ? '1' : '0'); } catch (e) {} this.updateBtn(); if (MUSIC.enabled) this.ensure(); },
+  updateBtn() { $('btn-sound').textContent = this.muted ? '🔇' : '🔊'; $('btn-music').textContent = MUSIC.enabled ? 'Music: on' : 'Music: off'; },
+  lastShot: 0,
+  shoot() { const n = performance.now(); if (n - this.lastShot < 70) return; this.lastShot = n; this.tone(880, .07, 'triangle', .018, 0, 440); },
+  pop(big) { this.noise(big ? .4 : .2, big ? .07 : .04, big ? 400 : 1200); this.tone(big ? 110 : 330, big ? .4 : .18, 'triangle', .04, 0, big ? 50 : 160); },
+  block() { this.tone(1200, .12, 'sine', .04, 0, 1600); },
+  hurt() { this.tone(120, .35, 'sawtooth', .05, 0, 60); this.noise(.3, .05, 300); },
+  firefly(n) { const sc = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7, 1318.5]; const f = sc[(n - 1) % sc.length]; this.tone(f, .45, 'sine', .06); this.tone(f * 2, .25, 'triangle', .015); },
+  checkpoint() { [659.25, 880, 1318.5].forEach((f, i) => this.tone(f, .5, 'sine', .05, i * .09)); },
+  beacon() { [440, 554.37, 659.25, 880].forEach((f, i) => this.tone(f, .6, 'sine', .05, i * .08)); },
+  door() { this.tone(110, 1.1, 'sine', .06, 0, 220); this.noise(.6, .04, 500); },
+  nest() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, .7, 'sine', .05, i * .12)); },
+  talk(who) { const f = (CAST[who] || {}).tone || 392; for (let i = 0; i < 3; i++) this.tone(f * (1 + i * .06), .07, who === 'dark' ? 'sawtooth' : 'triangle', .025, i * .09); },
+  dark() { [330, 262, 196].forEach((f, i) => this.tone(f, .6, 'sine', .06, i * .2)); },
+  complete() { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.tone(f, .8, 'sine', .055, i * .11)); },
+  wave() { this.tone(196, .5, 'sine', .04, 0, 150); },
+  boss() { this.tone(80, 1.2, 'sawtooth', .05, 0, 40); this.noise(.8, .05, 150); },
+  spit() { this.tone(240, .15, 'square', .015, 0, 120); },
+  dive() { this.tone(900, .25, 'sine', .03, 0, 300); },
+  lunge() { this.noise(.25, .06, 250); this.tone(70, .3, 'sawtooth', .04); },
+  steal() { [880, 740, 620].forEach((f, i) => this.tone(f, .18, 'square', .025, i * .08)); },
+  bump() { this.noise(.12, .03, 200); },
+  regen() { this.tone(1046.5, .25, 'sine', .025); },
+  gem() { [784, 1046.5, 1568].forEach((f, i) => this.tone(f, .35, 'triangle', .04, i * .07)); },
+  fit(tier) { [523.25, 659.25, 783.99].slice(0, 1 + tier).forEach((f, i) => this.tone(f, .5, 'sine', .05, i * .1)); this.noise(.2, .03, 2000); },
+  dash() { this.noise(.35, .07, 700); this.tone(200, .3, 'sawtooth', .03, 0, 600); },
+  burst() { this.noise(.3, .07, 500); this.tone(160, .3, 'triangle', .05, 0, 60); },
+  chunk() { this.tone(1800, .06, 'square', .02, 0, 900); this.noise(.08, .03, 3000); },
+  spike() { this.tone(2200, .08, 'square', .025, 0, 400); this.noise(.12, .04, 2500); },
+  grab() { this.tone(300, .25, 'sine', .04, 0, 120); },
+  eat() { this.tone(140, .35, 'sine', .06, 0, 70); this.noise(.25, .03, 400); this.tone(880, .15, 'sine', .02, .2); },
+  clank() { this.tone(2600, .05, 'square', .02, 0, 1200); },
+  combo() { [0, .09, .18].forEach((w, i) => this.tone(520 + i * 160, .25, 'triangle', .045, w)); this.tone(1040, .5, 'sine', .03, .3); },
+  ignite() { this.noise(.3, .05, 1600); this.tone(180, .25, 'sawtooth', .03, 0, 60); },
+  web() { this.tone(900, .08, 'sine', .025, 0, 1500); },
+  torch() { this.tone(660, .3, 'triangle', .035, 0, 990); this.noise(.2, .02, 3000); },
+  cage() { this.noise(.4, .06, 2200); this.tone(330, .4, 'triangle', .04, 0, 110); },
+  beep() { [0, .4, .8, 1.2, 1.6, 2, 2.3, 2.6, 2.8, 3].forEach(w => this.tone(1400, .08, 'square', .03, w)); },
+  crack() { this.noise(.35, .08, 900); this.tone(220, .4, 'sawtooth', .05, 0, 80); },
+  rear() { this.tone(90, .5, 'sawtooth', .04, 0, 160); },
+  maw() { this.tone(60, 1.2, 'sine', .07, 0, 140); this.noise(.8, .03, 200); },
+};

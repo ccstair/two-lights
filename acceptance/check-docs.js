@@ -1,0 +1,17 @@
+/* The docs promise that links lead somewhere and that code they name exists. This holds them to it. */
+const fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..'), at = f => path.join(ROOT, f);
+const DOCS = ['README.md', 'AGENTS.md', 'GLOSSARY.md', 'docs/architecture.md', 'acceptance/README.md'];
+const LINKS = ['CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md'];
+const code = ['game.js', 'levels.js', 'cast.js', 'music.js'].map(f => fs.readFileSync(at('ship/' + f), 'utf8')).join('\n');
+const wrong = [];
+
+for (const doc of DOCS) {
+  const text = fs.readFileSync(at(doc), 'utf8');
+  for (const [, to] of text.matchAll(/\]\(([^)#\s]+)[^)]*\)/g)) if (!/^[a-z]+:/.test(to) && !fs.existsSync(path.resolve(path.dirname(at(doc)), to))) wrong.push(`${doc}: nothing at ${to}`);
+  for (const [, name] of text.matchAll(/(?<![.\w])([A-Za-z]\w*)\(\)/g)) if (!new RegExp(`(function |const |let |^ *(async )?)${name}( = |\\()`, 'm').test(code)) wrong.push(`${doc}: no function ${name}() in ship/`);
+}
+for (const l of LINKS) if (!fs.lstatSync(at(l), { throwIfNoEntry: false })?.isSymbolicLink() || fs.realpathSync(at(l)) !== at('AGENTS.md')) wrong.push(`${l} should be a symlink to AGENTS.md`);
+
+if (wrong.length) { console.error(wrong.join('\n')); process.exit(1); }
+console.log('docs ok');

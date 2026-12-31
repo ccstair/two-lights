@@ -1,0 +1,43 @@
+/* The state of a sea at its start, or where a save left it. */
+import { TAU, rnd } from '../../engine/math.js';
+import { DOOR_GROUPS, LAYOUT, LIGHT_MAX } from '../content/tuning.js';
+import { spawnEnemy } from './combat.js';
+import { parseLevel } from './sea.js';
+import { cueStory } from './story.js';
+
+export function newState(idx, keepCrew, keep) {
+  const lv = parseLevel(idx);
+  keep = keep || {};
+  const st = {
+    idx, lv, phase: 'play', time: 0, completeT: 0, introT: 3.2, nextId: 1,
+    ship: { x: lv.start.x, y: lv.start.y, vx: 0, vy: 0, a: -Math.PI / 2, shieldA: -Math.PI / 2, lan: [{ a: -Math.PI / 2, cool: 0 }, { a: Math.PI / 2, cool: 0 }], light: LIGHT_MAX, inv: 2, regen: 0, mass: 0, dash: 0, dashCool: 0, chaffT: 0, slimeT: 0 },
+    gems: keep.gems ? keep.gems.map(g => g ? { k: g.k, tier: g.tier, mix: g.mix ? Object.assign({}, g.mix) : undefined } : null) : [null, null, null, null], hold: keep.hold ? keep.hold.slice() : [],
+    drops: [], chunks: [], slime: [], webs: [], torches: [], gemTaken: lv.gems.map(() => false),
+    crew: keepCrew || [{ st: 0, travel: 0 }, { st: 1, travel: 0 }],
+    bullets: [], blobs: [], enemies: [], queue: [],
+    ff: lv.fireflies.map((f, i) => ({ id: i, x: f.x, y: f.y, st: 0, ph: Math.random() * TAU, by: -1, heart: !!f.heart })).concat(lv.cages.map((c, i) => ({ id: 100 + i, x: c.x, y: c.y, st: 3, ph: Math.random() * TAU, by: -1, cage: i }))),
+    cages: lv.cages.map(() => ({ hp: 6, open: false })), moss: lv.moss.map(() => 0), spores: lv.spores.map(() => false),
+    cps: lv.checkpoints.map(() => false), cp: { x: lv.start.x, y: lv.start.y },
+    waves: lv.waves.map(() => false), beacon: lv.beacons.map(() => 0), latch: {}, doorOpen: Object.fromEntries(DOOR_GROUPS.map(g => [g, false])),
+    bossSpawned: false, bossDead: !lv.boss, arena: null, arenaClosed: false, nestOpen: false, dim: lv.dim, dark1: false, said: {}, cues: [], scene: [], sceneT: 0, calm: null,
+    ambientT: 8, shake: 0, hurtT: 0, events: [],
+    stats: { hurt: 0, dark: 0, swaps: 0, kills: 0, dashes: 0, time: 0 }, log: keep.log ? JSON.parse(JSON.stringify(keep.log)) : {},
+  };
+  if (lv.dim) st.ship.light = 2;
+  cueStory(st, 'start');
+  lv.lurkers.forEach(l => { const e = spawnEnemy(st, 'lurker', l.x, l.y); e.mode = 'hide'; e.cool = 1; });
+  lv.statics.forEach(sd => { const e = spawnEnemy(st, sd.type, sd.x, sd.y); e.husky = !!sd.husky; e.mode = sd.type === 'carapace' || sd.type === 'brood' ? 'sleep' : sd.type === 'siphon' ? 'closed' : ''; e.cool = sd.type === 'siphon' ? 4 : rnd(1, 2); e.face = -Math.PI / 2; });
+  if (keep.resume && keep.resume.idx === idx && keep.resume.lay === LAYOUT) {
+    const r = keep.resume; if ((r.ff || []).some(Boolean) || (r.cps || []).some(Boolean)) st.cues.length = 0;   // picking a sea back up: the opening conversation has been had
+    (r.cps || []).forEach((b, i) => { if (b && lv.checkpoints[i]) { st.cps[i] = true; st.cp = { x: lv.checkpoints[i].x, y: lv.checkpoints[i].y }; } });
+    st.ship.x = st.cp.x; st.ship.y = st.cp.y;
+    (r.ff || []).forEach((b, i) => { if (b && st.ff[i]) { st.ff[i].st = 1; st.ff[i].x = st.ship.x; st.ff[i].y = st.ship.y; } });
+    (r.waves || []).forEach((b, i) => { if (b) st.waves[i] = true; });
+    (r.beacon || []).forEach((v, i) => { if (i < st.beacon.length) st.beacon[i] = v; });
+    if (r.doorOpen) st.doorOpen = Object.assign(st.doorOpen, r.doorOpen);
+    if (r.latch) st.latch = Object.assign({}, r.latch);
+    (r.gemTaken || []).forEach((b, i) => { if (b) st.gemTaken[i] = true; });
+    (r.cages || []).forEach((b, i) => { if (b && st.cages[i]) { st.cages[i].open = true; st.cages[i].hp = 0; const f = st.ff.find(z => z.cage === i); if (f && f.st === 3) f.st = 0; } });
+  }
+  return st;
+}

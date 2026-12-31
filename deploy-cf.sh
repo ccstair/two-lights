@@ -8,6 +8,7 @@ W="npx -y wrangler@4"
 $W whoami 2>/dev/null | grep -q "associated with" || $W login
 $W pages project list 2>/dev/null | grep -q " $PROJECT " || $W pages project create "$PROJECT" --production-branch main --force
 OUT=$(mktemp -d)
-rsync -a --exclude .git --exclude .wrangler --exclude .gitignore --exclude '*.sh' --exclude screenshot.jpg --exclude .DS_Store ./ "$OUT/"
+rsync -a --exclude .git --exclude .wrangler --exclude .gitignore --exclude '*.sh' --exclude screenshot.jpg --exclude .DS_Store \
+  --exclude /acceptance --exclude /docs --exclude /.github --exclude /AGENTS.md --exclude /CLAUDE.md --exclude /GEMINI.md --exclude /GLOSSARY.md ./ "$OUT/"
 $W pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true --force
 rm -rf "$OUT"

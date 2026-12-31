@@ -1,0 +1,18 @@
+/* The screens over the sea, and short words to the player. */
+import { $ } from '../../engine/dom.js';
+import { LEVELS } from '../content/levels.js';
+import { session } from './session.js';
+import { MUSIC } from './audio.js';
+
+let toastT = null;
+const screens = ['s-title', 's-howto', 's-host', 's-join', 's-menu', 's-wait', 's-end', 's-refit', 's-tv-start', 's-tv', 's-ctrl', 's-cut'];
+export const screenChanged = [];   // called with the screen that opened ('' for none) and the how-to if that is what closed
+export function show(id) { const wasHowto = !$('s-howto').hidden; screens.forEach(s => { $(s).hidden = s !== id; }); screenChanged.forEach(f => f(id, wasHowto ? 's-howto' : '')); document.body.classList.add('screen-open'); document.body.classList.toggle('screen-refit', id === 's-refit'); MUSIC.duck(session.running && (id === 's-menu' || id === 's-refit' || id === 's-wait')); }
+export function hideScreens() { const wasHowto = !$('s-howto').hidden; screens.forEach(s => { $(s).hidden = true; }); screenChanged.forEach(f => f('', wasHowto ? 's-howto' : '')); document.body.classList.remove('screen-open', 'screen-refit'); MUSIC.duck(false); }
+export function toast(text, ms = 2200) { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
+
+export function showIntro(idx) {
+  if (session.introShownFor === idx) return; session.introShownFor = idx;
+  const el = $('intro'); el.querySelector('.n').textContent = LEVELS[idx].act || `World ${idx + 1} of ${LEVELS.length}`; el.querySelector('.t').textContent = LEVELS[idx].name; el.querySelector('.h').textContent = LEVELS[idx].hint;
+  el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 5200);
+}
