@@ -147,7 +147,7 @@ export function renderCtrl(v, now, dt) {
   drawMotes(ctx, t * 6, t * 2.5, .2, 260, 3, 1.1, P.mote, .38, t);
   const myCol = CREW_COLORS[device.me], myRgb = device.me ? '95,227,217' : '255,179,71';
   if (!v) { ctx.fillStyle = '#9aa1c4'; ctx.font = `500 15px ${CTRL_FONT}`; ctx.textAlign = 'center'; ctx.fillText('Waiting for the TV…', px, py); ctx.textAlign = 'left'; return; }
-  const s = v.ship, meC = v.crew[device.me], st = meC ? meC.st : -1, walking = !!(meC && meC.travel > 0), g = st >= 0 ? v.gems[st] : null;
+  const s = v.ship, me = v.crew[device.me], st = me ? me.st : -1, walking = !!(me && me.travel > 0), g = st >= 0 ? v.gems[st] : null;
   const aRgb = g ? GEMS[g.k].rgb : myRgb;
   const f = { v, s, t, R, px, py, st, walking, g, myCol, aRgb };
   // a wash of red when the lantern takes a hit

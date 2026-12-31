@@ -92,7 +92,7 @@ function drawCarapace(g, e, t) {
 
 function drawSiphon(g, e, t, { r }) {
   // a pitcher plant rooted in the bank: vines with leaves swaying around it, a veined pitcher, and a lid that lifts as the throat opens to pull
-  const open = e.v || 0;
+  const open = e.mawOpen || 0;
   g.strokeStyle = 'rgba(90,160,90,0.6)'; g.lineWidth = 4; g.lineCap = 'round';
   for (let i = 0; i < 6; i++) {
     const a = Math.PI * .15 + i * Math.PI * .14 + Math.sin(t * 2 + i) * .15, x1 = e.x + Math.cos(a) * r * .8, y1 = e.y + Math.sin(a) * r * .8, cx = e.x + Math.cos(a) * r * 1.5 + Math.sin(t * 3 + i) * 10, cy = e.y + Math.sin(a) * r * 1.5, x2 = e.x + Math.cos(a) * r * 2.1, y2 = e.y + Math.sin(a) * r * 2.1 + Math.sin(t * 2.5 + i) * 8;
@@ -138,7 +138,7 @@ function drawWhirl(g, e, t, { r }) {
 function drawSpore(g, e, t, { r }) {
   // a puffball on a short stalk, split at the crown and leaking spores; the bloom is the cloud it lets go
   if (e.mode === 'bloom') {
-    const R = e.v || 0; g.globalAlpha = .55; g.fillStyle = '#1a0530'; g.beginPath(); g.arc(e.x, e.y, R, 0, TAU); g.fill(); g.globalAlpha = 1;
+    const R = e.bloomR || 0; g.globalAlpha = .55; g.fillStyle = '#1a0530'; g.beginPath(); g.arc(e.x, e.y, R, 0, TAU); g.fill(); g.globalAlpha = 1;
     g.strokeStyle = `rgba(200,120,255,${.5 + .3 * Math.sin(t * 5)})`; g.lineWidth = 3; g.setLineDash([8, 10]); g.lineDashOffset = -t * 40; g.beginPath(); g.arc(e.x, e.y, R, 0, TAU); g.stroke(); g.setLineDash([]);
   }
   const beep = e.mode === 'beep' ? (Math.sin(t * 14) > 0 ? 1 : .3) : .6;
@@ -214,7 +214,7 @@ function drawBigDark(g, e, t, { r }) {
   g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y + r * .42, heart ? r * .9 : r * .32, '255,180,90', heart ? .9 : .22 + .08 * Math.sin(t * 2)); g.globalCompositeOperation = 'source-over';
   g.fillStyle = heart ? '#fff3cf' : 'rgba(255,200,122,.6)'; g.beginPath(); g.arc(e.x, e.y + r * .42, heart ? 7 : 3.5, 0, TAU); g.fill();
   if (e.type === 'boss' && e.exposed) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 1.3, '255,120,170', .5 + .3 * Math.sin(t * 9)); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#ff9ac0'; g.beginPath(); g.arc(e.x, e.y + 20, 9, 0, TAU); g.fill(); }
-  if (e.mode === 'flee') { g.globalAlpha = clamp(e.lungeT / 3, 0, 1); }
+  if (e.mode === 'flee') { g.globalAlpha = clamp(e.modeT / 3, 0, 1); }
   if (e.type === 'boss' && e.mode === 'windup') { g.strokeStyle = `rgba(255,120,160,${.5 + .5 * Math.sin(t * 25)})`; g.lineWidth = 4; cowl(); g.stroke(); }
 }
 
@@ -268,7 +268,7 @@ function drawEnemy(g, e, t, shipx, shipy) {
   (PORTRAITS[e.type] || drawBigDark)(g, e, t, { r, shipx, shipy });
   if (e.slow) { g.globalAlpha = .45; g.fillStyle = '#8dff6a'; blobPath(g, e.x, e.y, r * .9, t, e.id); g.fill(); g.globalAlpha = 1; }
   if (e.burn) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y - r * .3, r * 1.6, '255,154,60', .35 + .25 * Math.sin(t * 30)); g.globalCompositeOperation = 'source-over'; }
-  if (e.eng > 0) { g.globalAlpha = .55 + .35 * e.eng; g.fillStyle = '#8dff6a'; blobPath(g, e.x, e.y, r * (1.1 - .7 * e.eng), t * 2, e.id, 5); g.fill(); g.globalAlpha = 1; }
+  if (e.swallowed > 0) { g.globalAlpha = .55 + .35 * e.swallowed; g.fillStyle = '#8dff6a'; blobPath(g, e.x, e.y, r * (1.1 - .7 * e.swallowed), t * 2, e.id, 5); g.fill(); g.globalAlpha = 1; }
   if (e.flash > 0) { g.globalAlpha = .7; g.fillStyle = '#fff'; blobPath(g, e.x, e.y, r, t, e.id); g.fill(); g.globalAlpha = 1; }
 }
 
@@ -294,7 +294,7 @@ export function drawShadows({ v, s, t, seen }) {
       if (pr > 0) { ctx.strokeStyle = '#fff3cf'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(e.x, e.y, rr + 9, -Math.PI / 2, -Math.PI / 2 + TAU * pr); ctx.stroke(); }
       ctx.fillStyle = '#fff3cf'; ctx.font = `700 13px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pr > 0 ? 'HOLD' : 'FLY IN', e.x, e.y - rr - 18);
     }
-    if (e.type === 'boss' && !(e.roar > 0) && !(e.sink > .3) && (e.exposed || e.crack || ((e.variant === 'mother') && e.v > .5))) {
+    if (e.type === 'boss' && !(e.roar > 0) && !(e.sink > .3) && (e.exposed || e.crack || ((e.variant === 'mother') && e.mawOpen > .5))) {
       // the weak point is open: a turning reticle and a word
       const rr = e.r + 22 + 3 * Math.sin(t * 8); ctx.strokeStyle = `rgba(255,154,192,${.6 + .3 * Math.sin(t * 8)})`; ctx.lineWidth = 2.5; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 60; ctx.beginPath(); ctx.arc(e.x, e.y, rr, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
       for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + t * 1.5; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * (rr - 6), e.y + Math.sin(a) * (rr - 6)); ctx.lineTo(e.x + Math.cos(a) * (rr + 8), e.y + Math.sin(a) * (rr + 8)); ctx.stroke(); }

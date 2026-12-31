@@ -111,7 +111,7 @@ function distToLine(px, py, ax, ay, bx, by) { const vx = bx - ax, vy = by - ay, 
 function holdInWebs(st, dt) {
   const W = st.webs; if (!W.length) return;
   st.enemies.forEach(e => {
-    if (e.mode === 'hide' || e.eng > 0 || !WEB_HOLDS.includes(e.type)) return;
+    if (e.mode === 'hide' || e.swallowed > 0 || !WEB_HOLDS.includes(e.type)) return;
     const hold = web => { e.stuck = Math.max(e.stuck || 0, .2); e.webT = web.ct; };
     for (let a = 0; a < W.length; a++) {
       if (dist(W[a].x, W[a].y, e.x, e.y) < 30 + e.r * .5) { hold(W[a]); W[a].life -= dt * 1.5; return; }
@@ -123,23 +123,23 @@ function holdInWebs(st, dt) {
   });
 }
 
-export function bramblePatrols(st, { dt, ship, sgk, sgt }) {
+export function bramblePatrols(st, { dt, ship, shieldGem, shieldTier }) {
   // the flytrap hunts: a trap on a stalk reaches out toward a shadow near the shield and drags it in, thinning the shield meanwhile
-  if (sgk === 'barnacle') {
+  if (shieldGem === 'barnacle') {
     // the Bramble: a thorned trap that patrols the shield side and bites whatever enters its strike zone
     const dr = ship.drone || (ship.drone = { x: ship.x, y: ship.y, bite: 0 });
     dr.bite = Math.max(0, dr.bite - dt);
     const ta = ship.shieldA + Math.sin(st.time * 1.7) * .55; let R = SHIELD_R + 62;
     if (solidAt(st, ship.x + Math.cos(ta) * R, ship.y + Math.sin(ta) * R)) R = SHIELD_R + 18;
     const k = Math.min(1, dt * 7); dr.x = lerp(dr.x, ship.x + Math.cos(ta) * R, k); dr.y = lerp(dr.y, ship.y + Math.sin(ta) * R, k);
-    dr.z = 48 + 14 * sgt + 40 * ship.mass;
+    dr.z = 48 + 14 * shieldTier + 40 * ship.mass;
     st.enemies.forEach(e => {
-      if (e.mode === 'hide' || e.hp <= 0 || e.eng > 0 || e.type === 'whirl' || (e.type === 'spore' && e.mode === 'bloom')) return;
+      if (e.mode === 'hide' || e.hp <= 0 || e.swallowed > 0 || e.type === 'whirl' || (e.type === 'spore' && e.mode === 'bloom')) return;
       const d = dist(e.x, e.y, dr.x, dr.y); if (d > dr.z + e.r * .5) return;
       if (e.type === 'mine') { e.hp = 0; st.events.push({ e: 'block', x: e.x, y: e.y }); return; }
       if (dr.bite > 0) return;
       dr.bite = .42; const ax = (e.x - dr.x) / (d || 1), ay = (e.y - dr.y) / (d || 1);
-      const dmg = 1.2 + .6 * sgt; damageEnemy(st, e, e.type === 'boss' ? dmg * .4 : dmg, e.x, e.y);
+      const dmg = 1.2 + .6 * shieldTier; damageEnemy(st, e, e.type === 'boss' ? dmg * .4 : dmg, e.x, e.y);
       if (!STATIC[e.type]) { e.vx = ax * 380; e.vy = ay * 380; e.stun = Math.max(e.stun, .4); }
       if (e.hp <= 0) ship.mass = Math.min(1, ship.mass + .2);
       st.events.push({ e: 'bite', x: e.x, y: e.y });
@@ -148,26 +148,26 @@ export function bramblePatrols(st, { dt, ship, sgk, sgt }) {
   } else ship.drone = null;
 }
 
-export function flytrapHunts(st, { dt, ship, sgk, sgt, eatable }) {
-  if (sgk === 'mire' || sgk === 'gut') {
+export function flytrapHunts(st, { dt, ship, shieldGem, shieldTier, eatable }) {
+  if (shieldGem === 'mire' || shieldGem === 'gut') {
     const pod = ship.pod || (ship.pod = { a: ship.shieldA, len: 0, tid: 0, cool: 0 });
     pod.cool = Math.max(0, pod.cool - dt);
-    const reach = podReach(st), baseArc = Math.min(SHIELD_ARC * 1.1, SHIELD_ARC * (.38 + .12 * (sgt - 1)) + ship.mass * SHIELD_ARC * .45);
-    let tgt = pod.tid ? st.enemies.find(e => e.id === pod.tid) : null;
-    if (tgt && (!eatable(tgt) || dist(tgt.x, tgt.y, ship.x, ship.y) > SHIELD_R + reach + 50 || Math.abs(adiff(Math.atan2(tgt.y - ship.y, tgt.x - ship.x), ship.shieldA)) > baseArc / 2 + .3)) tgt = null;
-    if (!tgt && pod.cool <= 0 && pod.len < .05) {
-      let bd = 1e9;
-      st.enemies.forEach(e => { if (!eatable(e)) return; const d = dist(e.x, e.y, ship.x, ship.y); if (d > SHIELD_R + reach || d >= bd) return; if (Math.abs(adiff(Math.atan2(e.y - ship.y, e.x - ship.x), ship.shieldA)) > baseArc / 2 + .12) return; bd = d; tgt = e; });
-      if (tgt) { pod.tid = tgt.id; pod.a = Math.atan2(tgt.y - ship.y, tgt.x - ship.x); }
+    const reach = podReach(st), baseArc = Math.min(SHIELD_ARC * 1.1, SHIELD_ARC * (.38 + .12 * (shieldTier - 1)) + ship.mass * SHIELD_ARC * .45);
+    let target = pod.tid ? st.enemies.find(e => e.id === pod.tid) : null;
+    if (target && (!eatable(target) || dist(target.x, target.y, ship.x, ship.y) > SHIELD_R + reach + 50 || Math.abs(adiff(Math.atan2(target.y - ship.y, target.x - ship.x), ship.shieldA)) > baseArc / 2 + .3)) target = null;
+    if (!target && pod.cool <= 0 && pod.len < .05) {
+      let bestDist = 1e9;
+      st.enemies.forEach(e => { if (!eatable(e)) return; const d = dist(e.x, e.y, ship.x, ship.y); if (d > SHIELD_R + reach || d >= bestDist) return; if (Math.abs(adiff(Math.atan2(e.y - ship.y, e.x - ship.x), ship.shieldA)) > baseArc / 2 + .12) return; bestDist = d; target = e; });
+      if (target) { pod.tid = target.id; pod.a = Math.atan2(target.y - ship.y, target.x - ship.x); }
     }
-    if (tgt) {
-      pod.tid = tgt.id;
-      pod.a = lerpAngle(pod.a, Math.atan2(tgt.y - ship.y, tgt.x - ship.x), Math.min(1, dt * 9));
-      pod.len = Math.min(1, pod.len + dt * (2.6 + .5 * sgt));
+    if (target) {
+      pod.tid = target.id;
+      pod.a = lerpAngle(pod.a, Math.atan2(target.y - ship.y, target.x - ship.x), Math.min(1, dt * 9));
+      pod.len = Math.min(1, pod.len + dt * (2.6 + .5 * shieldTier));
       const tipx = ship.x + Math.cos(pod.a) * (SHIELD_R + pod.len * reach), tipy = ship.y + Math.sin(pod.a) * (SHIELD_R + pod.len * reach);
-      if (dist(tipx, tipy, tgt.x, tgt.y) < tgt.r + 14) { tgt.eng = .001; tgt.engA = adiff(pod.a, ship.shieldA); tgt.stun = 1; st.events.push({ e: 'grab', x: tgt.x, y: tgt.y }); pod.tid = 0; pod.hold = tgt.id; pod.cool = .7; }
+      if (dist(tipx, tipy, target.x, target.y) < target.r + 14) { target.swallowed = .001; target.swallowAngle = adiff(pod.a, ship.shieldA); target.stun = 1; st.events.push({ e: 'grab', x: target.x, y: target.y }); pod.tid = 0; pod.hold = target.id; pod.cool = .7; }
     } else {
-      const held = pod.hold ? st.enemies.find(e => e.id === pod.hold && e.eng > 0 && e.eng < 1) : null;
+      const held = pod.hold ? st.enemies.find(e => e.id === pod.hold && e.swallowed > 0 && e.swallowed < 1) : null;
       if (held) { pod.a = Math.atan2(held.y - ship.y, held.x - ship.x); pod.len = clamp((dist(held.x, held.y, ship.x, ship.y) - SHIELD_R) / Math.max(1, reach), 0, 1); }
       else { pod.hold = 0; pod.len = Math.max(0, pod.len - dt * 3.5); }
       pod.tid = 0;
@@ -200,27 +200,27 @@ function hatchWisps(st, b) {
 }
 
 function nearestShadow(st, x, y) {
-  let best = null, bd = 1e9; st.enemies.forEach(e => { if (e.mode === 'hide') return; const d = dist(e.x, e.y, x, y); if (d < bd) { bd = d; best = e; } });
+  let best = null, bestDist = 1e9; st.enemies.forEach(e => { if (e.mode === 'hide') return; const d = dist(e.x, e.y, x, y); if (d < bestDist) { bestDist = d; best = e; } });
   return best;
 }
 
 // a reflected shot homes in on the nearest shadow. Says whether it struck one
 function flyReflected(st, b, dt) {
-  const tgt = nearestShadow(st, b.x, b.y);
-  if (tgt) { const sp = Math.hypot(b.vx, b.vy) || 300, cur = Math.atan2(b.vy, b.vx), want = Math.atan2(tgt.y - b.y, tgt.x - b.x), turn = (1.5 + 1.5 * b.ref) * dt, na = cur + clamp(adiff(want, cur), -turn, turn); b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; }
+  const target = nearestShadow(st, b.x, b.y);
+  if (target) { const sp = Math.hypot(b.vx, b.vy) || 300, cur = Math.atan2(b.vy, b.vx), want = Math.atan2(target.y - b.y, target.x - b.x), turn = (1.5 + 1.5 * b.ref) * dt, na = cur + clamp(adiff(want, cur), -turn, turn); b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; }
   if (b.hot) igniteNear(st, b.x, b.y, 6, b.ref);
-  const hit = st.enemies.find(e => e.mode !== 'hide' && e.eng <= 0 && dist(e.x, e.y, b.x, b.y) < e.r + 7); if (!hit) return false;
+  const hit = st.enemies.find(e => e.mode !== 'hide' && e.swallowed <= 0 && dist(e.x, e.y, b.x, b.y) < e.r + 7); if (!hit) return false;
   damageEnemy(st, hit, 1 + .5 * b.ref, b.x, b.y); hit.burn = Math.max(hit.burn, 1); if (b.hot) burst(st, b.x, b.y, 55 + 20 * b.ref, 1.2, hit);
   return true;
 }
 
 // a blob meets the shield: an Ember aims it at a shadow, a Stone bounces it, anything else stops it. Says whether it flies on
-function shieldTurns(st, b, { ship, sgk, sgt }) {
+function shieldTurns(st, b, { ship, shieldGem, shieldTier }) {
   const an = Math.atan2(b.y - ship.y, b.x - ship.x), nx = Math.cos(an), ny = Math.sin(an), toRim = () => { b.x = ship.x + nx * (SHIELD_R + 12); b.y = ship.y + ny * (SHIELD_R + 12); };
-  if (sgk === 'ember') { const tgt = nearestShadow(st, b.x, b.y), ta = tgt ? Math.atan2(tgt.y - b.y, tgt.x - b.x) : an; b.vx = Math.cos(ta) * 300; b.vy = Math.sin(ta) * 300; b.ref = sgt; b.life = 3; toRim(); st.events.push({ e: 'mirror', x: b.x, y: b.y }); return true; }
-  if (sgk === 'metal') { const dot = b.vx * nx + b.vy * ny; b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny; toRim(); b.life = Math.min(b.life, 1.2); b.ref = 0.0001; st.events.push({ e: 'block', x: b.x, y: b.y }); return true; }
-  if (sgk === 'forge') { st.slime.push({ id: st.nextId++, x: b.x, y: b.y, life: 2.6, life0: 2.6, r: 24 + 4 * sgt, dps: 1.4 + .5 * sgt, hot: true }); if (st.slime.length > 40) st.slime.shift(); st.events.push({ e: 'slag', x: b.x, y: b.y }); return false; }
-  if (sgk === 'mire' || sgk === 'gut') ship.mass = Math.max(0, ship.mass - .22);
+  if (shieldGem === 'ember') { const target = nearestShadow(st, b.x, b.y), ta = target ? Math.atan2(target.y - b.y, target.x - b.x) : an; b.vx = Math.cos(ta) * 300; b.vy = Math.sin(ta) * 300; b.ref = shieldTier; b.life = 3; toRim(); st.events.push({ e: 'mirror', x: b.x, y: b.y }); return true; }
+  if (shieldGem === 'metal') { const dot = b.vx * nx + b.vy * ny; b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny; toRim(); b.life = Math.min(b.life, 1.2); b.ref = 0.0001; st.events.push({ e: 'block', x: b.x, y: b.y }); return true; }
+  if (shieldGem === 'forge') { st.slime.push({ id: st.nextId++, x: b.x, y: b.y, life: 2.6, life0: 2.6, r: 24 + 4 * shieldTier, dps: 1.4 + .5 * shieldTier, hot: true }); if (st.slime.length > 40) st.slime.shift(); st.events.push({ e: 'slag', x: b.x, y: b.y }); return false; }
+  if (shieldGem === 'mire' || shieldGem === 'gut') ship.mass = Math.max(0, ship.mass - .22);
   st.events.push({ e: 'block', x: b.x, y: b.y });
   return false;
 }

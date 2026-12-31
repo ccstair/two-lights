@@ -49,18 +49,18 @@ function shadowAilments(st, e, { dt }) {
   if (e.mode !== 'hide' && e.type !== 'boss') for (const sl of st.slime) { const f = sl.life / sl.life0; if (dist(sl.x, sl.y, e.x, e.y) < sl.r * (.5 + .5 * f) + e.r * .5) { e.hp -= sl.dps * (sl.lit || sl.hot ? 1 : f) * dt; e.slow = Math.max(e.slow, .2); if (sl.lit || sl.hot) e.burn = Math.max(e.burn, 1); break; } }
 }
 
-function shadowDigested(st, e, { dt, ship, sgk, sgt }) {
-  if (e.eng > 0) {
+function shadowDigested(st, e, { dt, ship, shieldGem, shieldTier }) {
+  if (e.swallowed > 0) {
     // being digested by the flytrap
-    e.eng += dt / (.6 - .12 * (sgt - 1)); e.stun = .2;
-    const an = ship.shieldA + e.engA; const px = ship.x + Math.cos(an) * (SHIELD_R + 6), py = ship.y + Math.sin(an) * (SHIELD_R + 6);
+    e.swallowed += dt / (.6 - .12 * (shieldTier - 1)); e.stun = .2;
+    const an = ship.shieldA + e.swallowAngle; const px = ship.x + Math.cos(an) * (SHIELD_R + 6), py = ship.y + Math.sin(an) * (SHIELD_R + 6);
     e.x = lerp(e.x, px, Math.min(1, dt * 6)); e.y = lerp(e.y, py, Math.min(1, dt * 6)); e.vx = e.vy = 0;
-    if (e.eng >= 1) {
+    if (e.swallowed >= 1) {
       e.hp = 0; ship.mass = Math.min(1, ship.mass + .14); st.events.push({ e: 'eat', x: e.x, y: e.y });
-      if (sgk === 'gut') {
-        let tgt = null, bd = 1e9; st.enemies.forEach(o => { if (o === e || o.mode === 'hide' || o.hp <= 0 || o.eng > 0) return; const dd = dist(o.x, o.y, ship.x, ship.y); if (dd < bd) { bd = dd; tgt = o; } });
-        const ta = tgt ? Math.atan2(tgt.y - e.y, tgt.x - e.x) : an;
-        st.blobs.push({ id: st.nextId++, x: ship.x + Math.cos(an) * (SHIELD_R + 14), y: ship.y + Math.sin(an) * (SHIELD_R + 14), vx: Math.cos(ta) * 320, vy: Math.sin(ta) * 320, life: 3, ref: sgt, hot: true });
+      if (shieldGem === 'gut') {
+        let target = null, bestDist = 1e9; st.enemies.forEach(o => { if (o === e || o.mode === 'hide' || o.hp <= 0 || o.swallowed > 0) return; const dd = dist(o.x, o.y, ship.x, ship.y); if (dd < bestDist) { bestDist = dd; target = o; } });
+        const ta = target ? Math.atan2(target.y - e.y, target.x - e.x) : an;
+        st.blobs.push({ id: st.nextId++, x: ship.x + Math.cos(an) * (SHIELD_R + 14), y: ship.y + Math.sin(an) * (SHIELD_R + 14), vx: Math.cos(ta) * 320, vy: Math.sin(ta) * 320, life: 3, ref: shieldTier, hot: true });
         st.events.push({ e: 'spitfire', x: e.x, y: e.y });
       }
     }
@@ -79,24 +79,24 @@ function moveShadow(st, e, go, { dt }) {
 
 function shadowHitsRock(st, e) {
   const h = collide(st, e, e.r * .8);
-  if (h) { const dot = e.vx * h.nx + e.vy * h.ny; if (dot < 0) { e.vx -= dot * h.nx; e.vy -= dot * h.ny; } e.vx += -h.ny * 20; e.vy += h.nx * 20; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; if (e.mode === 'charge') { if (e.type === 'carapace') { e.mode = 'stunned'; e.lungeT = 1.4; } else if (e.variant === 'king') { if (dot < -300) { e.mode = 'stunned'; e.lungeT = 2; e.crack = 3; e.v = 0; st.shake = Math.max(st.shake, .5); st.events.push({ e: 'crack', x: e.x, y: e.y }); } else if (dot < -120) { e.mode = ''; e.cool = 1; e.v = 0; } } else if (e.type === 'boss') { e.mode = 'stun'; e.lungeT = 1.2; } st.events.push({ e: 'bump' }); } }
+  if (h) { const dot = e.vx * h.nx + e.vy * h.ny; if (dot < 0) { e.vx -= dot * h.nx; e.vy -= dot * h.ny; } e.vx += -h.ny * 20; e.vy += h.nx * 20; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; if (e.mode === 'charge') { if (e.type === 'carapace') { e.mode = 'stunned'; e.modeT = 1.4; } else if (e.variant === 'king') { if (dot < -300) { e.mode = 'stunned'; e.modeT = 2; e.crack = 3; e.chargesAgain = false; st.shake = Math.max(st.shake, .5); st.events.push({ e: 'crack', x: e.x, y: e.y }); } else if (dot < -120) { e.mode = ''; e.cool = 1; e.chargesAgain = false; } } else if (e.type === 'boss') { e.mode = 'stun'; e.modeT = 1.2; } st.events.push({ e: 'bump' }); } }
 }
 
-function shadowTouchesShip(st, e, { ship, followers, sgk, sgt, arc, shipSpeed, eatable }) {
+function shadowTouchesShip(st, e, { ship, followers, shieldGem, shieldTier, arc, shipSpeed, eatable }) {
   // contact with the ship
-  const cd = dist(e.x, e.y, ship.x, ship.y) || 1;
-  if (cd < SHIP_R + e.r && !e.heart && !e.lurk) {
-    const ax = (e.x - ship.x) / cd, ay = (e.y - ship.y) / cd;
+  const distance = dist(e.x, e.y, ship.x, ship.y) || 1;
+  if (distance < SHIP_R + e.r && !e.heart && !e.lurk) {
+    const ax = (e.x - ship.x) / distance, ay = (e.y - ship.y) / distance;
     if (Math.abs(adiff(Math.atan2(ay, ax), ship.shieldA)) < arc / 2) {
-      if (eatable(e)) { e.eng = .001; e.engA = adiff(Math.atan2(ay, ax), ship.shieldA); e.stun = 1; st.events.push({ e: 'grab', x: e.x, y: e.y }); return; }
-      if ((e.type === 'carapace' || e.variant === 'king') && e.mode === 'charge') { e.mode = 'stunned'; e.lungeT = 2.6; e.crack = 5; st.shake = Math.max(st.shake, .5); st.events.push({ e: 'crack', x: e.x, y: e.y }); if (e.variant === 'king') say(st, 'king_crack', true); }
-      if (e.type === 'boss' && e.variant !== 'king' && e.mode === 'charge') { e.mode = 'stun'; e.lungeT = 3.2; e.exposed = 3.4; st.shake = Math.max(st.shake, .7); st.events.push({ e: 'expose', x: e.x, y: e.y }); }
+      if (eatable(e)) { e.swallowed = .001; e.swallowAngle = adiff(Math.atan2(ay, ax), ship.shieldA); e.stun = 1; st.events.push({ e: 'grab', x: e.x, y: e.y }); return; }
+      if ((e.type === 'carapace' || e.variant === 'king') && e.mode === 'charge') { e.mode = 'stunned'; e.modeT = 2.6; e.crack = 5; st.shake = Math.max(st.shake, .5); st.events.push({ e: 'crack', x: e.x, y: e.y }); if (e.variant === 'king') say(st, 'king_crack', true); }
+      if (e.type === 'boss' && e.variant !== 'king' && e.mode === 'charge') { e.mode = 'stun'; e.modeT = 3.2; e.exposed = 3.4; st.shake = Math.max(st.shake, .7); st.events.push({ e: 'expose', x: e.x, y: e.y }); }
       if (e.type === 'mine') { e.hp = 0; st.events.push({ e: 'block', x: e.x, y: e.y }); return; }
       e.x = ship.x + ax * (SHIELD_R + e.r + 4); e.y = ship.y + ay * (SHIELD_R + e.r + 4);
       e.vx = ax * 260; e.vy = ay * 260; e.stun = .7;
       if (e.type !== 'boss') e.hp -= .5;
-      if (sgk === 'metal' || sgk === 'forge') { const ram = .6 + .5 * sgt + shipSpeed / SHIP_MAX * (1 + .6 * sgt); damageEnemy(st, e, e.type === 'boss' ? ram * .4 : ram, ship.x + ax * SHIELD_R, ship.y + ay * SHIELD_R); e.vx = ax * 360; e.vy = ay * 360; st.events.push({ e: 'spike', x: ship.x + ax * SHIELD_R, y: ship.y + ay * SHIELD_R }); if (sgk === 'forge') { burst(st, e.x, e.y, 55 + 25 * sgt, .8 + .4 * sgt, e); e.burn = Math.max(e.burn, 1.5 + .5 * sgt); } }
-      else if (sgk === 'ember') { damageEnemy(st, e, .4 * sgt, e.x, e.y); e.burn = Math.max(e.burn, 1.2 + .6 * sgt); }
+      if (shieldGem === 'metal' || shieldGem === 'forge') { const ram = .6 + .5 * shieldTier + shipSpeed / SHIP_MAX * (1 + .6 * shieldTier); damageEnemy(st, e, e.type === 'boss' ? ram * .4 : ram, ship.x + ax * SHIELD_R, ship.y + ay * SHIELD_R); e.vx = ax * 360; e.vy = ay * 360; st.events.push({ e: 'spike', x: ship.x + ax * SHIELD_R, y: ship.y + ay * SHIELD_R }); if (shieldGem === 'forge') { burst(st, e.x, e.y, 55 + 25 * shieldTier, .8 + .4 * shieldTier, e); e.burn = Math.max(e.burn, 1.5 + .5 * shieldTier); } }
+      else if (shieldGem === 'ember') { damageEnemy(st, e, .4 * shieldTier, e.x, e.y); e.burn = Math.max(e.burn, 1.2 + .6 * shieldTier); }
       if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return';
       st.events.push({ e: 'block', x: ship.x + ax * SHIELD_R, y: ship.y + ay * SHIELD_R });
     } else if (e.type === 'magpie') {
@@ -107,7 +107,7 @@ function shadowTouchesShip(st, e, { ship, followers, sgk, sgt, arc, shipSpeed, e
       const charging = (e.type === 'carapace' || e.type === 'boss') && e.mode === 'charge';
       if (e.type === 'mine') { hurtShip(st, ax, ay, 200); e.hp = 0; st.events.push({ e: 'pop', x: e.x, y: e.y, big: true }); return; }
       hurtShip(st, ax, ay, charging ? 420 : 120);
-      if (charging) { if (ship.inv >= INVUL - .01) ship.light = Math.max(0, ship.light - 1); e.mode = (e.type === 'boss' && e.variant !== 'king') ? 'stun' : 'stunned'; e.lungeT = 1.2; st.shake = 1; }
+      if (charging) { if (ship.inv >= INVUL - .01) ship.light = Math.max(0, ship.light - 1); e.mode = (e.type === 'boss' && e.variant !== 'king') ? 'stun' : 'stunned'; e.modeT = 1.2; st.shake = 1; }
       if (e.type === 'wisp') e.hp = 0;
       else { e.x = ship.x + ax * (SHIP_R + e.r + 6); e.y = ship.y + ay * (SHIP_R + e.r + 6); e.vx = ax * 220; e.vy = ay * 220; e.stun = .9; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; }
     }

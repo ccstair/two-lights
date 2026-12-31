@@ -11,10 +11,10 @@ function wispMind(st, e, go, { ship }) {
   const w = Math.sin(e.wob * 1.6) * .5; const s = seek(st, e, ship.x, ship.y); go.tx = s.x - s.y * w; go.ty = s.y + s.x * w;
 }
 
-function hunterMind(st, e, go, { dt, ship, unsh, hunters }) {
+function hunterMind(st, e, go, { dt, ship, openSide, hunters }) {
   // pack: each takes a slot on the unshielded side, circles there, then dives when ready
   const k = hunters.indexOf(e), n = hunters.length;
-  const slot = unsh + (k - (n - 1) / 2) * .8;
+  const slot = openSide + (k - (n - 1) / 2) * .8;
   if (e.mode === 'dive') {
     e.diveT -= dt; go.tx = e.dvx; go.ty = e.dvy; go.speed = 340; go.lock = true;
     if (e.diveT <= 0) { e.mode = 'circle'; e.cool = rnd(2.8, 4.5); }
@@ -31,9 +31,9 @@ function hunterMind(st, e, go, { dt, ship, unsh, hunters }) {
   }
 }
 
-function spitterMind(st, e, go, { dt, ship, unsh }) {
+function spitterMind(st, e, go, { dt, ship, openSide }) {
   // keep a middle distance on the open side; lead the shot
-  const side = (e.id % 2) ? .7 : -.7, want = unsh + side;
+  const side = (e.id % 2) ? .7 : -.7, want = openSide + side;
   const cur = Math.atan2(e.y - ship.y, e.x - ship.x), off = adiff(want, cur);
   const next = Math.abs(off) > .35 ? cur + Math.sign(off) * .6 : want;
   const px = ship.x + Math.cos(next) * 290, py = ship.y + Math.sin(next) * 290;
@@ -49,7 +49,7 @@ function spitterMind(st, e, go, { dt, ship, unsh }) {
   }
 }
 
-function magpieMind(st, e, go, { dt, ship, unsh, followers }) {
+function magpieMind(st, e, go, { dt, ship, openSide, followers }) {
   const carrying = st.ff.some(f => f.st === 2 && f.by === e.id);
   if (e.mode === 'flee') {
     e.fleeT -= dt;
@@ -61,7 +61,7 @@ function magpieMind(st, e, go, { dt, ship, unsh, followers }) {
     if (!carrying) e.mode = '';
   } else if (followers.length && !carrying) {
     // sneak in from the open side
-    const px = ship.x + Math.cos(unsh) * 20, py = ship.y + Math.sin(unsh) * 20;
+    const px = ship.x + Math.cos(openSide) * 20, py = ship.y + Math.sin(openSide) * 20;
     const s = seek(st, e, px, py); go.tx = s.x; go.ty = s.y;
   } else {
     const ang = e.wob * .8, px = ship.x + Math.cos(ang) * 260, py = ship.y + Math.sin(ang) * 260;
@@ -72,10 +72,10 @@ function magpieMind(st, e, go, { dt, ship, unsh, followers }) {
 function lurkerMind(st, e, go, { dt }) {
   if (e.mode === 'hide') {
     e.cool -= dt;
-    if (e.cool <= 0 && go.d < 230) { e.mode = 'lunge'; e.lungeT = .55; e.dvx = go.ux; e.dvy = go.uy; st.events.push({ e: 'lunge', x: e.x, y: e.y }); }
+    if (e.cool <= 0 && go.d < 230) { e.mode = 'lunge'; e.modeT = .55; e.dvx = go.ux; e.dvy = go.uy; st.events.push({ e: 'lunge', x: e.x, y: e.y }); }
   } else if (e.mode === 'lunge') {
-    e.lungeT -= dt; go.tx = e.dvx; go.ty = e.dvy; go.lock = true;
-    if (e.lungeT <= 0) e.mode = 'return';
+    e.modeT -= dt; go.tx = e.dvx; go.ty = e.dvy; go.lock = true;
+    if (e.modeT <= 0) e.mode = 'return';
   } else {
     const hd = dist(e.x, e.y, e.sx, e.sy);
     if (hd < 12) { e.mode = 'hide'; e.cool = 2.6; e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; }
@@ -89,9 +89,9 @@ function barnacleMind(st, e, go, { dt, ship }) {
   if (go.d < 640) {
     e.cool -= dt;
     if (e.cool <= 0 && go.d < 470 && los(st, e.x, e.y, ship.x, ship.y)) { e.cool = 2.3; e.mouth = .4; const a = Math.atan2(go.uy, go.ux); st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * 185, vy: Math.sin(a) * 185, life: 4 }); st.events.push({ e: 'spit', x: e.x, y: e.y }); }
-    e.v -= dt;
-    if (e.v <= 0) {
-      e.v = 1.3; const c0 = Math.floor(e.x / CELL), r0 = Math.floor(e.y / CELL); let best = null;
+    e.crawlT = (e.crawlT || 0) - dt;
+    if (e.crawlT <= 0) {
+      e.crawlT = 1.3; const c0 = Math.floor(e.x / CELL), r0 = Math.floor(e.y / CELL); let best = null;
       for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const c = c0 + dc, r = r0 + dr; if ((dr || dc) && !isSolid(st, c, r) && rockAdj(st, c, r)) { const px = (c + .5) * CELL, py = (r + .5) * CELL, dd = dist(px, py, ship.x, ship.y); if (dd < go.d - 20 && (!best || dd < best.dd)) best = { px, py, dd }; } }
       if (best) { e.tx = best.px; e.ty = best.py; }
     }
@@ -110,16 +110,16 @@ function carapaceMind(st, e, go, { dt, ship }) {
   else if (e.mode === 'stalk') {
     e.face = lerpAngle(e.face, Math.atan2(go.uy, go.ux), Math.min(1, dt * 4));
     const px = ship.x - go.ux * 250, py = ship.y - go.uy * 250; const sk = seek(st, e, px, py); const pd = dist(e.x, e.y, px, py); go.tx = sk.x * Math.min(1, pd / 80); go.ty = sk.y * Math.min(1, pd / 80);
-    e.cool -= dt; if (e.cool <= 0 && go.d < 340 && los(st, e.x, e.y, ship.x, ship.y)) { e.mode = 'windup'; e.lungeT = .85; st.events.push({ e: 'rear', x: e.x, y: e.y }); }
-  } else if (e.mode === 'windup') { e.face = Math.atan2(go.uy, go.ux); go.tx = -go.ux * .4; go.ty = -go.uy * .4; e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = 'charge'; e.lungeT = .6; e.dvx = Math.cos(e.face); e.dvy = Math.sin(e.face); st.events.push({ e: 'lunge', x: e.x, y: e.y }); } }
-  else if (e.mode === 'charge') { go.tx = e.dvx; go.ty = e.dvy; go.speed = 560; go.lock = true; e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = 'stalk'; e.cool = 2.6; } }
-  else if (e.mode === 'stunned') { go.tx = go.ty = 0; e.lungeT -= dt; if (e.lungeT <= 0) { e.mode = 'stalk'; e.cool = 1.5; } }
+    e.cool -= dt; if (e.cool <= 0 && go.d < 340 && los(st, e.x, e.y, ship.x, ship.y)) { e.mode = 'windup'; e.modeT = .85; st.events.push({ e: 'rear', x: e.x, y: e.y }); }
+  } else if (e.mode === 'windup') { e.face = Math.atan2(go.uy, go.ux); go.tx = -go.ux * .4; go.ty = -go.uy * .4; e.modeT -= dt; if (e.modeT <= 0) { e.mode = 'charge'; e.modeT = .6; e.dvx = Math.cos(e.face); e.dvy = Math.sin(e.face); st.events.push({ e: 'lunge', x: e.x, y: e.y }); } }
+  else if (e.mode === 'charge') { go.tx = e.dvx; go.ty = e.dvy; go.speed = 560; go.lock = true; e.modeT -= dt; if (e.modeT <= 0) { e.mode = 'stalk'; e.cool = 2.6; } }
+  else if (e.mode === 'stunned') { go.tx = go.ty = 0; e.modeT -= dt; if (e.modeT <= 0) { e.mode = 'stalk'; e.cool = 1.5; } }
 }
 
 function siphonMind(st, e, go, { dt, ship }) {
   e.cool -= dt;
-  if (e.mode === 'closed') { e.v = Math.max(0, e.v - dt * 2); if (e.cool <= 0 && go.d < 620) { e.mode = 'open'; e.cool = 4.2; e.lungeT = 0; st.events.push({ e: 'maw', x: e.x, y: e.y }); } }
-  else { e.v = Math.min(1, e.v + dt * 3); e.lungeT -= dt; if (e.lungeT <= 0) { e.lungeT = 1; if (st.enemies.filter(z => z.type === 'mine').length < 8) { const a = Math.random() * TAU; const m = spawnEnemy(st, 'mine', e.x + Math.cos(a) * (e.r + 40), e.y + Math.sin(a) * (e.r + 40)); m.cool = 0; } } if (e.cool <= 0) { e.mode = 'closed'; e.cool = 5; } }
+  if (e.mode === 'closed') { e.mawOpen = Math.max(0, (e.mawOpen || 0) - dt * 2); if (e.cool <= 0 && go.d < 620) { e.mode = 'open'; e.cool = 4.2; e.modeT = 0; st.events.push({ e: 'maw', x: e.x, y: e.y }); } }
+  else { e.mawOpen = Math.min(1, (e.mawOpen || 0) + dt * 3); e.modeT -= dt; if (e.modeT <= 0) { e.modeT = 1; if (st.enemies.filter(z => z.type === 'mine').length < 8) { const a = Math.random() * TAU; const m = spawnEnemy(st, 'mine', e.x + Math.cos(a) * (e.r + 40), e.y + Math.sin(a) * (e.r + 40)); m.cool = 0; } } if (e.cool <= 0) { e.mode = 'closed'; e.cool = 5; } }
   if (go.d > 240 && go.d < 700) { const sk = seek(st, e, ship.x, ship.y); go.tx = sk.x; go.ty = sk.y; } else go.tx = go.ty = 0;
 }
 
@@ -135,11 +135,11 @@ function broodMind(st, e, go, { dt }) {
 
 function sporeMind(st, e, go, { dt, ship }) {
   go.tx = go.ty = 0;
-  if (e.mode === 'beep') { e.cool -= dt; if (e.cool <= 0) { e.mode = 'bloom'; e.lungeT = 0; e.v = 0; e.drain = 1.2; st.events.push({ e: 'bloom', x: e.x, y: e.y }); } }
+  if (e.mode === 'beep') { e.cool -= dt; if (e.cool <= 0) { e.mode = 'bloom'; e.modeT = 0; e.bloomR = 0; e.drain = 1.2; st.events.push({ e: 'bloom', x: e.x, y: e.y }); } }
   else if (e.mode === 'bloom') {
-    e.lungeT += dt; e.v = e.lungeT < 10 ? 420 * (e.lungeT / 10) : e.lungeT < 16 ? 420 : Math.max(0, 420 * (1 - (e.lungeT - 16) / 3));
-    if (e.lungeT > 19) { e.hp = 0; e.faded = true; }
-    if (go.d < e.v && !lightNear(st, ship.x, ship.y, 230)) { e.drain = (e.drain || 0) - dt; if (e.drain <= 0) { e.drain = 2.4; hurtShip(st, go.ux, go.uy, 0); } }
+    e.modeT += dt; e.bloomR = e.modeT < 10 ? 420 * (e.modeT / 10) : e.modeT < 16 ? 420 : Math.max(0, 420 * (1 - (e.modeT - 16) / 3));
+    if (e.modeT > 19) { e.hp = 0; e.faded = true; }
+    if (go.d < e.bloomR && !lightNear(st, ship.x, ship.y, 230)) { e.drain = (e.drain || 0) - dt; if (e.drain <= 0) { e.drain = 2.4; hurtShip(st, go.ux, go.uy, 0); } }
   }
 }
 

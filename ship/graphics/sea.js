@@ -249,7 +249,7 @@ export function drawDarkness({ v, lv, s, P, S, offx, offy, hole }) {
   lv.beacons.forEach((b, i) => hole(b.x, b.y, v.beacon[i] >= 1 ? 220 : 110, .9));
   lv.doors.forEach(d => { if (!v.doorOpen[d.g]) hole((d.c + .5) * CELL, (d.r + .5) * CELL, 90, .7); });
   lv.moss.forEach((m, i) => { if (v.moss && v.moss[i]) hole(m.x, m.y, 100, .8); });
-  v.enemies.forEach(e => { if (e.mode === 'heart') hole(e.x, e.y, 380, .9); if ((e.type === 'siphon' || e.variant === 'mother') && e.v > .3) hole(e.x, e.y, 200 * e.v, .8); if (e.type === 'spore') hole(e.x, e.y, 80, .7); });
+  v.enemies.forEach(e => { if (e.mode === 'heart') hole(e.x, e.y, 380, .9); if ((e.type === 'siphon' || e.variant === 'mother') && e.mawOpen > .3) hole(e.x, e.y, 200 * e.mawOpen, .8); if (e.type === 'spore') hole(e.x, e.y, 80, .7); });
   hole(lv.nestC.x, lv.nestC.y, v.nestOpen ? 300 : 170, .9);
   v.ff.forEach(f => { if (f.st !== 1) hole(f.x, f.y, 70, .8); });
   v.bullets.forEach(b => hole(b.x, b.y, (b.k === 'ember' || b.k === 'flak') ? 90 : b.k === 'flare' ? 120 : 40, .8));

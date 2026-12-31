@@ -22,7 +22,7 @@ export function damageEnemy(st, e, dmg, x, y) {
 
 export function spawnEnemy(st, type, x, y) {
   const t = ETYPES[type];
-  const e = { id: st.nextId++, type, x, y, vx: 0, vy: 0, hp: t.hp, r: t.r, flash: 0, stun: 0, t: Math.random() * TAU, cool: rnd(1, 2.5), wob: Math.random() * TAU, sx: x, sy: y, mode: '', mouth: 0, slow: 0, burn: 0, eng: 0, crack: 0, face: 0, v: 0, exposed: 0 };
+  const e = { id: st.nextId++, type, x, y, vx: 0, vy: 0, hp: t.hp, r: t.r, flash: 0, stun: 0, t: Math.random() * TAU, cool: rnd(1, 2.5), wob: Math.random() * TAU, sx: x, sy: y, mode: '', mouth: 0, slow: 0, burn: 0, swallowed: 0, crack: 0, face: 0, exposed: 0 };
   st.enemies.push(e); return e;
 }
 
@@ -91,9 +91,9 @@ export function flakShards(st, b, x, y) {
 
 // the lure: shadows nearby go for a flare lantern or a wall torch instead of the ship
 export function lureFor(st, e) {
-  let best = null, bd = 330;
-  st.torches.forEach(tc => { const d = dist(tc.x, tc.y, e.x, e.y); if (d < bd) { bd = d; best = tc; } });
-  st.enemies.forEach(o => { if (o !== e && o.flare > 0) { const d = dist(o.x, o.y, e.x, e.y); if (d < bd) { bd = d; best = o; } } });
+  let best = null, bestDist = 330;
+  st.torches.forEach(tc => { const d = dist(tc.x, tc.y, e.x, e.y); if (d < bestDist) { bestDist = d; best = tc; } });
+  st.enemies.forEach(o => { if (o !== e && o.flare > 0) { const d = dist(o.x, o.y, e.x, e.y); if (d < bestDist) { bestDist = d; best = o; } } });
   return best;
 }
 
@@ -104,7 +104,7 @@ export function bossPhase(st, e) {
   const D = BOSS_DEF[e.variant] || BOSS_DEF.dark, final = e.variant === 'dark2', f = e.hp / D.hp;
   const ph = final && f < .3 ? 3 : f < (final ? .62 : .5) ? 2 : 1;
   if (ph <= (e.phase || 1)) return false;
-  e.phase = ph; e.roar = 1.1; e.exposed = 0; e.tele = 0; if (e.mode === 'charge' || e.mode === 'windup') { e.mode = ''; e.lungeT = 0; }
+  e.phase = ph; e.roar = 1.1; e.exposed = 0; e.tele = 0; if (e.mode === 'charge' || e.mode === 'windup') { e.mode = ''; e.modeT = 0; }
   st.shake = Math.max(st.shake, .9); st.events.push({ e: 'phase', variant: e.variant, p: ph, x: e.x, y: e.y });
   const sh = st.ship, d = dist(e.x, e.y, sh.x, sh.y) || 1; sh.vx += (sh.x - e.x) / d * 240; sh.vy += (sh.y - e.y) / d * 240;
   return true;

@@ -5,7 +5,7 @@ import { flyBlobs, flyBullets } from '../../ship/rules/shots.js';
 import { DT, heard, quietSea } from './sea.mjs';
 
 const shoot = (st, x, y, more) => st.bullets.push({ id: st.nextId++, x, y, vx: 1, vy: 0, life: 1, a: 0, k: '', tier: 0, dmg: 1, ...more });
-const near = (st, more) => ({ dt: DT, ship: st.ship, shielded: () => false, sgk: '', sgt: 0, ...more });
+const near = (st, more) => ({ dt: DT, ship: st.ship, shielded: () => false, shieldGem: '', shieldTier: 0, ...more });
 const blob = (st, x, y, more) => { const b = { id: st.nextId++, x, y, vx: 10, vy: 0, life: 3, ...more }; st.blobs.push(b); return b; };
 
 test('a bullet hurts the shadow it hits and is used up', () => {
@@ -42,9 +42,9 @@ test('a blob that reaches the ship costs a light', () => {
 });
 
 test('the shield stops a blob, and with a stone or an ember sends it back', () => {
-  for (const [sgk, left] of [['', 0], ['metal', 1], ['ember', 1]]) {
-    const st = quietSea(), lights = st.ship.light, b = blob(st, st.ship.x + 50, st.ship.y, { vx: -100 }); flyBlobs(st, near(st, { sgk, sgt: 1, shielded: () => true }));
-    assert.equal(st.ship.light, lights); assert.equal(st.blobs.length, left, sgk); if (left) assert.ok(b.ref > 0 && b.vx > 0, sgk);
+  for (const [shieldGem, left] of [['', 0], ['metal', 1], ['ember', 1]]) {
+    const st = quietSea(), lights = st.ship.light, b = blob(st, st.ship.x + 50, st.ship.y, { vx: -100 }); flyBlobs(st, near(st, { shieldGem, shieldTier: 1, shielded: () => true }));
+    assert.equal(st.ship.light, lights); assert.equal(st.blobs.length, left, shieldGem); if (left) assert.ok(b.ref > 0 && b.vx > 0, shieldGem);
   }
 });
 

@@ -26,19 +26,19 @@ export function step(st, inputs, dt) {
   flyBullets(st, dt);
 
   // what everything after this needs to know about the ship, gathered once
-  const unsh = norm(ship.shieldA + Math.PI);   // the side the shield is not covering
+  const openSide = norm(ship.shieldA + Math.PI);   // the side the shield is not covering
   const shielded = (x, y, extra) => {
     const d = dist(x, y, ship.x, ship.y);
     return d < SHIELD_R + extra && d > SHIELD_R - 22 && Math.abs(adiff(Math.atan2(y - ship.y, x - ship.x), ship.shieldA)) < shieldArc(st) / 2;
   };
   const hunters = st.enemies.filter(e => e.type === 'hunter');
   const followers = st.ff.filter(f => f.st === 1);
-  const sg = st.gems[3], sgk = sg ? sg.k : '', sgt = gTier(sg), arc = shieldArc(st);
+  const sg = st.gems[3], shieldGem = sg ? sg.k : '', shieldTier = gTier(sg), arc = shieldArc(st);
   ship.mass = Math.max(0, ship.mass - dt * .03);
   const shipSpeed = Math.hypot(ship.vx, ship.vy);
   // what the flytrap can swallow
-  const eatable = e => (sgk === 'mire' || sgk === 'gut') && e.mode !== 'hide' && e.hp > 0 && e.eng <= 0 && (e.type === 'wisp' || e.type === 'hunter' || (e.type === 'magpie' && sgt >= 2) || (e.type === 'spitter' && sgt >= 3));
-  const near = { dt, ship, lv, unsh, shielded, hunters, followers, sgk, sgt, arc, shipSpeed, eatable };
+  const eatable = e => (shieldGem === 'mire' || shieldGem === 'gut') && e.mode !== 'hide' && e.hp > 0 && e.swallowed <= 0 && (e.type === 'wisp' || e.type === 'hunter' || (e.type === 'magpie' && shieldTier >= 2) || (e.type === 'spitter' && shieldTier >= 3));
+  const near = { dt, ship, lv, openSide, shielded, hunters, followers, shieldGem, shieldTier, arc, shipSpeed, eatable };
 
   driftHazards(st, near);
   bramblePatrols(st, near);

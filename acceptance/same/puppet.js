@@ -43,6 +43,15 @@ module.exports = function puppet() {
   const connection = () => { const c = Object.assign(listeners(), { open: true, peer: 'other', send(m) { const s = JSON.stringify(m); note('sent', s); outbox.push({ frame: frames.length, m: JSON.parse(s) }); }, close() { c.open = false; c.fire('close'); } }); return c; };
   Object.defineProperty(window, 'Peer', { set() {}, get: () => function () { peer = Object.assign(listeners(), { open: true, destroyed: false, disconnected: false, connect() { peer.last = connection(); window.setTimeout(() => peer.last.fire('open'), 5); return peer.last; }, destroy() { this.destroyed = true; }, reconnect() {}, call: () => null }); const p = peer; window.setTimeout(() => p.fire('open'), 5); return peer; } });
 
+  /* the state, by the names it had before: a new name for the same thing is not a difference. Renamed something in the state? Add it here */
+  const OLD_NAMES = { modeT: 'lungeT', swallowed: 'eng', swallowAngle: 'engA' }, WAS_V = ['mawOpen', 'bloomR', 'crawlT', 'chargeT', 'chargesAgain'];
+  const byOldNames = (key, x) => {
+    if (key === 'lv') return undefined; if (!x || typeof x !== 'object' || Array.isArray(x)) return x;
+    const old = {}; for (const k of Object.keys(x)) if (!WAS_V.includes(k)) old[OLD_NAMES[k] || k] = x[k];
+    if ('wob' in x && !('v' in x)) old.v = Number(x[WAS_V.find(k => x[k] !== undefined)] || 0);   // a shadow: these were all one number, called v
+    return Object.fromEntries(Object.entries(old).sort(([p], [q]) => p < q ? -1 : 1));
+  };
+
   /* one sixtieth of a second */
   async function tick(n = 1) {
     while (n-- > 0) {
@@ -50,7 +59,7 @@ module.exports = function puppet() {
       for (const [id, t] of [...timers].sort((x, y) => x[1].at - y[1].at || x[0] - y[0])) if (t.at <= now && timers.has(id)) { if (t.every) t.at += t.every; else timers.delete(id); t.f(); }
       const due = painters; painters = []; due.forEach(f => f(now));
       await null;
-      const st = window.__ls.state, state = st ? JSON.stringify(st, (k, v) => k === 'lv' ? undefined : v) : '', page = frames.length % 10 ? '' : document.getElementById('app').innerHTML + document.body.className;
+      const st = window.__ls.state, state = st ? JSON.stringify(st, byOldNames) : '', page = frames.length % 10 ? '' : document.getElementById('app').innerHTML + document.body.className;
       if (watch.frame === frames.length) watch.log.push('state ' + state, 'page ' + page);
       frames.push([seen.canvas, seen.sound, seen.sent, mix(0, state), mix(0, page)]);
     }

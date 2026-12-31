@@ -92,7 +92,7 @@ export const copilot = {
       if (e.type === 'whirl') { if (ed < 280) { fx += ex * (1 - ed / 280) * 1.2; fy += ey * (1 - ed / 280) * 1.2; } return; }
       if (e.type === 'boss' && (e.mode === 'burrow' || e.mode === 'rumble')) { if (ed < 260) { const qx = ed < 12 ? Math.cos(ship.a) : ex, qy = ed < 12 ? Math.sin(ship.a) : ey; fx += qx * 1.8; fy += qy * 1.8; } return; }   // something is coming up under the ship: get off it
       if ((e.type === 'carapace' || e.type === 'boss') && (e.mode === 'charge' || e.mode === 'windup') && ed < 320) { const side = (ship.x - e.x) * e.dvy - (ship.y - e.y) * e.dvx > 0 ? 1 : -1; fx += -e.dvy * side * 1.1 + ex * .3; fy += e.dvx * side * 1.1 + ey * .3; return; }
-      if (e.type === 'spore' || STATIC[e.type] || e.eng > 0) return;
+      if (e.type === 'spore' || STATIC[e.type] || e.swallowed > 0) return;
       const covered = Math.abs(adiff(Math.atan2(e.y - ship.y, e.x - ship.x), ship.shieldA)) < arc / 2;
       if (!covered && ed < 120) { fx += ex * (1 - ed / 120) * .9; fy += ey * (1 - ed / 120) * .9; }
     });
@@ -107,7 +107,7 @@ export const copilot = {
     return { x: ix, y: iy };
   },
   update(st, dt) {
-    const { ship, lv } = st, human = st.crew[0], meC = st.crew[1];
+    const { ship, lv } = st, human = st.crew[0], me = st.crew[1];
     const foes = st.enemies.filter(e => e.mode !== 'hide' && dist(e.x, e.y, ship.x, ship.y) < 380);
     const threats = st.blobs.filter(b => { const d = dist(b.x, b.y, ship.x, ship.y); return d < 260 && (b.vx * (ship.x - b.x) + b.vy * (ship.y - b.y)) > 0; });
     const beaconNear = lv.beacons.findIndex((b, i) => st.beacon[i] < 1 && dist(b.x, b.y, ship.x, ship.y) < 330);
@@ -128,20 +128,20 @@ export const copilot = {
       } else if (beaconNear >= 0) { const b = lv.beacons[beaconNear], L = lightFor(b.x, b.y); want = free(L) ? L : free(0) ? 0 : (L === 1 ? 2 : 1); }
       else want = free(0) ? 0 : 1;
       if (want < 0 || !free(want)) want = [0, 1, 3, 2].find(free);
-      if (want !== meC.st) { setStation(st, 1, want); this.react = .3; this.idleT = 0; }
+      if (want !== me.st) { setStation(st, 1, want); this.react = .3; this.idleT = 0; }
     }
-    if (meC.st < 0 || meC.travel > 0) return { x: 0, y: 0 };
+    if (me.st < 0 || me.travel > 0) return { x: 0, y: 0 };
     this.react = Math.max(0, this.react - dt);
     if (this.react > 0) return { x: 0, y: 0 };
     /* act */
-    this.idleT = meC.st === 1 || meC.st === 2 ? this.idleT : 0;
-    if (meC.st === 0) {
+    this.idleT = me.st === 1 || me.st === 2 ? this.idleT : 0;
+    if (me.st === 0) {
       let ob = this.objective(st);
-      const bloom = st.enemies.find(e => e.type === 'spore' && e.mode === 'bloom' && dist(e.x, e.y, ship.x, ship.y) < (e.v || 0) + 140);
+      const bloom = st.enemies.find(e => e.type === 'spore' && e.mode === 'bloom' && dist(e.x, e.y, ship.x, ship.y) < (e.bloomR || 0) + 140);
       if (bloom) { const d0 = dist(bloom.x, bloom.y, ship.x, ship.y) || 1; const ax = (ship.x - bloom.x) / d0, ay = (ship.y - bloom.y) / d0; const sk = seek(st, { x: ship.x, y: ship.y, r: SHIP_R, id: 0 }, ship.x + ax * 500, ship.y + ay * 500); return { x: sk.x * .9, y: sk.y * .9 }; }
       return this.drive(st, dt, ob, combat, st.enemies.filter(e => e.mode !== 'hide' && dist(e.x, e.y, ship.x, ship.y) < 360));
     }
-    if (meC.st === 3) {
+    if (me.st === 3) {
       let tx = null, ty = null;
       if (threats.length) { tx = threats[0].x; ty = threats[0].y; }
       else if (nearest) { tx = nearest.x; ty = nearest.y; }
@@ -150,16 +150,16 @@ export const copilot = {
       return { x: Math.cos(a), y: Math.sin(a) };
     }
     // a light: pick something in this lantern's half, lead a little, scatter a little
-    const centre = meC.st === 1 ? ship.a : ship.a + Math.PI;
+    const centre = me.st === 1 ? ship.a : ship.a + Math.PI;
     const inArc = (x, y) => Math.abs(adiff(Math.atan2(y - ship.y, x - ship.x), centre)) < LANTERN_ARC / 2 + .1;
-    let tgt = null;
+    let aimAt = null;
     const cand = foes.filter(e => inArc(e.x, e.y)).sort((a, b) => dist(a.x, a.y, ship.x, ship.y) - dist(b.x, b.y, ship.x, ship.y));
-    if (cand.length) { const e = cand[0], tt = dist(e.x, e.y, ship.x, ship.y) / BULLET_SPEED; tgt = { x: e.x + e.vx * tt * .6, y: e.y + e.vy * tt * .6 }; }
-    else if (beaconNear >= 0 && inArc(lv.beacons[beaconNear].x, lv.beacons[beaconNear].y)) tgt = lv.beacons[beaconNear];
-    else { const ci = lv.cages.findIndex((c, i) => !st.cages[i].open && dist(c.x, c.y, ship.x, ship.y) < 380 && inArc(c.x, c.y)); if (ci >= 0) tgt = lv.cages[ci]; }
-    if (!tgt) { this.idleT += dt; if (this.idleT > 2.5) this.think = Math.min(this.think, .1); return { x: 0, y: 0 }; }
+    if (cand.length) { const e = cand[0], tt = dist(e.x, e.y, ship.x, ship.y) / BULLET_SPEED; aimAt = { x: e.x + e.vx * tt * .6, y: e.y + e.vy * tt * .6 }; }
+    else if (beaconNear >= 0 && inArc(lv.beacons[beaconNear].x, lv.beacons[beaconNear].y)) aimAt = lv.beacons[beaconNear];
+    else { const ci = lv.cages.findIndex((c, i) => !st.cages[i].open && dist(c.x, c.y, ship.x, ship.y) < 380 && inArc(c.x, c.y)); if (ci >= 0) aimAt = lv.cages[ci]; }
+    if (!aimAt) { this.idleT += dt; if (this.idleT > 2.5) this.think = Math.min(this.think, .1); return { x: 0, y: 0 }; }
     this.idleT = 0;
-    const want = Math.atan2(tgt.y - ship.y, tgt.x - ship.x) + Math.sin(st.time * 2.3) * .09;
+    const want = Math.atan2(aimAt.y - ship.y, aimAt.x - ship.x) + Math.sin(st.time * 2.3) * .09;
     this.aim = lerpAngle(this.aim, want, Math.min(1, dt * 6));
     return { x: Math.cos(this.aim), y: Math.sin(this.aim) };
   },
