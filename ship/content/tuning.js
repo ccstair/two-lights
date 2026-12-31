@@ -8,7 +8,7 @@ export const BULLET_SPEED = 580, BULLET_LIFE = 1.05, FIRE_INTERVAL = 0.16, LANTE
 export const SHIELD_R = 50, SHIELD_ARC = Math.PI * 0.62, SHIELD_TURN = 4.2;
 export const LIGHT_MAX = 5, REGEN_EVERY = 14, INVUL = 1.4;
 export const FF_PICK_R = 100, CP_R = 125, WAVE_R = 300, BEACON_R = 24, BEACON_HIT = 0.07;
-export const SNAP_MS = 50, INPUT_MS = 33;
+export const SNAP_MS = 50, TV_SNAP_MS = 100, INPUT_MS = 33;   // the least time between two messages: a snapshot, one from a TV, a push
 export const PEER_PREFIX = 'lantern-ship-v6-';
 export const SAVE_KEY = 'ls-save-v2', SLOTS = 3, WALL_HURT = 195;
 export const DOOR_GROUPS = ['u', 'v', 't', 'x', 'y', 'z', 'o', 'j'], TIMED = { o: 1, j: 1 }, DOOR_CH = 'UVTXYZOJ';

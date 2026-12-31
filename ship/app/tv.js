@@ -5,14 +5,15 @@ import { net } from '../../engine/net.js';
 import { LEVELS } from '../content/levels.js';
 import { CREW_COLORS, SLOTS } from '../content/tuning.js';
 import { copilot } from '../rules/copilot.js';
-import { logLine } from '../rules/log.js';
 import { MUSIC, audio } from './audio.js';
 import { startGame, teardown } from './flow.js';
 import { applyCrewColors } from './hud.js';
-import { ago, loadSave, refreshSaveRow, slot } from './saves.js';
+import { saveSummary, slotHtml } from './save-data.js';
+import { loadSave, refreshSaveRow, slot } from './saves.js';
 import { openCut } from './scenes.js';
-import { hideScreens, show, toast } from './screens.js';
+import { hideScreens, show, showWait, toast } from './screens.js';
 import { ctl, session } from './session.js';
+import { tvWaitCard } from './waiting.js';
 
 // the TV address shown in the menu follows wherever the game is served from
 try { $('tv-url').textContent = location.host + location.pathname.replace(/\/(index\.html)?$/, '') + '/tv'; } catch (e) {}
@@ -23,6 +24,9 @@ export function tvBegin() {
   audio.ensure(); try { const el = document.documentElement; if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); } catch (e) {}
   show('s-tv'); net.host(true);
 }
+
+const seats = () => [net.has(0), net.has(1)];
+export const controllers = () => ({ seats: seats(), ready: ctl.ready, paused: ctl.paused });
 
 function joinLink() { return location.origin + location.pathname.replace(/[^/]*$/, '') + '?join=' + net.code; }
 
@@ -36,7 +40,7 @@ export function tvLobbyRender() {
   $('tv-hint').textContent = !net.has(0) ? 'Scan the code with a phone camera, or open the address and tap Join with a code.' : net.has(1) ? 'Both aboard. Tap Set sail on a phone.' : 'One aboard. Set sail with a copilot, or wait for the second phone.';
 }
 
-function lobbyMsg() { return { t: 'lobby', slot, players: [net.has(0), net.has(1)], slots: Array.from({ length: SLOTS }, (_, i) => { const sv = loadSave(i); return sv ? { idx: sv.idx, ff: (sv.ff || []).filter(Boolean).length, gems: (sv.gems || []).filter(Boolean).length + (sv.hold || []).length, when: sv.when || 0, lg: logLine(sv.log) } : null; }) }; }
+function lobbyMsg() { return { t: 'lobby', slot, players: seats(), slots: Array.from({ length: SLOTS }, (_, i) => saveSummary(loadSave(i))) }; }
 export function sendLobby() { if (net.role === 'tv' && !session.running) net.send(lobbyMsg()); }
 export function tvStart() { if (session.running || !net.has(0)) return; ctl.in = [null, null]; ctl.ready = [false, false]; ctl.paused = [false, false]; ctl.holdKey = null; startGame('tv'); net.send({ t: 'go' }); if (session.freshStart) { session.freshStart = false; openCut('intro'); } }
 export function tvLobby() { teardown(); ctl.holdKey = null; ctl.hold = false; refreshSaveRow(); show('s-tv'); tvLobbyRender(); net.send(lobbyMsg()); }
@@ -55,18 +59,10 @@ export function onCtrlDisconnected(i) {
 
 // what the TV is waiting on, if anything: shown on the big screen, and the sea holds still meanwhile
 export function tvSync() {
-  let title = '', sub = '', code = false;
   if (session.state && session.state.phase === 'end') { ctl.hold = false; return; }
-  if (!net.has(0)) { title = 'Player 1\u2019s light flickered\u2026'; sub = 'Open Lantern Ship on a phone and join with the code'; code = true; }
-  else {
-    const reading = [0, 1].filter(i => net.has(i) && !ctl.ready[i]), paused = [0, 1].filter(i => net.has(i) && ctl.paused[i]);
-    if (reading.length) { title = 'Reading how to play\u2026'; sub = `Waiting for ${reading.map(i => 'Player ' + (i + 1)).join(' and ')}`; }
-    else if (paused.length) { title = 'Paused'; sub = `Player ${paused[0] + 1} opened the menu`; }
-  }
-  ctl.hold = !!title;
-  const key = title + '|' + sub; if (key === ctl.holdKey) return; ctl.holdKey = key;
-  if (title) { $('wait-title').textContent = title; $('wait-sub').textContent = sub; $('wait-code').style.display = code ? '' : 'none'; show('s-wait'); }
-  else if (!$('s-wait').hidden) hideScreens();
+  const card = tvWaitCard(controllers()); ctl.hold = !!card;
+  const key = card ? card.title + '|' + card.sub : ''; if (key === ctl.holdKey) return; ctl.holdKey = key;
+  if (card) showWait(card); else if (!$('s-wait').hidden) hideScreens();
 }
 
 // the phone side: a controller for one player
@@ -85,7 +81,7 @@ export function ctrlLobbyRender(d) {
   const box = $('ctrl-slots'); box.innerHTML = '';
   d.slots.forEach((sv, i) => {
     const el = document.createElement('div'); el.className = 'slot' + (i === d.slot ? ' sel' : '');
-    el.innerHTML = `<span class="n">${i + 1}</span><div class="d">${sv ? `Sea ${sv.idx + 1} · ${LEVELS[sv.idx].name}` : 'New journey'}<small>${sv ? `${sv.ff ? `${sv.ff} firefl${sv.ff === 1 ? 'y' : 'ies'} · ` : ''}${sv.gems ? `${sv.gems} gem${sv.gems === 1 ? '' : 's'} · ` : ''}${sv.when ? ago(sv.when) : 'saved'}` : 'empty slot — starts at the Shallows'}</small>${sv && sv.lg ? `<small class="log">${sv.lg}</small>` : ''}</div>${sv ? `<button class="x${ctrlClear === i ? ' sure' : ''}" data-i="${i}">${ctrlClear === i ? 'Sure?' : 'Clear'}</button>` : ''}`;
+    el.innerHTML = slotHtml(i, sv, { sure: ctrlClear === i, empty: 'New journey', now: Date.now() });
     el.addEventListener('click', e => { const x = e.target.closest('.x'); if (x) { e.stopPropagation(); if (ctrlClear === i) { ctrlClear = -1; net.send({ t: 'cmd', c: 'clear', i }); } else { ctrlClear = i; ctrlLobbyRender(ctrlLobby); } return; } ctrlClear = -1; net.send({ t: 'cmd', c: 'slot', i }); });
     box.appendChild(el);
   });

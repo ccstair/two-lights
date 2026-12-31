@@ -1,6 +1,5 @@
 /* What the devices say to each other, and what each does about it. */
 import { $, keepAwake } from '../../engine/dom.js';
-import { clamp } from '../../engine/math.js';
 import { net } from '../../engine/net.js';
 import { cam } from '../../engine/screen.js';
 import { voice } from '../../engine/voice.js';
@@ -13,12 +12,14 @@ import { audio } from './audio.js';
 import { handleEvents } from './events.js';
 import { applyCommand, startGame } from './flow.js';
 import { setConn, voiceButton } from './hud.js';
+import { readPushMessage } from './push.js';
 import { openRefit } from './refit.js';
 import { selectSlot, writeSave } from './saves.js';
 import { closeCut, cutAdvance, cutRemote } from './scenes.js';
-import { hideScreens, show, showIntro, toast } from './screens.js';
+import { hideScreens, show, showIntro, showWait, toast } from './screens.js';
 import { ctl, session } from './session.js';
 import { ctrlHello, ctrlLobbyRender, ctrlToLobby, onCtrlConnected, onCtrlDisconnected, sendLobby, tvLobby, tvLobbyRender, tvStart } from './tv.js';
+import { WAIT, lostLinkCard, partnerWaitCard } from './waiting.js';
 
 net.prefix = PEER_PREFIX;
 
@@ -45,8 +46,7 @@ document.addEventListener('visibilitychange', () => {
 
 function setPartnerPaused(on, why) {
   session.partnerPaused = on; if (!session.running) return;
-  // why: 3 = the other player is still reading how to play, 4 = the TV is waiting for Player 1 to come back
-  if (on) { $('wait-title').textContent = why === 4 ? 'Player 1\u2019s light flickered\u2026' : why === 3 ? 'Waiting for your partner\u2026' : 'Your partner paused the game'; $('wait-sub').textContent = why === 4 ? 'The TV is waiting for them to join again with its code.' : why === 3 ? 'They are still reading how to play.' : 'It carries on as soon as they tap Keep playing.'; $('wait-code').style.display = 'none'; show('s-wait'); }
+  if (on) showWait(partnerWaitCard(why));
   else if (!$('s-wait').hidden && net.connected) hideScreens();
 }
 
@@ -58,54 +58,92 @@ function onConnected() {
   net.send({ t: 'hello', v: 2 });
 }
 
-function onDisconnected() {
-  if (!session.running) return;
-  $('wait-title').textContent = net.role === 'host' ? 'Your partner\'s light flickered…' : 'Reconnecting to your partner…';
-  $('wait-sub').textContent = net.role === 'host' ? 'Waiting for them to come back. The code is still' : 'Hold on, trying to find them again.';
-  $('wait-code').style.display = net.role === 'host' ? '' : 'none';
-  show('s-wait');
+function onDisconnected() { if (session.running) showWait(lostLinkCard(net.role === 'host')); }
+
+function onMessage(d, seat) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'voice') partnerMic(!!d.on);
+  else if (net.role === 'host' || net.role === 'tv') { const who = net.role === 'tv' ? (seat | 0) : 1; if (d.t === 'in') takePush(d, who); else if (d.t === 'cmd') obey(d, who); }
+  else if (Object.hasOwn(NEWS, d.t)) NEWS[d.t](d);
 }
 
-function onMessage(d, i) {
-  if (!d || typeof d !== 'object') return;
-  if (d.t === 'voice') { voice.partnerOn = !!d.on; voiceButton(); toast(d.on ? 'Your partner’s mic is on' : 'Your partner’s mic is off', 1800); if (!d.on && voice.on) setTimeout(() => { if (voice.on && net.connected) voice.place(); }, 400); return; }
-  if (net.role === 'host' || net.role === 'tv') {
-    const tv = net.role === 'tv', who = tv ? (i | 0) : 1;
-    if (d.t === 'in') { const v = { x: clamp(+d.x || 0, -1, 1), y: clamp(+d.y || 0, -1, 1), h: d.h ? 1 : 0, d: d.d ? 1 : 0, at: performance.now() }; if (tv) ctl.in[who] = v; else session.guestInput = v; }
-    else if (d.t !== 'cmd') return;
-    else if (d.c === 'st') { const s = d.s | 0; if (tv && session.state && !net.has(1) && session.state.crew[1].st === s) { session.state.crew[1].st = -1; copilot.think = .6; } setStation(session.state, who, s); }
-    else if (d.c === 'fit' && session.state) fitGem(session.state, String(d.k), d.s | 0);
-    else if (d.c === 'unfit' && session.state) unfitGem(session.state, d.s | 0, String(d.k));
-    else if (d.c === 'drop' && session.state) dropGem(session.state, String(d.k));
-    else if (d.c === 'refit') { if (session.running) openRefit(); }
-    else if (d.c === 'refitdone') { if (!$('s-refit').hidden) hideScreens(); }
-    else if (d.c === 'pause') { if (tv) ctl.paused[who] = true; else setPartnerPaused(true); }
-    else if (d.c === 'resume') { if (tv) ctl.paused[who] = false; else setPartnerPaused(false); }
-    else if (d.c === 'ready') ctl.ready[who] = true;
-    else if (d.c === 'talk') { if (session.state) sceneNext(session.state, String(d.id)); }
-    else if (d.c === 'talkskip') { if (session.state) sceneSkip(session.state, String(d.id)); }
-    else if (d.c === 'cutnext') cutAdvance();
-    else if (d.c === 'cutskip') closeCut(true);
-    else if (tv && d.c === 'start') tvStart();
-    else if (tv && d.c === 'slot' && !session.running) { selectSlot(d.i | 0); tvLobbyRender(); sendLobby(); }
-    else if (tv && d.c === 'clear' && !session.running) { writeSave(null, d.i | 0); tvLobbyRender(); sendLobby(); }
-    else if (tv && d.c === 'lobby') { if (session.running) tvLobby(); }
-    else if (tv && d.c === 'music') audio.toggleMusic();
-    else if (tv && d.c === 'sound') audio.toggle();
-    else if (session.state) applyCommand(d.c);
-  } else if (d.t === 'hello') { if (d.tv) ctrlHello(d); else if (!session.running) { startGame('guest'); show('s-howto'); } }
-  else if (d.t === 'lobby') { if (session.running) ctrlToLobby(d); else ctrlLobbyRender(d); }
-  else if (d.t === 'go') { if (!session.running) { startGame('ctrl'); show('s-howto'); } }
-  else if (d.t === 'save') { writeSave(d.d); }
-  else if (d.t === 's' && session.remote) {
-    cutRemote(d.cu);
-    { const pz = d.pz | 0;
-      if (pz === 2) { if ($('s-refit').hidden && $('s-menu').hidden && $('s-howto').hidden) openRefit(); }
-      else { if (!$('s-refit').hidden) hideScreens(); if (!!pz !== session.partnerPaused && $('s-menu').hidden && $('s-howto').hidden) setPartnerPaused(!!pz, pz); } }
-    session.remote.snaps.push({ t: performance.now(), s: d }); if (session.remote.snaps.length > 6) session.remote.snaps.shift();
-    // a new sea, or this one again: nothing to blend with from before, and the camera starts on the ship
-    if (d.idx !== session.remote.idx || (d.ev || []).some(e => e.e === 'level')) { session.remote.snaps.splice(0, session.remote.snaps.length - 1); session.remote.idx = d.idx; session.remote.lv = parseLevel(d.idx); cam.init = false; showIntro(d.idx); }
-    if (d.ev && d.ev.length) handleEvents(d.ev);
-    if (d.ph === 'end') { if (d.jl) $('end-log').textContent = d.jl; show('s-end'); } else if (!$('s-end').hidden) hideScreens();
-  }
+function partnerMic(on) {
+  voice.partnerOn = on; voiceButton(); toast(on ? 'Your partner’s mic is on' : 'Your partner’s mic is off', 1800);
+  if (!on && voice.on) setTimeout(() => { if (voice.on && net.connected) voice.place(); }, 400);
+}
+
+/* ---- the device that runs the sea hears ---- */
+
+function takePush(d, who) { const push = readPushMessage(d, performance.now()); if (net.role === 'tv') ctl.in[who] = push; else session.guestInput = push; }
+
+// what a guest or a controller may ask for. `who` is their place in the crew
+const COMMANDS = {
+  st(d, who) { takeStation(who, d.s | 0); },
+  fit(d) { if (session.state) fitGem(session.state, String(d.k), d.s | 0); },
+  unfit(d) { if (session.state) unfitGem(session.state, d.s | 0, String(d.k)); },
+  drop(d) { if (session.state) dropGem(session.state, String(d.k)); },
+  refit() { if (session.running) openRefit(); },
+  refitdone() { if (!$('s-refit').hidden) hideScreens(); },
+  pause(d, who) { if (net.role === 'tv') ctl.paused[who] = true; else setPartnerPaused(true); },
+  resume(d, who) { if (net.role === 'tv') ctl.paused[who] = false; else setPartnerPaused(false); },
+  ready(d, who) { ctl.ready[who] = true; },
+  talk(d) { if (session.state) sceneNext(session.state, String(d.id)); },
+  talkskip(d) { if (session.state) sceneSkip(session.state, String(d.id)); },
+  cutnext() { cutAdvance(); },
+  cutskip() { closeCut(true); },
+};
+// what only a TV's controllers may ask for
+const TV_COMMANDS = {
+  start() { tvStart(); },
+  slot(d) { if (!session.running) { selectSlot(d.i | 0); tvLobbyRender(); sendLobby(); } },
+  clear(d) { if (!session.running) { writeSave(null, d.i | 0); tvLobbyRender(); sendLobby(); } },
+  lobby() { if (session.running) tvLobby(); },
+  music() { audio.toggleMusic(); },
+  sound() { audio.toggle(); },
+};
+
+function obey(d, who) {
+  if (Object.hasOwn(COMMANDS, d.c)) COMMANDS[d.c](d, who);
+  else if (net.role === 'tv' && Object.hasOwn(TV_COMMANDS, d.c)) TV_COMMANDS[d.c](d);
+  else applyCommand(d.c);
+}
+
+// a lone controller may take the copilot's station; the copilot finds another
+function takeStation(who, s) {
+  if (net.role === 'tv' && session.state && !net.has(1) && session.state.crew[1].st === s) { session.state.crew[1].st = -1; copilot.think = .6; }
+  setStation(session.state, who, s);
+}
+
+/* ---- a guest or a controller hears ---- */
+
+const NEWS = {
+  hello(d) { if (d.tv) ctrlHello(d); else begin('guest'); },
+  lobby(d) { if (session.running) ctrlToLobby(d); else ctrlLobbyRender(d); },
+  go() { begin('ctrl'); },
+  save(d) { writeSave(d.d); },
+  s(d) { if (session.remote) takeSnapshot(d); },
+};
+
+function begin(mode) { if (!session.running) { startGame(mode); show('s-howto'); } }
+
+function takeSnapshot(d) {
+  cutRemote(d.cu);
+  followWait(d.pz | 0);
+  keepSnapshot(session.remote, d);
+  if (d.ev && d.ev.length) handleEvents(d.ev);
+  if (d.ph === 'end') { if (d.jl) $('end-log').textContent = d.jl; show('s-end'); } else if (!$('s-end').hidden) hideScreens();
+}
+
+// the sea is held, or let go, on the device that runs it: show the same here, unless this player is busy with a screen of their own
+function followWait(why) {
+  const busy = !$('s-menu').hidden || !$('s-howto').hidden;
+  if (why === WAIT.REFIT) { if ($('s-refit').hidden && !busy) openRefit(); return; }
+  if (!$('s-refit').hidden) hideScreens();
+  if (!!why !== session.partnerPaused && !busy) setPartnerPaused(!!why, why);
+}
+
+function keepSnapshot(remote, d) {
+  remote.snaps.push({ t: performance.now(), s: d }); if (remote.snaps.length > 6) remote.snaps.shift();
+  // a new sea, or this one again: nothing to blend with from before, and the camera starts on the ship
+  if (d.idx !== remote.idx || (d.ev || []).some(e => e.e === 'level')) { remote.snaps.splice(0, remote.snaps.length - 1); remote.idx = d.idx; remote.lv = parseLevel(d.idx); cam.init = false; showIntro(d.idx); }
 }

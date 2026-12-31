@@ -17,6 +17,7 @@ This file is the only copy. `CLAUDE.md`, `GEMINI.md` and `.github/copilot-instru
 cd acceptance && npm ci        # once
 npm run lint                   # mistakes in the code, broken links and stale names in the docs
 npm test                       # everything, as Android and as iPhone
+npm run test:unit              # single functions, in Node, under a second
 npm test -- tv -g "copilot"    # one spec, one test
 npm run loop -- --passes 5     # again and again, new dice each pass, stops at the first failure
 npm run same                   # after a refactor: does it still play exactly as the last commit does?
@@ -39,6 +40,7 @@ A flaky test is a finding: replay its seed and find the cause. Never add a retry
 - The game has no build and no downloads at run time. The two libraries it uses are in `vendor/`, unchanged.
 - `engine/`, `ship/content/`, `ship/rules/`, `ship/graphics/`, `ship/app/`: each may import from the ones before it, never the ones after. Nothing in `engine/` may name a ship, a sea or a gem.
 - Rules and content never touch the page. What the player should see or hear goes out as an event, and `handleEvents()` does the rest.
+- One function, one job. A decision (what to say, whether to send, what is wrong) goes in a function that takes what it needs and returns the answer; the function that touches the page or the link calls it. In `ship/app/`, a file of such decisions imports no page, and `acceptance/unit/` tests it.
 - State that changes and is shared lives in an object (`session`, `device`, `screen`), because an imported `let` cannot be written.
 - Only the device that runs the sea calls `step()`. Guests and controllers send input and draw snapshots.
 - A new piece of state that guests must see goes in three places: `snapshot()`, `guestView()` and `hostView()`.

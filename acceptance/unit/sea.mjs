@@ -1,0 +1,6 @@
+/* A quiet sea to test one rule in: the first one, with nothing in the water and nothing about to happen. */
+import { newState } from '../../ship/rules/state.js';
+
+export const DT = 1 / 60, still = { x: 0, y: 0, h: 0, d: 0 };
+export function quietSea() { const st = newState(0); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0; st.ship.inv = 0; return st; }
+export const heard = st => st.events.map(e => e.e);

@@ -61,6 +61,18 @@ Everything is a native ES module, so there is still no build step. The page list
 | saves | `saveData()`, `persistSave()` |
 | what happens between seas | `loadLevel()`, `openCut()`; the words are in `ship/content/cast.js` |
 
+### Decisions apart from the page
+
+Most of `ship/app/` works the page, the link or the sound, and only a browser can test it. The decisions in between are files of their own that need no page, and [acceptance/unit](../acceptance/unit/waiting.test.mjs) tests them in Node.
+
+| File | Decides | Used by |
+|---|---|---|
+| `ship/app/push.js` | whether a push is safe, still held, or due to be sent | `frame()`, `onMessage()` |
+| `ship/app/waiting.js` | why the sea is held, and what the card says | `frame()`, `tvSync()`, `setPartnerPaused()` |
+| `ship/app/save-data.js` | what a save holds, whether it can be played, how it reads in a list | `persistSave()`, `loadSave()`, the TV's lobby |
+
+A message goes to `onMessage()`. A device that runs the sea looks a request up in `COMMANDS`, or in `TV_COMMANDS` when it is a TV; a guest or a controller looks up what it is told in `NEWS`. A new request is one line in a table.
+
 ### A new kind of shadow
 
 One line in `ETYPES` (size, strength, speed), a mind in `ship/rules/minds.js` with its line in `MINDS`, a drawing in `ship/graphics/shadows.js` with its line in `PORTRAITS`, and something that sends it: `sendShadows()`, or a letter on a map.
@@ -69,7 +81,36 @@ One line in `ETYPES` (size, strength, speed), a mind in `ship/rules/minds.js` wi
 
 [examples/two-dots](../examples/two-dots/main.js) is a whole two-phone game in about 50 lines: content, rules, graphics and app, on nothing but the engine. A test plays it. Copy the folder and grow it the same way. Two Lights is older than the engine and does not use it.
 
-## 3. Flow: one push by the guest at the helm
+## 3. The domain
+
+What the rules are about. Each word is in the [glossary](../GLOSSARY.md).
+
+```mermaid
+flowchart TD
+  J["Journey"] -->|"kept as"| V["Save, in one of 3 slots"]
+  J -->|"goes through"| S["Sea, 5 of them"]
+  S --> P["Ship"]
+  S --> F["Fireflies"]
+  S --> E["Shadows, one a guardian"]
+  S --> D["Crystals, beacons, doors, caves"]
+  S --> N["Nest"]
+  C["Crew of 2"] -->|"each at one"| T["Station, 4 of them"]
+  P --> T
+  T -->|"fitted with"| G["Gems, or a combo"]
+  P -->|"carries spares in"| H["Hold"]
+  F -->|"all gathered: rises"| B["Guardian"]
+  B -->|"gone: opens"| N
+  N -->|"leads to the next"| S
+```
+
+These hold at every moment, and the rules see to them:
+
+- No two of the crew are at one station (`setStation()`).
+- A station has one kind of gem or a combo of two, three gems at most (`fitGem()`).
+- Only the device that runs the sea changes it. The others ask.
+- A sea that is held, or in a conversation, does not move.
+
+## 4. Flow: one push by the guest at the helm
 
 The guest asks and the host decides. The guest's ship moves only after the push has gone to the host and come back.
 
@@ -81,7 +122,7 @@ sequenceDiagram
   participant S as host step()
   T->>G: myInput() gives x, y, h, d
   G->>H: "in" message, at most every 33 ms
-  Note over H: onMessage() clamps it into guestInput
+  Note over H: onMessage() cleans it into guestInput
   loop 60 times a second
     H->>S: host input and guestInput
     S->>S: ease ship speed toward the push
@@ -91,7 +132,7 @@ sequenceDiagram
   G->>T: render() draws the ship
 ```
 
-## 4. Part: dropping out and coming back
+## 5. Part: dropping out and coming back
 
 A lost phone does not end the game, because the state is in the host's memory. A host that reloads loses it: the save remains, but the new game has a new code.
 
@@ -106,7 +147,7 @@ stateDiagram-v2
 
 A link counts as closed when the other side says so, or when it has been silent for a few seconds (`closeWhenLost()`): a flat battery says no goodbye. A link that is up but stuck is a separate case. Every device repeats its push at least every 400 ms, and one not heard from for 1.2 s has let go of its station.
 
-## 5. Part: the acceptance tests
+## 6. Part: the acceptance tests
 
 Each test builds a world of its own and throws it away. How to run them: [acceptance/README.md](../acceptance/README.md).
 

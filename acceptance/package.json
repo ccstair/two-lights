@@ -3,7 +3,7 @@
   "private": true,
   "description": "Acceptance tests for Lantern Ship. The game itself has no build and no dependencies; these are only for testing.",
   "scripts": {
-    "test": "npm run test:rules && playwright test",
+    "test": "npm run test:unit && npm run test:rules && playwright test",
     "loop": "node loop.js",
     "bench": "playwright test --config=bench/playwright.config.js",
     "headed": "playwright test --headed --workers=1 --project=android",
@@ -14,7 +14,8 @@
     "lint:modules": "node check-modules.js",
     "lint:vendor": "cd ../vendor && shasum -a 256 -c --quiet SHA256SUMS && echo vendor ok",
     "security": "npm audit && npm audit signatures && npm --prefix ../deploy audit",
-    "test:rules": "node --test rules.test.mjs"
+    "test:rules": "node --test rules.test.mjs",
+    "test:unit": "node --test \"unit/*.test.mjs\""
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

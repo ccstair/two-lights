@@ -4,7 +4,8 @@ They play Lantern Ship in real browsers: a host and a guest, or a TV and its con
 
 ```bash
 npm ci && npx playwright install chromium webkit   # once
-npm test                       # everything: the rules in Node, then the game in browsers
+npm test                       # everything: units and rules in Node, then the game in browsers
+npm run test:unit              # one rule or decision at a time, in Node, under a second
 npm run test:rules             # the rules alone, a few seconds
 npm run same                   # does the working tree play exactly as the last commit does? under a minute
 npm run same -- v1.2           # ... or as any commit, tag, branch or folder
@@ -31,6 +32,10 @@ npm run bench                  # the benchmarks, alone on a quiet machine, about
 | [chaos](specs/chaos.spec.js) | a slow link, a frozen link, a helm that lets go, the matchmaker dying, both phones mashed at random |
 
 **Expected failures.** There are none now. A test that calls `test.fail()` shows a known bug. It counts as passing while the bug is there and turns red when the bug is fixed; then delete that line.
+
+## Units
+
+[unit/](unit/ship.test.mjs) tests one function at a time, for what is slow or fiddly to reach by playing: a shot from behind, a save that is not one, a push that stopped coming. They call what a module exports, never its private helpers. `quietSea` in [unit/sea.mjs](unit/sea.mjs) gives a sea with nothing in the water. What a player should see still gets an acceptance test.
 
 ## Sameness
 

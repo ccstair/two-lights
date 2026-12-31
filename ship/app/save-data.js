@@ -1,0 +1,33 @@
+/* What a save holds, and how one reads in a list. Needs no page, so it is tested on its own. */
+import { LEVELS } from '../content/levels.js';
+import { LAYOUT } from '../content/tuning.js';
+import { logLine } from '../rules/log.js';
+
+const bits = list => list.map(b => b ? 1 : 0);
+
+export function saveData(st, fog, when) {
+  return { idx: st.idx, lay: LAYOUT, gems: st.gems, hold: st.hold, log: st.log, cps: bits(st.cps), ff: st.ff.map(f => f.st === 1 ? 1 : 0), waves: bits(st.waves), beacon: st.beacon, latch: st.latch, doorOpen: st.doorOpen, gemTaken: bits(st.gemTaken), cages: st.cages.map(c => c.open ? 1 : 0), fog, when };
+}
+
+// a save as text turned back into one, or null if it is not one this version can play
+export function readSave(text) {
+  try {
+    const d = JSON.parse(text || 'null');
+    if (d && d.gems) d.gems.forEach(g => { if (g && g.k === 'napalm') g.k = 'phoenix'; });   // its name in old saves
+    return d && typeof d.idx === 'number' && d.idx < LEVELS.length ? d : null;
+  } catch (e) { return null; }
+}
+
+// the little a list needs to know; the TV sends these to its controllers
+export function saveSummary(sv) { return sv ? { idx: sv.idx, ff: (sv.ff || []).filter(Boolean).length, gems: (sv.gems || []).filter(Boolean).length + (sv.hold || []).length, when: sv.when || 0, lg: logLine(sv.log) } : null; }
+
+export function ago(t, now) { const m = Math.max(0, Math.round((now - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; }
+
+function progress({ ff, gems, when }, now) { return `${ff ? `${ff} firefl${ff === 1 ? 'y' : 'ies'} · ` : ''}${gems ? `${gems} gem${gems === 1 ? '' : 's'} · ` : ''}${when ? ago(when, now) : 'saved'}`; }
+
+// one row of the list. `sure`: Clear has been tapped once; `empty`: what an unused slot is called
+export function slotHtml(i, summary, { sure, empty, now }) {
+  const name = summary ? `Sea ${summary.idx + 1} · ${LEVELS[summary.idx].name}` : empty, sub = summary ? progress(summary, now) : 'empty slot — starts at the Shallows';
+  const log = summary && summary.lg ? `<small class="log">${summary.lg}</small>` : '', clear = summary ? `<button class="x${sure ? ' sure' : ''}" data-i="${i}">${sure ? 'Sure?' : 'Clear'}</button>` : '';
+  return `<span class="n">${i + 1}</span><div class="d">${name}<small>${sub}</small>${log}</div>${clear}`;
+}
