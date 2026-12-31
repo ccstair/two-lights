@@ -23,6 +23,8 @@ export const soundCard = {
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   },
   wake() { if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed' && document.visibilityState === 'visible') this.ctx.resume().catch(() => {}); },
+  // out of sight the game stands still, and so does its sound: a forgotten tab must not play to nobody for hours
+  rest() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); if (this.sil) this.sil.pause(); },
   session(call) { try { if (navigator.audioSession) navigator.audioSession.type = call ? 'play-and-record' : 'playback'; } catch (e) {} },
   unmute() {
     if (this.unmuted) return;
@@ -42,7 +44,7 @@ export const soundCard = {
     const c = this.ctx, t = c.currentTime + when, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .01); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
-    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .05);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .05); o.onended = () => g.disconnect();
   },
   noise(dur = .3, gain = .06, freq = 900) {
     if (this.muted || !this.ctx) return;
@@ -50,6 +52,6 @@ export const soundCard = {
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
     const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = .9; g.gain.value = gain;
-    s.connect(f).connect(g).connect(c.destination); s.start();
+    s.connect(f).connect(g).connect(c.destination); s.start(); s.onended = () => g.disconnect();
   },
 };

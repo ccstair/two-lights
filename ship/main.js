@@ -30,7 +30,7 @@ import './app/test-hook.js';
 audio.init();
 // any tap anywhere is a chance to start or restart the sound; so is the page coming back to the front
 document.addEventListener('pointerdown', () => audio.ensure(), { capture: true, passive: true });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { audio.wake(); if (audio.sil && audio.unmuted) { try { const p = audio.sil.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') audio.rest(); else { audio.wake(); if (audio.sil && audio.unmuted) { try { const p = audio.sil.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } } });
 window.addEventListener('pageshow', () => audio.wake());
 document.querySelectorAll('.st').forEach(b => { b.addEventListener('pointerdown', e => { e.preventDefault(); requestStation(+b.dataset.st); }); });
 $('btn-host').onclick = () => { audio.ensure(); show('s-host'); net.host(); };

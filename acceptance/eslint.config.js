@@ -14,7 +14,7 @@ module.exports = [
   // the rules and the content must run without a page: no document, no window
   { files: ['ship/content/**/*.js', 'ship/rules/**/*.js'], languageOptions: { globals: Object.fromEntries(Object.keys(globals.browser).map(g => [g, 'off'])) } },
   ...LAYERS.map(layer),
-  { files: ['acceptance/**/*.js'], languageOptions: { sourceType: 'commonjs', globals: { ...globals.node, window: 'readonly', document: 'readonly', PointerEvent: 'readonly', MutationObserver: 'readonly', requestAnimationFrame: 'readonly', RTCDataChannel: 'readonly', performance: 'readonly', localStorage: 'readonly' } }, rules: { ...mistakes, 'no-empty-pattern': 'off' } },
+  { files: ['acceptance/**/*.js'], languageOptions: { sourceType: 'commonjs', globals: { ...globals.node, window: 'readonly', document: 'readonly', location: 'readonly', AudioNode: 'readonly', OfflineAudioContext: 'readonly', PointerEvent: 'readonly', MutationObserver: 'readonly', requestAnimationFrame: 'readonly', RTCDataChannel: 'readonly', performance: 'readonly', localStorage: 'readonly' } }, rules: { ...mistakes, 'no-empty-pattern': 'off' } },
   { files: ['acceptance/**/*.mjs'], languageOptions: { sourceType: 'module', globals: globals.node }, rules: mistakes },
   { files: ['acceptance/same/puppet.js'], languageOptions: { globals: globals.browser } },
 ];

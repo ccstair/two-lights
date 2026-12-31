@@ -83,3 +83,12 @@ test('exploring a whole sea does not fill the phone’s memory', async ({ crew }
   });
   expect(kept).toBeGreaterThan(10); expect(kept).toBeLessThanOrEqual(60);
 });
+
+test('the sound stops while the game is out of sight, and comes back with it', async ({ crew }) => {
+  const p = await crew.phone('Solo');
+  const look = seen => p.page.evaluate(seen => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => seen ? 'visible' : 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); }, seen);
+  const card = () => p.page.evaluate(async () => { const { audio } = await import(new URL('/ship/app/audio.js', location.href)); return audio.ctx && audio.ctx.state; });
+  await p.page.mouse.click(5, 5); await expect.poll(card).toBe('running');
+  await look(false); await expect.poll(card, { message: 'hidden' }).toBe('suspended');
+  await look(true); await expect.poll(card, { message: 'back again' }).toBe('running');
+});
