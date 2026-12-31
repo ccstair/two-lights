@@ -48,3 +48,14 @@ test('the Siren Mother’s pull is announced', async ({ crew }) => {
   await p.page.evaluate(() => { window.__said = []; new MutationObserver(() => window.__said.push(document.querySelector('#toast').textContent)).observe(document.querySelector('#toast'), { childList: true, characterData: true, subtree: true }); });
   await p.until(ls => { const s = ls.state, b = s.enemies.find(e => e.type === 'boss'); if (b) { s.ship.x = b.x; s.ship.y = b.y + 300; s.ship.inv = 1e6; } ls.talkSkip(); return window.__said.some(t => t.startsWith('The siphon is open')); }, null, 20_000);
 });
+
+test('a ship that went dark comes back to a Siren Mother asleep, not one marked to be hit', async ({ crew }) => {
+  const p = await crew.solo(); await p.sim(ls => { ls.level(2); }); await p.calmSea(); await p.sim(ls => { ls.boss(); });
+  await p.page.evaluate(() => { window.__drawn = []; const pen = window.CanvasRenderingContext2D.prototype, f = pen.fillText; pen.fillText = function (text, ...at) { window.__drawn.push(text); return f.call(this, text, ...at); }; });
+  await p.sim(ls => { ls.state.ship.light = 0; }); await p.until(ls => ls.state.stats.dark === 1);
+  // back in sight of her, but not yet inside the ring that wakes her
+  await p.sim(ls => { const s = ls.state; s.ship.x = s.arena.x; s.ship.y = s.arena.y + s.arena.r - 140; s.ship.vx = s.ship.vy = 0; s.ship.inv = 1e6; window.__drawn.length = 0; });
+  await p.page.waitForTimeout(600);
+  expect(await p.sim(ls => ls.state.enemies.find(e => e.type === 'boss').lurk)).toBe(true);
+  expect(await p.page.evaluate(() => window.__drawn)).not.toContain('HIT IT');
+});
