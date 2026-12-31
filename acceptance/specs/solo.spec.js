@@ -56,3 +56,30 @@ test('a journey survives a reload, and Clear wipes it', async ({ crew }) => {
   const clear = '#slots .slot:first-child .x'; await p.tap(clear); await expect(p.$(clear)).toHaveText('Sure?'); await p.tap(clear);
   await expect(p.$('#slots .slot').first()).toContainText('New game');
 });
+
+test('a shadow exactly where the ship is does not break the sea', async ({ crew }) => {
+  const p = await crew.solo(); await p.calmSea();
+  await p.sim(ls => { ls.state.ship.inv = 0; ls.state.queue.push({ type: 'wisp', t: 0 }); }); await p.until(ls => ls.state.enemies.length);
+  await p.sim(ls => { const s = ls.state, e = s.enemies[0]; Object.assign(e, { x: s.ship.x, y: s.ship.y, vx: s.ship.vx, vy: s.ship.vy, stun: 1 }); Object.assign(s.ship, { vx: 0, vy: 0 }); e.vx = e.vy = 0; });
+  await p.page.waitForTimeout(200); expect(await p.sim(ls => [ls.state.ship, ...ls.state.enemies].every(o => Number.isFinite(o.x) && Number.isFinite(o.vx)))).toBe(true);
+});
+
+test('the journey is written down when something happens, not all the time', async ({ crew }) => {
+  const p = await crew.solo(); await p.calmSea(); await p.page.waitForTimeout(2500);
+  const when = () => p.sim(ls => ls.save.when), was = await when();
+  await p.page.waitForTimeout(4500); expect(await when()).toBe(was);
+  await p.sim(ls => { ls.state.hold.push('ember'); }); await p.until((ls, w) => ls.save.when > w && ls.save.hold.length === 1, was);
+});
+
+test('exploring a whole sea does not fill the phone’s memory', async ({ crew }) => {
+  const p = await crew.solo(); await p.calmSea();
+  const kept = await p.page.evaluate(async () => {   // look at every corner, long enough for its banks to be painted
+    const ls = window.__ls, { lv, ship } = ls.state; let most = 0;
+    for (let y = 400; y < lv.H; y += 700) for (let x = 400; x < lv.W; x += 700) {
+      Object.assign(ship, { x, y, vx: 0, vy: 0 }); ls.state.scene.length = 0; await new Promise(r => setTimeout(r, 120));
+      most = Math.max(most, [...ls.terrain.dim.values(), ...ls.terrain.lit.values()].filter(Boolean).length);
+    }
+    return most;
+  });
+  expect(kept).toBeGreaterThan(10); expect(kept).toBeLessThanOrEqual(60);
+});

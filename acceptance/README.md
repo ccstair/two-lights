@@ -3,8 +3,11 @@
 They play Lantern Ship in real browsers: a host and a guest, or a TV and its controllers, joined over real WebRTC. The game itself is served exactly as it is in the working tree, except that PeerJS is pointed at a local matchmaking service.
 
 ```bash
-npm install && npx playwright install chromium webkit   # once
-npm test                       # everything
+npm ci && npx playwright install chromium webkit   # once
+npm test                       # everything: the rules in Node, then the game in browsers
+npm run test:rules             # the rules alone, a few seconds
+npm run same                   # does the working tree play exactly as the last commit does? under a minute
+npm run same -- v1.2           # ... or as any commit, tag, branch or folder
 npm test -- tv                 # one spec
 npm run headed -- tv           # watch it happen
 npm run loop                   # again and again until something fails
@@ -24,9 +27,16 @@ npm run bench                  # the benchmarks, alone on a quiet machine, about
 | [pair](specs/pair.spec.js) | joining, stations, pausing, conversations, dropping out |
 | [tv](specs/tv.spec.js) | lobby, controllers, copilot, dropping out |
 | [journey](specs/journey.spec.js) | every sea to the next, and the ending |
-| [chaos](specs/chaos.spec.js) | a slow link, a frozen link, the matchmaker dying, both phones mashed at random |
+| [engine](specs/engine.spec.js) | a second, tiny game on the same engine |
+| [chaos](specs/chaos.spec.js) | a slow link, a frozen link, a helm that lets go, the matchmaker dying, both phones mashed at random |
 
-**Expected failures.** A test that calls `test.fail()` shows a known bug. It counts as passing while the bug is there and turns red when the bug is fixed; then delete that line.
+**Expected failures.** There are none now. A test that calls `test.fail()` shows a known bug. It counts as passing while the bug is there and turns red when the bug is fixed; then delete that line.
+
+## Sameness
+
+For refactoring. [same/](same/same.spec.js) plays two versions of the game side by side through 36 scenarios: every sea, guardian, gem and screen, as host, guest, TV and controller. Clock, dice, sound card and connection are puppets, so nothing is left to chance. Every drawing call, sound, message and word on the page is compared in every frame, and the first difference is shown. When behaviour is meant to change, a difference is not a mistake; read it and check it is the one you meant.
+
+It runs about 93% of the game's code. Of 16 small random sabotages it noticed all 16.
 
 ## Chaos
 

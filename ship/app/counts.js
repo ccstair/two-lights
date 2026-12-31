@@ -14,5 +14,5 @@ export function statsEvent(ev) {
   else if (ev.e === 'gate') stats.send(`/guardian-${n}/ring`);
   else if (ev.e === 'bossdead' || ev.e === 'bossflee') { stats.send(`/guardian-${n}/down`); if (ev.variant === 'dark2') stats.send('/win'); }
   else if (ev.e === 'drop') stats.send('/gem/jettison');
-  else if (ev.e === 'heart') stats.send('/guardian-5/heart');
+  else if (ev.e === 'bossheart') stats.send('/guardian-5/heart');
 }

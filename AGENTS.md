@@ -14,11 +14,13 @@ This file is the only copy. `CLAUDE.md`, `GEMINI.md` and `.github/copilot-instru
 ## Commands
 
 ```bash
-cd acceptance && npm install   # once
+cd acceptance && npm ci        # once
 npm run lint                   # mistakes in the code, broken links and stale names in the docs
 npm test                       # everything, as Android and as iPhone
 npm test -- tv -g "copilot"    # one spec, one test
 npm run loop -- --passes 5     # again and again, new dice each pass, stops at the first failure
+npm run same                   # after a refactor: does it still play exactly as the last commit does?
+npm run security               # known holes in the packages, and their signatures
 npm run bench                  # frame cost, slow devices, lag, upload; run it alone
 python3 -m http.server 8765    # from the repo root, to play: http://localhost:8765/ship/
 ```
@@ -27,19 +29,22 @@ python3 -m http.server 8765    # from the repo root, to play: http://localhost:8
 
 1. **Test first.** Write the acceptance test for what a player should see, and watch it fail for the right reason. A bug gets a test that shows it before it gets a fix.
 2. **Make it pass** with the smallest change that does.
-3. **Tidy while green.** Refactor what you touched, in its own commit, with no change in behaviour. Leave code you did not need to touch.
+3. **Tidy while green.** Refactor what you touched, in its own commit, with no change in behaviour: `npm run same` says whether there was one. Leave code you did not need to touch.
 4. **Lint and test** before saying it is done. Report what failed or was skipped.
 
 A flaky test is a finding: replay its seed and find the cause. Never add a retry or a longer wait to hide it.
 
 ## Rules of the code
 
-- The game has no dependencies, no build and no downloads at run time. npm packages belong in `acceptance/` only.
+- The game has no build and no downloads at run time. The two libraries it uses are in `vendor/`, unchanged.
+- `engine/`, `ship/content/`, `ship/rules/`, `ship/graphics/`, `ship/app/`: each may import from the ones before it, never the ones after. Nothing in `engine/` may name a ship, a sea or a gem.
+- Rules and content never touch the page. What the player should see or hear goes out as an event, and `handleEvents()` does the rest.
+- State that changes and is shared lives in an object (`session`, `device`, `screen`), because an imported `let` cannot be written.
 - Only the device that runs the sea calls `step()`. Guests and controllers send input and draw snapshots.
 - A new piece of state that guests must see goes in three places: `snapshot()`, `guestView()` and `hostView()`.
 - A change to the messages between devices needs a new `PEER_PREFIX`, so old and new versions never meet.
 - A change to how seas are laid out needs a new `LAYOUT`. Old saves must still load.
-- After changing a script in `ship/`, raise every `?v=` in `ship/index.html`, or phones keep the old file.
+- After adding or removing a module, run `node acceptance/check-modules.js --write`. Without the list the first load is three times slower.
 - Usage counts stay anonymous: no cookies, no identifiers.
 
 ## Names
@@ -50,9 +55,12 @@ A flaky test is a finding: replay its seed and find the cause. Never add a retry
 - One name for one thing, and one thing for one name.
 - A test's name is a sentence about the player.
 
-## Lint
+## Packages
 
-`acceptance/eslint-suppressions.json` lists what the code already had when lint arrived. It only shrinks: fix an entry, then run `npm run lint:code -- --prune-suppressions`. Never add to it.
+- npm packages belong in `acceptance/` (tests) and `deploy/` (publishing), never in the game.
+- Install with `npm ci`. Versions are exact, install scripts are off, and nothing younger than a week gets in (`.npmrc`; that last one needs npm 11.21 or newer).
+- To add or update one: `npm install <name>@<version>`, read what changed in the lockfile, then `npm run security`.
+- A file in `vendor/` changes only as [vendor/README.md](vendor/README.md) says.
 
 ## Git
 

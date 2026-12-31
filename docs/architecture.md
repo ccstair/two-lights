@@ -26,40 +26,48 @@ Cloudflare only delivers files. PeerJS only introduces the phones, or relays for
 
 ## 2. Parts
 
-Nearly everything is in [ship/game.js](../ship/game.js), and `frame()` ties it together.
+Five layers. Each may use the ones before it and none of the ones after; `npm run lint` refuses anything else.
 
 ```mermaid
 flowchart LR
-  L["levels.js"] -->|"sea maps"| S
-  subgraph GJ["ship/game.js"]
-    I["input"] -->|"stick, dash"| F["frame()"]
-    N["net"] -->|"guest input"| F
-    F -->|"both inputs, 60/s"| S["step()"]
-    S -->|"state"| R["render()"]
-    S -->|"snapshot"| N
-    F -->|"talkTick()"| D["dialogue"]
-  end
-  C["cast.js"] -->|"faces, voices"| D
-  F -->|"mood"| M["music.js"]
+  E["engine/<br/>any game"] --> C["ship/content/<br/>what there is"]
+  C --> R["ship/rules/<br/>what happens"]
+  R --> G["ship/graphics/<br/>what it looks like"]
+  G --> A["ship/app/<br/>screens, devices, saves"]
+  A --> M["ship/main.js<br/>buttons"]
 ```
 
-This is the host's view. A guest never runs `step()`.
+| Layer | Holds | Never |
+|---|---|---|
+| `engine/` | the canvas, the thumbstick, the connection, voice, sound, music, usage counts | knows what game it is in |
+| `ship/content/` | maps, gems, shadows, lines, tunes, numbers to tune | does anything |
+| `ship/rules/` | the state of a sea and how it changes, `step()` by `step()` | touches the page, the network or the sound |
+| `ship/graphics/` | one picture from one view of the sea, `render()` | changes the sea |
+| `ship/app/` | this device's part in it: `frame()`, screens, saves, messages, the TV | decides a rule |
+
+Everything is a native ES module, so there is still no build step. The page lists every module, so that a phone asks for all of them at once; `node acceptance/check-modules.js --write` updates the list.
 
 | To change | Look at |
 |---|---|
-| a rule: movement, shadows, gems, winning | `step()` |
-| what gems and combos do | `fitGem()`, `helmProfile()`, and the `COMBOS` table |
-| a guardian | `riseBoss()`, `bossPhase()`, and the `BOSS_DEF` table |
-| what a guest is told | `snapshot()`, then `guestView()` and `hostView()` |
-| controls | `myInput()` |
-| what is drawn | `render()`; `renderCtrl()` on a controller |
-| joining and messages | the `net` object, `onMessage()` |
-| the TV | `tvStart()`, `tvSync()` |
+| a number: speed, size, time | `ship/content/tuning.js` |
+| a map | `ship/content/levels.js`: caves as ASCII art, `composeWorld()` builds the sea |
+| what gems and combos do | `ship/content/gems.js`, `fitGem()`, `helmProfile()` |
+| how a shadow behaves | `ship/rules/minds.js`; a guardian, `ship/rules/guardians.js` and `BOSS_DEF` |
+| how a shadow looks | `ship/graphics/shadows.js` |
+| what a guest is told | `ship/rules/snapshot.js`: `snapshot()`, `guestView()`, `hostView()` |
+| controls | `engine/stick.js`, `myInput()` |
+| joining and messages | `engine/net.js`, `onMessage()` |
+| the TV | `ship/app/tv.js`: `tvStart()`, `tvSync()` |
 | saves | `saveData()`, `persistSave()` |
-| what happens between seas | `loadLevel()`, `openCut()` |
-| the maps | [ship/levels.js](../ship/levels.js): caves as ASCII art, `composeWorld()` builds the sea |
-| portraits and scenes | [ship/cast.js](../ship/cast.js) |
-| the soundtrack | [ship/music.js](../ship/music.js) |
+| what happens between seas | `loadLevel()`, `openCut()`; the words are in `ship/content/cast.js` |
+
+### A new kind of shadow
+
+One line in `ETYPES` (size, strength, speed), a mind in `ship/rules/minds.js` with its line in `MINDS`, a drawing in `ship/graphics/shadows.js` with its line in `PORTRAITS`, and something that sends it: `sendShadows()`, or a letter on a map.
+
+### Another game
+
+[examples/two-dots](../examples/two-dots/main.js) is a whole two-phone game in about 50 lines: content, rules, graphics and app, on nothing but the engine. A test plays it. Copy the folder and grow it the same way. Two Lights is older than the engine and does not use it.
 
 ## 3. Flow: one push by the guest at the helm
 
@@ -96,7 +104,7 @@ stateDiagram-v2
   Dialing --> Dialing: no such code, retry in 2.5 s
 ```
 
-**Known gap:** this starts when the link *closes*. A phone that vanishes without closing it, from a flat battery or a lost signal, is not noticed; a TV was still sailing 60 seconds later. A test in [acceptance/specs/tv.spec.js](../acceptance/specs/tv.spec.js) shows it and is marked as expected to fail.
+A link counts as closed when the other side says so, or when it has been silent for a few seconds (`closeWhenLost()`): a flat battery says no goodbye. A link that is up but stuck is a separate case. Every device repeats its push at least every 400 ms, and one not heard from for 1.2 s has let go of its station.
 
 ## 5. Part: the acceptance tests
 
@@ -112,4 +120,4 @@ flowchart LR
   T -->|"reads and arranges the sea through window.__ls"| B
 ```
 
-The rules cannot be tested without a browser yet, because `step()` is closed inside `ship/game.js`.
+The rules need no page, so [acceptance/rules.test.mjs](../acceptance/rules.test.mjs) plays them in plain Node: half an hour of careless sailing in a few seconds. And `npm run same` holds a refactor against the last commit, frame by frame.

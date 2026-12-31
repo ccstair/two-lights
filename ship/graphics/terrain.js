@@ -9,7 +9,7 @@ import { blobPath } from './brushes.js';
    and lit, as it looks beside it. Every frame the dim tiles in view are stamped, then the lit ones near the ship through a soft round mask */
 const TILE_CELLS = 4, TILE = TILE_CELLS * CELL;
 
-export const terrain = { lv: null, res: 0, pal: null, dim: new Map(), lit: new Map(), budget: 0, layer: document.createElement('canvas') };
+export const terrain = { lv: null, res: 0, pal: null, dim: new Map(), lit: new Map(), budget: 0, inView: 0, layer: document.createElement('canvas') };
 
 function paintBanks(g, lv, P, c0, r0, c1, r1, f) {
   const C64 = 64; g.save(); g.scale(CS, CS);   // the brushwork was made for 64-unit squares: paint in those and let the canvas scale it
@@ -59,7 +59,9 @@ function terrainTile(lv, P, tc, tr, lit) {
   const any = paintBanks(g, lv, P, tc * TILE_CELLS - 1, tr * TILE_CELLS - 1, (tc + 1) * TILE_CELLS, (tr + 1) * TILE_CELLS, lit ? 1 : 0);
   if (any) terrain.budget--; else cv.width = cv.height = 0;
   e = any ? cv : false; M.set(key, e);
-  const cap = lit ? 20 : 30; let live = 0;   // the lit disc can touch 16 tiles at once: keep fewer than that and they are repainted every frame M.forEach(x => { if (x) live++; });
+  // keep what is in view and a few more; fewer, and they are repainted every frame. The lit disc can touch 16 at once
+  const cap = lit ? 20 : Math.max(30, terrain.inView + 8); let live = 0;
+  M.forEach(x => { if (x) live++; });
   if (live > cap) for (const [k, x] of M) { if (x) { x.width = x.height = 0; M.delete(k); if (--live <= cap) break; } }
   return e;
 }
@@ -71,6 +73,7 @@ function drawTerrain(lv, P, s, x0, y0, x1, y1, S, offx, offy) {
     terrain.dim.clear(); terrain.lit.clear(); terrain.lv = lv; terrain.pal = P; terrain.res = res; terrain.budget = 999;
   } else terrain.budget = 2;
   const tc0 = Math.max(0, Math.floor(x0 / TILE)), tc1 = Math.min(Math.ceil(lv.cols / TILE_CELLS) - 1, Math.floor(x1 / TILE)), tr0 = Math.max(0, Math.floor(y0 / TILE)), tr1 = Math.min(Math.ceil(lv.rows / TILE_CELLS) - 1, Math.floor(y1 / TILE));
+  terrain.inView = (tc1 - tc0 + 1) * (tr1 - tr0 + 1);
   const stamp = (g, tc, tr, lit) => {
     const e = terrainTile(lv, P, tc, tr, lit);
     if (e) g.drawImage(e, tc * TILE, tr * TILE, TILE + .7, TILE + .7);

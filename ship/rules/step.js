@@ -22,12 +22,10 @@ export function step(st, inputs, dt) {
   ship.inv = Math.max(0, ship.inv - dt);
 
   const helmHeld = crewWork(st, inputs, dt);
-
   moveShip(st, dt, helmHeld);
-
   flyBullets(st, dt);
 
-  /* enemies */
+  // what everything after this needs to know about the ship, gathered once
   const unsh = norm(ship.shieldA + Math.PI);   // the side the shield is not covering
   const shielded = (x, y, extra) => {
     const d = dist(x, y, ship.x, ship.y);
@@ -38,31 +36,24 @@ export function step(st, inputs, dt) {
   const sg = st.gems[3], sgk = sg ? sg.k : '', sgt = gTier(sg), arc = shieldArc(st);
   ship.mass = Math.max(0, ship.mass - dt * .03);
   const shipSpeed = Math.hypot(ship.vx, ship.vy);
-  // metal chunks and slime
+  // what the flytrap can swallow
   const eatable = e => (sgk === 'mire' || sgk === 'gut') && e.mode !== 'hide' && e.hp > 0 && e.eng <= 0 && (e.type === 'wisp' || e.type === 'hunter' || (e.type === 'magpie' && sgt >= 2) || (e.type === 'spitter' && sgt >= 3));
   const near = { dt, ship, lv, unsh, shielded, hunters, followers, sgk, sgt, arc, shipSpeed, eatable };
 
   driftHazards(st, near);
-
   bramblePatrols(st, near);
   flytrapHunts(st, near);
   moveShadows(st, near);
   magpiesCarry(st, near);
-
   flyBlobs(st, near);
-
   goDark(st, near);
-
   const got = gatherFireflies(st, near);
-
   gatherGems(st, near);
-
   holdInRing(st, near);
   lightCrystals(st, near);
   workDoors(st, near);
   wakeGrowths(st, near);
   sendShadows(st, got, near);
-
   openNest(st, got, near);
   return null;
 }

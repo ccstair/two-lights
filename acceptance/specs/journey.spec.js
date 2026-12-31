@@ -36,3 +36,15 @@ for (let i = 0; i < SEAS.length; i++) test(`sea ${i + 1}, ${SEAS[i]}, ${i < 4 ? 
     await host.until((ls, n) => ls.state.phase === 'play' && ls.state.introT <= 0 && ls.save.idx === n, i + 1);
   } else for (const p of [host, guest]) { await expect(p.$('#s-end')).toBeVisible({ timeout: 40_000 }); await expect(p.$('#end-log')).toContainText('5 seas'); }
 });
+
+test('the last guardian’s open heart is announced', async ({ crew }) => {
+  const p = await crew.solo(); await p.sim(ls => { ls.level(4); }); await p.calmSea();
+  await p.sim(ls => { ls.boss(); }); await p.until(ls => { const b = ls.state.enemies.find(e => e.type === 'boss'); if (!b) return false; if (!b.heart) b.hp = 0; ls.talkSkip(); return !!b.heart; });
+  await p.until(ls => ls.titles.phase && ls.titles.phase.p === 'heart');
+});
+
+test('the Siren Mother’s pull is announced', async ({ crew }) => {
+  const p = await crew.solo(); await p.sim(ls => { ls.level(2); }); await p.calmSea(); await p.sim(ls => { ls.boss(); });
+  await p.page.evaluate(() => { window.__said = []; new MutationObserver(() => window.__said.push(document.querySelector('#toast').textContent)).observe(document.querySelector('#toast'), { childList: true, characterData: true, subtree: true }); });
+  await p.until(ls => { const s = ls.state, b = s.enemies.find(e => e.type === 'boss'); if (b) { s.ship.x = b.x; s.ship.y = b.y + 300; s.ship.inv = 1e6; } ls.talkSkip(); return window.__said.some(t => t.startsWith('The siphon is open')); }, null, 20_000);
+});

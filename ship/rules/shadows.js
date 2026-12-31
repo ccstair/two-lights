@@ -17,7 +17,7 @@ function shadowFalls(st, e, i) {
     // the last of its strength is gone, and what is left is a heart, and the heart is someone: the lantern has to be carried in
     e.heart = 1; e.hp = 1; e.mode = 'heart'; e.heartT = 0; e.exposed = 0; e.roar = 1.1; e.tele = 0; e.cool = 2.5; e.vx = e.vy = 0; st.shake = 1; st.blobs.length = 0;
     st.enemies.forEach(z => { if (z !== e && z.type !== 'hunter') z.hp = 0; });
-    st.events.push({ e: 'heart', x: e.x, y: e.y }); cueStory(st, 'heart'); return true;
+    st.events.push({ e: 'bossheart', x: e.x, y: e.y }); cueStory(st, 'heart'); return true;
   }
   if (e.hp <= 0) {
     // a shadow that dies in a web snaps it: the strands whip onto everything close by
@@ -84,7 +84,7 @@ function shadowHitsRock(st, e) {
 
 function shadowTouchesShip(st, e, { ship, followers, sgk, sgt, arc, shipSpeed, eatable }) {
   // contact with the ship
-  const cd = dist(e.x, e.y, ship.x, ship.y);
+  const cd = dist(e.x, e.y, ship.x, ship.y) || 1;
   if (cd < SHIP_R + e.r && !e.heart && !e.lurk) {
     const ax = (e.x - ship.x) / cd, ay = (e.y - ship.y) / cd;
     if (Math.abs(adiff(Math.atan2(ay, ax), ship.shieldA)) < arc / 2) {

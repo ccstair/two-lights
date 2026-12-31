@@ -1,6 +1,6 @@
 /* What floats in the sea: fireflies, moss, cages, doors, beacons, crystals, slime, webs, and the dark itself. */
 import { TAU, clamp, dist, hash, lerp, lerpAngle } from '../../engine/math.js';
-import { ctx, dark, dctx, glow, particles, quality, rings } from '../../engine/screen.js';
+import { DARK_RES, ctx, dark, dctx, glow, particles, quality, rings } from '../../engine/screen.js';
 import { CELL } from '../content/tuning.js';
 import { blobPath, drawGem } from './brushes.js';
 
@@ -243,7 +243,7 @@ export function drawDarkness({ v, lv, s, P, S, offx, offy, hole }) {
   dctx.setTransform(1, 0, 0, 1, 0, 0); dctx.globalCompositeOperation = 'source-over';
   dctx.fillStyle = `rgba(${P.dark},0.52)`; dctx.fillRect(0, 0, dark.width, dark.height);
   dctx.globalCompositeOperation = 'destination-out';
-  dctx.setTransform(S, 0, 0, S, offx, offy);
+  dctx.setTransform(S * DARK_RES, 0, 0, S * DARK_RES, offx * DARK_RES, offy * DARK_RES);
   hole(s.x, s.y, v.dim ? 290 : 430, 1);
   lv.checkpoints.forEach((c, i) => { if (v.cps[i]) hole(c.x, c.y, 160, .9); });
   lv.beacons.forEach((b, i) => hole(b.x, b.y, v.beacon[i] >= 1 ? 220 : 110, .9));
@@ -259,5 +259,5 @@ export function drawDarkness({ v, lv, s, P, S, offx, offy, hole }) {
   if (s.drone) hole(s.drone.x, s.drone.y, 70, .6);
   lv.gems.forEach((gm, i) => { if (!v.gemTaken || !v.gemTaken[i]) hole(gm.x, gm.y, 110, .85); });
   (v.drops || []).forEach(d => hole(d.x, d.y, 80, .8));
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(dark, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(dark, 0, 0, dark.width / DARK_RES, dark.height / DARK_RES);
 }

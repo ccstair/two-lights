@@ -95,7 +95,7 @@
   /* a conversation: the sea holds still behind a veil until the line is tapped on */
   #veil { position: absolute; inset: 0; z-index: 7; opacity: 0; pointer-events: none; transition: opacity .3s; background: radial-gradient(ellipse at 50% 58%, rgba(3,6,10,.2) 0%, rgba(3,6,10,.62) 85%); }
   #stage.talking #veil { opacity: 1; pointer-events: auto; }
-  body.screen-open #veil { opacity: 0; pointer-events: none; }
+  body.screen-open #stage #veil { opacity: 0; pointer-events: none; }
   #dlg { position: absolute; left: 10px; right: 10px; top: 16px; padding: 13px 16px 22px 13px; display: flex; gap: 12px; align-items: flex-start; opacity: 0; transform: translateY(-6px); transition: opacity .25s, transform .25s; pointer-events: none; z-index: 8; font-size: 14px; line-height: 1.35; color: var(--text); max-width: 560px; margin: 0 auto; }
   #dlg.show { opacity: 1; transform: none; pointer-events: auto; }
   #dlg .who { flex: none; width: 56px; height: 56px; margin-top: -2px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
@@ -307,6 +307,71 @@
   }
   .badge { font-size: 11px; color: var(--c, var(--gold)); border-color: color-mix(in srgb, var(--c, var(--gold)) 70%, transparent); padding: 7px 16px; }
 </style>
+<!-- every module, so they load together: node acceptance/check-modules.js --write -->
+<link rel="modulepreload" href="../engine/device.js">
+<link rel="modulepreload" href="../engine/dom.js">
+<link rel="modulepreload" href="../engine/math.js">
+<link rel="modulepreload" href="../engine/music.js">
+<link rel="modulepreload" href="../engine/net.js">
+<link rel="modulepreload" href="../engine/screen.js">
+<link rel="modulepreload" href="../engine/sound.js">
+<link rel="modulepreload" href="../engine/stats.js">
+<link rel="modulepreload" href="../engine/stick.js">
+<link rel="modulepreload" href="../engine/voice.js">
+<link rel="modulepreload" href="app/audio.js">
+<link rel="modulepreload" href="app/counts.js">
+<link rel="modulepreload" href="app/events.js">
+<link rel="modulepreload" href="app/flow.js">
+<link rel="modulepreload" href="app/frame.js">
+<link rel="modulepreload" href="app/howto.js">
+<link rel="modulepreload" href="app/hud.js">
+<link rel="modulepreload" href="app/input.js">
+<link rel="modulepreload" href="app/leave.js">
+<link rel="modulepreload" href="app/messages.js">
+<link rel="modulepreload" href="app/mood.js">
+<link rel="modulepreload" href="app/rating.js">
+<link rel="modulepreload" href="app/refit.js">
+<link rel="modulepreload" href="app/saves.js">
+<link rel="modulepreload" href="app/scenes.js">
+<link rel="modulepreload" href="app/screens.js">
+<link rel="modulepreload" href="app/session.js">
+<link rel="modulepreload" href="app/talk.js">
+<link rel="modulepreload" href="app/test-hook.js">
+<link rel="modulepreload" href="app/tv.js">
+<link rel="modulepreload" href="content/cast.js">
+<link rel="modulepreload" href="content/gems.js">
+<link rel="modulepreload" href="content/levels.js">
+<link rel="modulepreload" href="content/script.js">
+<link rel="modulepreload" href="content/shadows.js">
+<link rel="modulepreload" href="content/tunes.js">
+<link rel="modulepreload" href="content/tuning.js">
+<link rel="modulepreload" href="graphics/brushes.js">
+<link rel="modulepreload" href="graphics/controller.js">
+<link rel="modulepreload" href="graphics/forest.js">
+<link rel="modulepreload" href="graphics/map.js">
+<link rel="modulepreload" href="graphics/overlay.js">
+<link rel="modulepreload" href="graphics/render.js">
+<link rel="modulepreload" href="graphics/sea.js">
+<link rel="modulepreload" href="graphics/shadows.js">
+<link rel="modulepreload" href="graphics/ship.js">
+<link rel="modulepreload" href="graphics/terrain.js">
+<link rel="modulepreload" href="main.js">
+<link rel="modulepreload" href="rules/combat.js">
+<link rel="modulepreload" href="rules/copilot.js">
+<link rel="modulepreload" href="rules/guardians.js">
+<link rel="modulepreload" href="rules/log.js">
+<link rel="modulepreload" href="rules/minds.js">
+<link rel="modulepreload" href="rules/sea.js">
+<link rel="modulepreload" href="rules/shadows.js">
+<link rel="modulepreload" href="rules/ship.js">
+<link rel="modulepreload" href="rules/shots.js">
+<link rel="modulepreload" href="rules/snapshot.js">
+<link rel="modulepreload" href="rules/state.js">
+<link rel="modulepreload" href="rules/stations.js">
+<link rel="modulepreload" href="rules/step.js">
+<link rel="modulepreload" href="rules/story.js">
+<link rel="modulepreload" href="rules/world.js">
+<!-- end of modules -->
 </head>
 <body>
 <div id="app">

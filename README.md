@@ -12,7 +12,7 @@ Gems: Stone, Ember and Flytrap gems sit in guarded corners of the caves and drop
 
 Combos: two different colours in one station make a combo, and a third gem of either colour raises it to II. Shield: Stone + Flytrap is the **Bramble**, a thorned trap that prowls the shield side and bites what comes near (kills grow its strike zone); Ember + Flytrap is the **Pitcher**, which digests every meal into a homing fireball; Stone + Ember is the **Kiln**, red-hot flint whose rams burst and whose blocked bolts drop as burning slag. Helm: Ember + Flytrap is the **Phoenix**, a short-cooldown fireball dash that burns through shadows and feeds the lantern with every second kill (every kill at II); Stone + Flytrap is the **Burr**, sticky burrs that latch on and bleed; Stone + Ember is the **Comet**, a dash that leaves a line of burning shrapnel. Lights: Stone + Flytrap is the **Web**, which holds shadows fast and stings them: a held shadow takes nearly double from everything and snaps its web onto its neighbours when it pops; Ember + Flytrap is the **Lure**, a lantern that draws shadows, keeps a spore's dark off the ship, then bursts; Stone + Ember is **Shale**, a bolt that shatters into hot shards. Fitting a third colour into a full station pushes the colour with more gems back into the hold (or into the water beside the ship if the hold is full). Gems are scarce: about three a sea plus one from each guardian, so a full ship takes most of the journey, and you can jettison one you don't want (tap it in the hold, then ✕, or Jettison on the refit screen).
 
-Music: an original soundtrack is synthesized live in the browser (`ship/music.js`, no audio files): drums, a growling bass, plucked modal leads and a dark pad in Greek-flavoured modes, a different key, tempo, riff and pair of motifs for every world. It follows the game: calm on the title, pulsing while you explore, full drums when two or more shadows are close, a heavier riff and tremolo lead for a guardian, hushed and low in the Night Sea, and it ducks while paused. Stingers mark a guardian rising, the lantern going out, the theft and the victory. Music: on/off lives in the pause menu; the speaker button still mutes everything.
+Music: an original soundtrack is synthesized live in the browser (`engine/music.js` plays the tunes in `ship/content/tunes.js`, no audio files): drums, a growling bass, plucked modal leads and a dark pad in Greek-flavoured modes, a different key, tempo, riff and pair of motifs for every world. It follows the game: calm on the title, pulsing while you explore, full drums when two or more shadows are close, a heavier riff and tremolo lead for a guardian, hushed and low in the Night Sea, and it ducks while paused. Stingers mark a guardian rising, the lantern going out, the theft and the victory. Music: on/off lives in the pause menu; the speaker button still mutes everything.
 
 On a TV: open **lantern-ship.pages.dev/ship/tv** in the TV's browser (the menu shows the address for whichever site you are on) (or a laptop plugged into it), press Begin, and the TV shows a code and a QR code. Each phone scans it (or opens the game and taps Join with a code) and becomes a controller for one player: a pad in your station's colour where a thumb down anywhere is a stick that steers, aims the beam or turns the shield (turn the phone sideways and the stations move under the right thumb, gamepad-style), with a Dash button, the dash ring, the heading or beam angle fed back from the sim, light haptics, the station bar, the hold and the refit screen, while the TV draws the sea wide, with the music, the story and the minimap. One phone can set sail with the copilot, the second can join mid-journey, and the TV holds the sea whenever a phone drops or reads the briefing. The TV runs the simulation and keeps the saves; the phone-to-phone game is unchanged. Apple TV has no browser; Fire TV, Android TV, Samsung and LG sets do, and any laptop on HDMI works.
 
@@ -32,7 +32,7 @@ Voice: when you play apart, tap the mic in the top bar to talk. The microphone t
 
 Practice alone comes with a copilot: it takes whichever station you leave free, switches by what is happening (a light when shadows are near, the shield when shots or dives are coming, the helm otherwise), steers along a path through the cave, and shoots beacons. It is deliberately only medium competent. Tap its station to take it over; it moves to another.
 
-Saved games: three slots. The title screen lists them; tap one to pick it (an empty slot starts at cave 1, a used one continues where it left off) and Clear wipes it. The host phone saves progress (cave, gems, lit crystals, fireflies) every couple of seconds to the chosen slot and sends the same save to the guest, which stores it in its own chosen slot.
+Saved games: three slots. The title screen lists them; tap one to pick it (an empty slot starts at cave 1, a used one continues where it left off) and Clear wipes it. The host phone saves progress (cave, gems, lit crystals, fireflies) within a couple of seconds of any change to the chosen slot and sends the same save to the guest, which stores it in its own chosen slot.
 
 Rock hurts: scraping a wall is free, but hitting one hard costs a light, and a dash into a wall always does.
 
@@ -44,7 +44,7 @@ Guardians do not just walk at you. The Shell King prowls a ring round the ship a
 
 Enemies: wisps drift at you; **hunters** work as a pack, circling to whichever side your shield is not covering before diving; **spitters** keep their distance on your open side and lead their shots; **magpies** sneak in from your open side to steal a following firefly and flee with it (shoot them down to drop it); **lurkers** hide in the dark and lunge when you come close; **barnacles** cling to rock, crawl toward you and shoot down clear corridors (some leave a husk that wakes again unless you finish it); **carapaces** are armoured chargers: block the charge with the shield to crack the armour, then shoot; the **siphon** opens its maw to drag the ship in and seeds mines behind it, and only takes real damage while open; **brood mothers** spit goo that bursts into wisps; **whirls** do no damage but spin a current around themselves; **doom spores** wake when you come near, tick, and bloom into a spreading dark that drains your light, so shoot them first or fly; and the **Big Dark** waits in the last cave, charging in its second half: block the charge to leave it reeling. Cave 4, The Hollow, is a wide cavern with sealed doors: charge the beacons with lantern light to open them, and use the minimap in the corner.
 
-Files are in `ship/`: `index.html`, `game.js`, `levels.js` (cave pockets as ASCII maps with a legend at the top, plus the world builder that stitches five of them on to a generated open field per sea), `music.js`, `peerjs.min.js`, `qrcode.js` (Kazuhiko Arase's MIT QR encoder, for the TV's join code), `tv/` (a redirect to `?tv=1`).
+Files: `ship/index.html` is the page. The code is in layers, each using only the ones before it: `engine/` (what any game needs), `ship/content/` (maps as ASCII art, gems, shadows, words, tunes), `ship/rules/` (what happens), `ship/graphics/` (what it looks like) and `ship/app/` (screens, devices, saves). `vendor/` holds PeerJS and a QR encoder, `ship/tv/` is a redirect to `?tv=1`, and `examples/two-dots/` is the smallest game the engine can carry, to copy when starting another.
 
 # Two Lights
 
@@ -79,13 +79,13 @@ If a phone locks or the app goes to the background, the game pauses and reconnec
 - `index.html` – page and styles
 - `game.js` – simulation, rendering, input, networking
 - `levels.js` – levels as ASCII maps (easy to edit or add to; the legend is at the top of the file)
-- `peerjs.min.js` – PeerJS 1.5.4
+- `vendor/peerjs.min.js` – PeerJS 1.5.4
 
 ## Working on it
 
 - [docs/architecture.md](docs/architecture.md) – how it works, with diagrams
 - [GLOSSARY.md](GLOSSARY.md) – what things are called
-- [acceptance/README.md](acceptance/README.md) – tests that play the game on two phones and a TV
+- [acceptance/README.md](acceptance/README.md) – tests that play the game on two phones and a TV, and the benchmarks
 - [AGENTS.md](AGENTS.md) – the working rules, shared by Claude, Codex, Copilot and Gemini
 
 ## Running locally

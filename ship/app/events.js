@@ -85,8 +85,8 @@ export function handleEvents(evs) {
       case 'blink': audio.dive(); ring(ev.x, ev.y, 110, 20, .45, 'rgba(196,150,255,.8)', 3); spawnParticles(ev.x, ev.y, '#c496ff', 14, 90, 2, .6); break;
       case 'rising': audio.boss(); toast('Something stirs at the nest. Fly in when you are ready.', 3600); break;
       case 'gate': audio.maw(); toast('The roots close. Face the guardian.', 3000); ring(ev.x, ev.y, 520, 560, .8, 'rgba(196,150,255,.7)', 6); break;
-      case 'heart': audio.nest(); MUSIC.stinger('victory'); titles.phase = { t: performance.now(), variant: 'dark2', p: 'heart' }; screen.hitStop = Math.max(screen.hitStop, .25); ring(ev.x, ev.y, 40, 520, 1.4, 'rgba(255,224,170,.9)', 4); break;
-      case 'maw': audio.maw(); toast('The siphon is open — hit it while it drags you', 2600); break;
+      case 'bossheart': audio.nest(); MUSIC.stinger('victory'); titles.phase = { t: performance.now(), variant: 'dark2', p: 'heart' }; screen.hitStop = Math.max(screen.hitStop, .25); ring(ev.x, ev.y, 40, 520, 1.4, 'rgba(255,224,170,.9)', 4); break;
+      case 'bossmaw': audio.maw(); toast('The siphon is open — hit it while it drags you', 2600); break;
       case 'husk': toast('It left a husk… it will wake again', 2200); break;
       case 'wake': audio.rear(); break;
       case 'doorshut': audio.door(); toast('The gate closed. Light its beacon and be quick', 2400); break;

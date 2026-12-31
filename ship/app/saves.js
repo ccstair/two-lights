@@ -23,8 +23,8 @@ function saveData(st) {
 
 export function persistSave(force) {
   if (!session.state || session.state.phase === 'end') return;
-  const d = saveData(session.state), j = JSON.stringify(d);
-  if (j === session.lastSaveJson && !force) return; session.lastSaveJson = j;
+  const d = saveData(session.state), was = JSON.stringify({ ...d, when: 0 }), j = JSON.stringify(d);   // the time alone is not news
+  if (was === session.lastSaveJson && !force) return; session.lastSaveJson = was;
   writeSave(j); if (device.mode === 'host') net.send({ t: 'save', d: j });
 }
 

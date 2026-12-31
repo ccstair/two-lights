@@ -26,11 +26,8 @@ test('the TV holds the sea while Player 1 is gone', async ({ crew }) => {
   await expect(tv.$('#s-wait')).toBeHidden(); await tv.until((ls, was) => ls.state.time > was, t);
 });
 
-/* KNOWN BUG, so expected to fail; when it is fixed this test turns red and the test.fail() line comes out.
-   A phone that vanishes without a goodbye (flat battery, lost signal) leaves its link "disconnected" about 6 s later. PeerJS closes a link only when it
-   is "failed", and the TV was still sailing 60 s on, with the last push it was sent */
+// a flat battery or a lost signal says no goodbye
 test('the TV holds the sea when Player 1’s phone dies', async ({ crew }) => {
-  test.fail();
   const { tv, pads: [one] } = await crew.tvSail(1);
   await one.page.close(); await expect(tv.$('#s-wait')).toBeVisible({ timeout: 12_000 });
 });

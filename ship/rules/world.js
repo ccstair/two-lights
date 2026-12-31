@@ -6,7 +6,6 @@ import { finishSea } from './log.js';
 import { say, scene } from './story.js';
 
 export function gatherFireflies(st, { dt, ship }) {
-  /* fireflies */
   st.ff.forEach((f, i) => {
     if (f.st === 0) {
       if (dist(f.x, f.y, ship.x, ship.y) < FF_PICK_R) { f.st = 1; st.events.push({ e: 'firefly', x: f.x, y: f.y, n: st.ff.filter(z => z.st === 1).length }); if (f.heart) st.events.push({ e: 'heart', x: f.x, y: f.y }); }
@@ -50,7 +49,6 @@ export function wakeGrowths(st, { dt, ship, lv }) {
 }
 
 export function openNest(st, got, { ship, lv }) {
-  /* nest */
   const wasOpen = st.nestOpen;
   st.nestOpen = got === st.ff.length && st.bossDead;
   if (st.nestOpen && !wasOpen) { st.events.push({ e: 'nest' }); say(st, 'nest'); }

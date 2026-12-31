@@ -49,3 +49,12 @@ test('fifteen seconds of mashing everything, on both phones', async ({ crew }) =
   }).toPass({ timeout: 15_000 });
   await expect(guest.$('#hud-level')).toHaveText(await host.$('#hud-level').textContent());
 });
+
+test('a guest whose link freezes lets go of the helm', async ({ crew }) => {
+  const { host, guest } = await crew.pair(); await host.calmSea();
+  await guest.tap('.st[data-st="3"]'); await host.until(ls => ls.state.crew[1].st === 3); await host.tap('.st[data-st="1"]'); await host.until(ls => ls.state.crew[0].st === 1); await guest.tap('.st[data-st="0"]'); await host.until(ls => ls.state.crew[1].st === 0 && !(ls.state.crew[1].travel > 0));
+  await guest.push(1, 0, async () => {
+    await host.until(ls => ls.state.ship.vx > 100); await guest.link({ frozen: true });
+    await host.until(ls => Math.hypot(ls.state.ship.vx, ls.state.ship.vy) < 40, null, 5000);
+  });
+});

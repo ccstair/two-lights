@@ -25,6 +25,9 @@ import { tvSync } from './tv.js';
 // why the sea is held, for the others to show: 0 it is not, 1 the menu, 2 the refit, 3 someone is reading how to play, 4 player 1 is gone
 function waitingFor() { return !$('s-refit').hidden ? 2 : device.mode === 'tv' ? (!net.has(0) ? 4 : ctl.paused.some(Boolean) ? 1 : [0, 1].some(k => net.has(k) && !ctl.ready[k]) ? 3 : 0) : !$('s-menu').hidden ? 1 : 0; }
 
+// another device repeats its push at least every 400 ms. One not heard from for LET_GO_MS has let go, or its link is stuck
+const LET_GO_MS = 1200;
+const stillHeld = push => push && performance.now() - push.at < LET_GO_MS ? push : ZERO;
 function frame(now) {
   if (!session.running) return;
   requestAnimationFrame(frame);
@@ -39,8 +42,8 @@ function frame(now) {
     const paused = (device.mode === 'host' && (!net.connected || session.partnerPaused)) || (device.mode === 'tv' && ctl.hold) || !$('s-menu').hidden || !$('s-refit').hidden || !$('s-howto').hidden || !$('s-wait').hidden || !$('s-cut').hidden;
     if (!paused && session.state && session.state.phase !== 'end') {
       if (session.state.scene.length) { session.state.sceneT += dt; if (session.state.sceneT > sceneHold(session.state.scene[0])) sceneNext(session.state); }
-      const inputs = device.mode === 'tv' ? [forced[0] || ctl.in[0] || ZERO, net.has(1) ? (ctl.in[1] || ZERO) : (forced[1] || copilot.update(session.state, dt))]
-        : [forced[0] || myInput(), device.mode === 'solo' ? (forced[1] || copilot.update(session.state, dt)) : session.guestInput];
+      const inputs = device.mode === 'tv' ? [forced[0] || stillHeld(ctl.in[0]), net.has(1) ? stillHeld(ctl.in[1]) : (forced[1] || copilot.update(session.state, dt))]
+        : [forced[0] || myInput(), device.mode === 'solo' ? (forced[1] || copilot.update(session.state, dt)) : stillHeld(session.guestInput)];
       steering.push = device.mode === 'tv' ? null : inputs[0];
       if (screen.hitStop > 0) screen.hitStop -= dt;
       else {

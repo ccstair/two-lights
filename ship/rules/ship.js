@@ -9,7 +9,6 @@ import { say } from './story.js';
 
 export function crewWork(st, inputs, dt) {
   const { ship } = st;
-  /* crew at stations */
   let helmHeld = false;
   st.crew.forEach((cm, i) => {
     cm.travel = Math.max(0, cm.travel - dt);
@@ -65,7 +64,6 @@ export function crewWork(st, inputs, dt) {
 
 export function moveShip(st, dt, helmHeld) {
   const { ship } = st;
-  /* ship motion */
   ship.dash = Math.max(0, ship.dash - dt); ship.dashCool = Math.max(0, ship.dashCool - dt);
   const HP = helmProfile(st.gems[0]);
   if (!helmHeld && ship.dash <= 0) { const drag = Math.exp(-HP.drag * dt); ship.vx *= drag; ship.vy *= drag; }
@@ -110,7 +108,6 @@ export function moveShip(st, dt, helmHeld) {
 }
 
 export function goDark(st, { ship }) {
-  /* going dark */
   if (ship.light <= 0) {
     const inRing = st.arena && st.arenaClosed && !st.bossDead;
     st.events.push({ e: 'dark', ring: inRing ? 1 : 0 }); st.stats.dark++; if (inRing) say(st, 'gate_again'); else if (!st.dark1) { st.dark1 = true; say(st, 'dark_first'); }

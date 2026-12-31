@@ -11,6 +11,14 @@ The word on the left is the one to use. Some of the code is older than the words
 **Copilot**: the computer partner, when one person plays. In code: `copilot`. _Avoid_: bot, AI.
 **Code**: the four letters that join two devices.
 
+## The code
+
+**Engine**: what any game can use, in `engine/`. It knows no game.
+**Content**, **rules**, **graphics**, **app**: the four layers of Lantern Ship. What there is, what happens, what it looks like, and what this device has to do with it.
+**Mind**: what a shadow does with itself. In code: `MINDS`. _Avoid_: AI.
+**View**: the sea as `render()` wants it, from `hostView()` or `guestView()`.
+**Push**: where a thumb asks a station to go or point. In code: `x`, `y`, `h`, `d`.
+
 ## The place
 
 **Sea**: one of the five levels. In code: `LEVELS`, `WORLDS`, `idx`; the intro card says "World". _Avoid_: level, world.
@@ -47,7 +55,7 @@ The word on the left is the one to use. Some of the code is older than the words
 **Shadow**: anything hostile. In code: `enemies`, `ETYPES`. _Avoid_: enemy, monster, mob.
 **Guardian**: the great shadow of a sea. In code: `boss`, `BOSS_DEF`. _Avoid_: boss.
 **Firefly**: gather them all to raise the guardian. In code: `ff`. A **heart firefly** is a cave's prize; a **caged firefly** has to be shot free.
-**Heart**: what the last Big Dark leaves, for the lantern to be carried into. Not the heart firefly; both send an event called `heart`.
+**Heart**: what the last Big Dark leaves, for the lantern to be carried into. Its event is `bossheart`; the heart firefly's is `heart`.
 
 ## How people talk
 

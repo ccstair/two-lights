@@ -4,11 +4,13 @@
 set -e
 cd "$(dirname "$0")"
 PROJECT="lantern-ship"
-W="npx -y wrangler@4"
+# the version in deploy/package-lock.json, and nothing newer
+npm ci --prefix deploy --silent
+W="deploy/node_modules/.bin/wrangler"
 $W whoami 2>/dev/null | grep -q "associated with" || $W login
 $W pages project list 2>/dev/null | grep -q " $PROJECT " || $W pages project create "$PROJECT" --production-branch main --force
 OUT=$(mktemp -d)
 rsync -a --exclude .git --exclude .wrangler --exclude .gitignore --exclude '*.sh' --exclude screenshot.jpg --exclude .DS_Store \
-  --exclude /acceptance --exclude /docs --exclude /.github --exclude /AGENTS.md --exclude /CLAUDE.md --exclude /GEMINI.md --exclude /GLOSSARY.md ./ "$OUT/"
+  --exclude /acceptance --exclude /docs --exclude /.github --exclude /AGENTS.md --exclude /CLAUDE.md --exclude /GEMINI.md --exclude /GLOSSARY.md --exclude /deploy --exclude /examples --exclude node_modules --exclude /vendor/README.md --exclude /vendor/SHA256SUMS ./ "$OUT/"
 $W pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true --force
 rm -rf "$OUT"

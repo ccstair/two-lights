@@ -71,7 +71,7 @@ function onMessage(d, i) {
   if (d.t === 'voice') { voice.partnerOn = !!d.on; voiceButton(); toast(d.on ? 'Your partner’s mic is on' : 'Your partner’s mic is off', 1800); if (!d.on && voice.on) setTimeout(() => { if (voice.on && net.connected) voice.place(); }, 400); return; }
   if (net.role === 'host' || net.role === 'tv') {
     const tv = net.role === 'tv', who = tv ? (i | 0) : 1;
-    if (d.t === 'in') { const v = { x: clamp(+d.x || 0, -1, 1), y: clamp(+d.y || 0, -1, 1), h: d.h ? 1 : 0, d: d.d ? 1 : 0 }; if (tv) ctl.in[who] = v; else session.guestInput = v; }
+    if (d.t === 'in') { const v = { x: clamp(+d.x || 0, -1, 1), y: clamp(+d.y || 0, -1, 1), h: d.h ? 1 : 0, d: d.d ? 1 : 0, at: performance.now() }; if (tv) ctl.in[who] = v; else session.guestInput = v; }
     else if (d.t !== 'cmd') return;
     else if (d.c === 'st') { const s = d.s | 0; if (tv && session.state && !net.has(1) && session.state.crew[1].st === s) { session.state.crew[1].st = -1; copilot.think = .6; } setStation(session.state, who, s); }
     else if (d.c === 'fit' && session.state) fitGem(session.state, String(d.k), d.s | 0);
@@ -103,7 +103,8 @@ function onMessage(d, i) {
       if (pz === 2) { if ($('s-refit').hidden && $('s-menu').hidden && $('s-howto').hidden) openRefit(); }
       else { if (!$('s-refit').hidden) hideScreens(); if (!!pz !== session.partnerPaused && $('s-menu').hidden && $('s-howto').hidden) setPartnerPaused(!!pz, pz); } }
     session.remote.snaps.push({ t: performance.now(), s: d }); if (session.remote.snaps.length > 6) session.remote.snaps.shift();
-    if (d.idx !== session.remote.idx) { session.remote.idx = d.idx; session.remote.lv = parseLevel(d.idx); cam.init = false; showIntro(d.idx); }
+    // a new sea, or this one again: nothing to blend with from before, and the camera starts on the ship
+    if (d.idx !== session.remote.idx || (d.ev || []).some(e => e.e === 'level')) { session.remote.snaps.splice(0, session.remote.snaps.length - 1); session.remote.idx = d.idx; session.remote.lv = parseLevel(d.idx); cam.init = false; showIntro(d.idx); }
     if (d.ev && d.ev.length) handleEvents(d.ev);
     if (d.ph === 'end') { if (d.jl) $('end-log').textContent = d.jl; show('s-end'); } else if (!$('s-end').hidden) hideScreens();
   }

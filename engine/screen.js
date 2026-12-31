@@ -7,6 +7,8 @@ import { TAU } from './math.js';
 // viewW is how much of the world fits across the canvas; a game sets its own. hitStop holds the world still for a blow, kick punches the camera in
 export const screen = { viewW: 640, dpr: 1, scale: 1, cssW: 0, cssH: 0, hitStop: 0, zoom: 1, baseScale: 1, kick: 0 };
 export const canvas = $('c'), ctx = canvas.getContext('2d');
+// a second canvas for the dark. It holds only soft light, so half the resolution does, at a quarter of the work
+export const DARK_RES = .5;
 export const dark = document.createElement('canvas'), dctx = dark.getContext('2d');
 export const cam = { x: 0, y: 0, init: false };
 export const shipScreen = { x: 0, y: 0 };
@@ -27,7 +29,8 @@ export function resize() {
   quality.base = screenDpr * Math.min(1, (TV ? 1280 : 1600) / (Math.max(screen.cssW, screen.cssH * .6) * screenDpr));
   screen.dpr = quality.base * Q_STEPS[quality.level];
   pad.x = screen.cssW / 2; pad.y = screen.cssH * .56; pad.r = Math.round(Math.min(screen.cssW * .33, screen.cssH * .24));
-  canvas.width = dark.width = Math.round(screen.cssW * screen.dpr); canvas.height = dark.height = Math.round(screen.cssH * screen.dpr);
+  canvas.width = Math.round(screen.cssW * screen.dpr); canvas.height = Math.round(screen.cssH * screen.dpr);
+  dark.width = Math.ceil(canvas.width * DARK_RES); dark.height = Math.ceil(canvas.height * DARK_RES);
   screen.baseScale = Math.min(screen.cssW / screen.viewW, screen.cssH / (screen.viewW * 1.3)); screen.scale = screen.baseScale * screen.zoom;
 }
 

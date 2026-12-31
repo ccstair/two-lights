@@ -1,5 +1,4 @@
-/* Lint looks for mistakes, not style: the game's long lines and packed statements are how it is written.
-   What the code already had when lint arrived is in eslint-suppressions.json; anything new fails. */
+/* Lint looks for mistakes, not style: the game's long lines and packed statements are how it is written. */
 const js = require('@eslint/js'), globals = require('globals');
 const mistakes = { ...js.configs.recommended.rules, 'no-empty': ['error', { allowEmptyCatch: true }], 'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }], 'no-var': 'error', eqeqeq: 'error' };
 
@@ -15,6 +14,7 @@ module.exports = [
   // the rules and the content must run without a page: no document, no window
   { files: ['ship/content/**/*.js', 'ship/rules/**/*.js'], languageOptions: { globals: Object.fromEntries(Object.keys(globals.browser).map(g => [g, 'off'])) } },
   ...LAYERS.map(layer),
-  { files: ['acceptance/**/*.js'], languageOptions: { sourceType: 'commonjs', globals: { ...globals.node, window: 'readonly', document: 'readonly', PointerEvent: 'readonly', RTCDataChannel: 'readonly', performance: 'readonly', localStorage: 'readonly' } }, rules: { ...mistakes, 'no-empty-pattern': 'off' } },
+  { files: ['acceptance/**/*.js'], languageOptions: { sourceType: 'commonjs', globals: { ...globals.node, window: 'readonly', document: 'readonly', PointerEvent: 'readonly', MutationObserver: 'readonly', requestAnimationFrame: 'readonly', RTCDataChannel: 'readonly', performance: 'readonly', localStorage: 'readonly' } }, rules: { ...mistakes, 'no-empty-pattern': 'off' } },
+  { files: ['acceptance/**/*.mjs'], languageOptions: { sourceType: 'module', globals: globals.node }, rules: mistakes },
   { files: ['acceptance/same/puppet.js'], languageOptions: { globals: globals.browser } },
 ];

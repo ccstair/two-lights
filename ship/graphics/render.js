@@ -51,7 +51,6 @@ export function render(v, now, dt) {
   const f = { v, lv, s, t, now, dt, P, S, offx, offy, c0, c1, r0, r1, halfW, halfH, rock, seen, hole };   // this frame, for everything that draws in it
 
   drawBanks(f);
-
   drawCurrents(f);
   drawMoss(f);
   drawCages(f);
@@ -77,7 +76,6 @@ export function render(v, now, dt) {
   drawShip(ctx, v, t);
   v.ff.forEach((f, i) => { if (f.st === 1) drawFly(ctx, f, i, t, dt, v); });
   drawSparks(f);
-
   drawDarkness(f);
 
   // screen-space overlays

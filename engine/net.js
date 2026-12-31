@@ -1,6 +1,13 @@
 /* Phone to phone, or phones to a TV, over WebRTC. PeerJS introduces them; nothing passes through a server of ours.
    This knows seats and messages, not what the messages mean: a game sets net.prefix and fills in net.on. */
 
+// A flat battery or a lost signal says no goodbye: the link turns "disconnected", and PeerJS waits for "failed", which can take minutes. A link that has
+// not come back by itself in LOST_MS is closed here, and everyone is told as if the phone had hung up
+const LOST_MS = 2500;
+function closeWhenLost(c) {
+  const pc = c.peerConnection; if (!pc) return; let timer = 0;
+  pc.addEventListener('iceconnectionstatechange', () => { clearTimeout(timer); if (/disconnected|failed/.test(pc.iceConnectionState)) timer = setTimeout(() => { try { c.close(); } catch (e) {} }, LOST_MS); });
+}
 export const net = {
   peer: null, conn: null, conns: [null, null], code: null, role: null, wantReconnect: false, retryT: null,
   prefix: '',   // goes before every code, so games and versions that cannot talk never meet
@@ -26,7 +33,7 @@ export const net = {
   // the TV: up to two phones, each the controller for one player
   attachCtrl(c, i) {
     this.conns[i] = c;
-    c.on('open', () => { if (this.conns[i] !== c) return; this.on.light('ok'); this.on.padJoined(i); });
+    c.on('open', () => { if (this.conns[i] !== c) return; closeWhenLost(c); this.on.light('ok'); this.on.padJoined(i); });
     c.on('data', d => { if (this.conns[i] === c) this.on.message(d, i); });
     const gone = () => { if (this.conns[i] !== c) return; this.conns[i] = null; if (!this.connected) this.on.light('warn'); this.on.padLeft(i); };
     c.on('close', gone); c.on('error', gone);
@@ -51,7 +58,7 @@ export const net = {
   scheduleDial(ms) { clearTimeout(this.retryT); if (this.wantReconnect) this.retryT = setTimeout(() => this.dial(), ms); },
   attach(c) {
     this.conn = c;
-    c.on('open', () => { if (this.conn !== c) return; this.on.light('ok'); this.status('Connected'); this.on.joined(); });
+    c.on('open', () => { if (this.conn !== c) return; closeWhenLost(c); this.on.light('ok'); this.status('Connected'); this.on.joined(); });
     c.on('data', d => { if (this.conn === c) this.on.message(d); });
     c.on('close', () => { if (this.conn !== c) return; this.conn = null; this.on.light('warn'); this.on.left(); if (this.role === 'guest') this.scheduleDial(1200); });
     c.on('error', () => { if (this.conn !== c) return; this.on.light('warn'); if (this.role === 'guest') this.scheduleDial(2000); });

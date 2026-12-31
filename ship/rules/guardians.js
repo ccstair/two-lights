@@ -138,7 +138,7 @@ function motherMind(st, e, go, { dt, ship }) {
   const P2 = e.hp < BOSS_DEF.mother.hp / 2;
   go.tx = go.ty = 0; e.cool -= dt;
   if (e.mode !== 'open' && e.mode !== 'closed') { e.mode = 'closed'; e.cool = 3; }
-  if (e.mode === 'closed') { e.v = Math.max(0, (e.v || 0) - dt * 2); if (e.cool <= 0 && go.d < 900) { e.mode = 'open'; e.cool = P2 ? 5 : 4.2; st.events.push({ e: 'maw', x: e.x, y: e.y }); } }
+  if (e.mode === 'closed') { e.v = Math.max(0, (e.v || 0) - dt * 2); if (e.cool <= 0 && go.d < 900) { e.mode = 'open'; e.cool = P2 ? 5 : 4.2; st.events.push({ e: 'bossmaw', x: e.x, y: e.y }); } }
   else {
     e.v = Math.min(1, (e.v || 0) + dt * 2.5);
     if (Math.random() < dt * (P2 ? 1.1 : .7) && st.enemies.filter(z => z.type === 'mine').length < 10) { const tw = Math.random() < .5, a = tw ? Math.atan2(go.uy, go.ux) + rnd(-.55, .55) : Math.random() * TAU, dd = tw ? clamp(go.d - rnd(70, 150), e.r + 40, 400) : rnd(e.r + 40, 320); const mx = e.x + Math.cos(a) * dd, my = e.y + Math.sin(a) * dd; if (!solidAt(st, mx, my)) spawnEnemy(st, 'mine', mx, my); }

@@ -8,7 +8,6 @@ import { podReach } from './stations.js';
 
 export function flyBullets(st, dt) {
   const { lv } = st;
-  /* bullets */
   for (let i = st.bullets.length - 1; i >= 0; i--) {
     const b = st.bullets[i];
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
@@ -145,7 +144,6 @@ export function flytrapHunts(st, { dt, ship, sgk, sgt, eatable }) {
 }
 
 export function flyBlobs(st, { dt, ship, shielded, sgk, sgt }) {
-  /* enemy blobs */
   for (let i = st.blobs.length - 1; i >= 0; i--) {
     const b = st.blobs[i];
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
