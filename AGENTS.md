@@ -66,4 +66,4 @@ A flaky test is a finding: replay its seed and find the cause. Never add a retry
 
 ## Git
 
-Commit, push or deploy only when asked. Work on a branch: `main` takes only pull requests whose checks pass ([.github/workflows/ci.yml](.github/workflows/ci.yml)), and every merge to it is published to players at once. Commit messages say what changed for the player, as in `Lantern Ship: skip a conversation`.
+Commit, push or deploy only when asked. Work on a branch: `main` takes only pull requests whose checks pass ([.github/workflows/ci.yml](.github/workflows/ci.yml)), and every merge to it is published to players at once. Those checks do not play as iPhone: run `npm test -- --project=iphone` before you ask for a merge. Commit messages say what changed for the player, as in `Lantern Ship: skip a conversation`.
