@@ -12,6 +12,27 @@ test('two phones meet by code and the guest flies the host’s ship', async ({ c
   await guest.push(1, 0, () => host.until((ls, x) => ls.state.ship.x > x + 40, x0));
 });
 
+test('the players swap the helm and the front light, and fly and fire at the same time both ways round', async ({ crew }) => {
+  const { host, guest } = await crew.pair(); await host.calmSea();
+  // both thumbs are down together, and one look at the sea has to find the ship flying that way and a new shot in the water
+  const flyAndFire = async (pilot, gunner, dx) => {
+    const was = await host.sim(ls => ({ x: ls.state.ship.x, id: ls.state.nextId }));
+    await pilot.push(dx, 0, () => gunner.push(0, -1, () => host.until((ls, { x, id, dx }) => {
+      const { ship, bullets } = ls.state; return (ship.x - x) * dx > 40 && ship.vx * dx > 100 && bullets.some(b => b.id >= id);
+    }, { ...was, dx })));
+  };
+  const seesStations = async (p, mine, partner) => { await expect(p.$(`.st[data-st="${mine}"]`)).toHaveClass(/mine/); await expect(p.$(`.st[data-st="${partner}"]`)).toHaveClass(/partner/); };
+
+  await seesStations(host, 0, 1); await seesStations(guest, 1, 0);
+  await flyAndFire(host, guest, 1);
+  // a held station cannot be taken, so the host steps aside to the shield first
+  await host.tap('.st[data-st="3"]'); await expect(guest.$('.st[data-st="3"]')).toHaveClass(/partner/);
+  await guest.tap('.st[data-st="0"]'); await expect(host.$('.st[data-st="0"]')).toHaveClass(/partner/);
+  await host.tap('.st[data-st="1"]');
+  await seesStations(host, 1, 0); await seesStations(guest, 0, 1);
+  await flyAndFire(guest, host, -1);
+});
+
 test('a code nobody is hosting says so', async ({ crew }) => {
   const p = await crew.phone('Guest'); await p.tap('#btn-join'); await p.$('#join-code').fill('ZZZZ'); await p.tap('#btn-join-go');
   await expect(p.$('#join-status')).toContainText('No game with that code yet');
