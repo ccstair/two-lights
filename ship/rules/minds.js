@@ -2,7 +2,7 @@
    A mind is given the sea, the shadow, `go` (where the ship is from here, and where this shadow wants to go) and `near` (what everyone needs to know this step). */
 import { TAU, adiff, dist, lerp, lerpAngle, rnd } from '../../engine/math.js';
 import { ETYPES } from '../content/shadows.js';
-import { CELL } from '../content/tuning.js';
+import { CELL, FIREFLY } from '../content/tuning.js';
 import { bossPhase, hurtShip, lightNear, seek, spawnEnemy } from './combat.js';
 import { GUARDIAN_MINDS, darkMind, guardianAsleep, guardianBlink, guardianHeart, guardianRoar } from './guardians.js';
 import { isSolid, los, rockAdj } from './sea.js';
@@ -50,7 +50,7 @@ function spitterMind(st, e, go, { dt, ship, openSide }) {
 }
 
 function magpieMind(st, e, go, { dt, ship, openSide, followers }) {
-  const carrying = st.ff.some(f => f.st === 2 && f.by === e.id);
+  const carrying = st.ff.some(f => f.status === FIREFLY.STOLEN && f.by === e.id);
   if (e.mode === 'flee') {
     e.fleeT -= dt;
     if (!e.far || dist(e.x, e.y, e.far[0], e.far[1]) < 70) { if (carrying) { e.mode = 'hover'; } else if (e.fleeT <= 0) e.mode = ''; }

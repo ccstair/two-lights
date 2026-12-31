@@ -2,7 +2,7 @@
 import { adiff, clamp, dist, lerp, lerpAngle, norm, rnd } from '../../engine/math.js';
 import { gTier } from '../content/gems.js';
 import { BOSS_DEF, STATIC } from '../content/shadows.js';
-import { BULLET_LIFE, BULLET_SPEED, CUR_SPEED, DASH_SPEED, DASH_T, FIRE_INTERVAL, LANTERN_ARC, LIGHT_MAX, REGEN_EVERY, SHIELD_TURN, SHIP_MAX, SHIP_R, ST_POS, WALL_HURT, ZERO, dashCooldown, helmProfile } from '../content/tuning.js';
+import { BULLET_LIFE, BULLET_SPEED, CUR_SPEED, DASH_SPEED, DASH_T, FIREFLY, FIRE_INTERVAL, LANTERN_ARC, LIGHT_MAX, REGEN_EVERY, SHIELD_TURN, SHIP_MAX, SHIP_R, STATION, ST_POS, WALL_HURT, ZERO, dashCooldown, helmProfile } from '../content/tuning.js';
 import { damageEnemy, hurtShip, igniteNear, riseBoss } from './combat.js';
 import { collide, curAt, solidAt } from './sea.js';
 import { say } from './story.js';
@@ -12,17 +12,17 @@ export function crewWork(st, inputs, dt) {
   let helmHeld = false;
   st.crew.forEach((cm, i) => {
     cm.travel = Math.max(0, cm.travel - dt);
-    if (cm.st < 0 || cm.travel > 0) return;
+    if (cm.station < 0 || cm.travel > 0) return;
     const inp = inputs[i] || ZERO, mag = Math.min(1, Math.hypot(inp.x, inp.y));
-    if (cm.st === 0) { if (steerHelm(st, inp, mag, dt)) helmHeld = true; }
-    else if (cm.st === 1 || cm.st === 2) workLight(st, cm.st, inp, mag, dt);
-    else if (cm.st === 3 && mag > .15) turnShield(st.ship, inp, dt);
+    if (cm.station === STATION.HELM) { if (steerHelm(st, inp, mag, dt)) helmHeld = true; }
+    else if (cm.station === STATION.FRONT_LIGHT || cm.station === STATION.BACK_LIGHT) workLight(st, cm.station, inp, mag, dt);
+    else if (cm.station === STATION.SHIELD && mag > .15) turnShield(st.ship, inp, dt);
   });
   return helmHeld;
 }
 
 function steerHelm(st, inp, mag, dt) {
-  const { ship } = st, hg = st.gems[0], held = mag > .02;
+  const { ship } = st, hg = st.gems[STATION.HELM], held = mag > .02;
   if (held && ship.dash <= 0) {
     const P = helmProfile(hg), want = mag * (SHIP_MAX * P.top), m0 = Math.hypot(inp.x, inp.y), k = Math.min(1, dt * P.resp);
     ship.vx = lerp(ship.vx, inp.x / m0 * want, k); ship.vy = lerp(ship.vy, inp.y / m0 * want, k);
@@ -35,7 +35,7 @@ function steerHelm(st, inp, mag, dt) {
 // the dash: asked for with a tap of its own, in the direction of the push (or dead ahead with the stick at rest). Never by reaching
 function startDash(st, inp, mag) {
   const { ship } = st, m0 = Math.hypot(inp.x, inp.y), ux = mag > .2 ? inp.x / m0 : Math.cos(ship.a), uy = mag > .2 ? inp.y / m0 : Math.sin(ship.a);
-  ship.dash = DASH_T; ship.dashCool = dashCooldown(st.gems[0]); ship.vx = ux * DASH_SPEED; ship.vy = uy * DASH_SPEED; ship.inv = Math.max(ship.inv, DASH_T + .1);
+  ship.dash = DASH_T; ship.dashCool = dashCooldown(st.gems[STATION.HELM]); ship.vx = ux * DASH_SPEED; ship.vy = uy * DASH_SPEED; ship.inv = Math.max(ship.inv, DASH_T + .1);
   st.stats.dashes++; st.events.push({ e: 'dash', x: ship.x, y: ship.y });
 }
 
@@ -47,7 +47,7 @@ function turnShield(ship, inp, dt) {
 function workLight(st, s, inp, mag, dt) {
   if (!(mag > .15 || inp.h)) return;
   const { ship } = st, L = ship.lan[s - 1];
-  L.a = lerpAngle(L.a, withinArc(mag > .15 ? Math.atan2(inp.y, inp.x) : L.a, s === 1 ? ship.a : ship.a + Math.PI), Math.min(1, dt * 14));
+  L.a = lerpAngle(L.a, withinArc(mag > .15 ? Math.atan2(inp.y, inp.x) : L.a, s === STATION.FRONT_LIGHT ? ship.a : ship.a + Math.PI), Math.min(1, dt * 14));
   L.cool -= dt;
   if (L.cool <= 0) { const g = st.gems[s]; L.cool = fireInterval(g ? g.k : ''); fireLight(st, s); }
 }
@@ -77,7 +77,7 @@ function fireLight(st, s) {
 export function moveShip(st, dt, helmHeld) {
   const { ship } = st;
   ship.dash = Math.max(0, ship.dash - dt); ship.dashCool = Math.max(0, ship.dashCool - dt);
-  const sp = easeSpeed(ship, helmProfile(st.gems[0]), dt, helmHeld);
+  const sp = easeSpeed(ship, helmProfile(st.gems[STATION.HELM]), dt, helmHeld);
   leaveWake(st, sp, dt);
   if (ship.dash > 0) burnThrough(st, dt);
   ship.x += ship.vx * dt; ship.y += ship.vy * dt;
@@ -99,7 +99,7 @@ function dropChunk(st, chunk) { st.chunks.push({ id: st.nextId++, ...chunk }); i
 
 // what the helm's gem leaves behind a moving ship: flint, burrs or dew
 function leaveWake(st, sp, dt) {
-  const { ship } = st, hg = st.gems[0], hT = gTier(hg), hk = hg ? hg.k : '';
+  const { ship } = st, hg = st.gems[STATION.HELM], hT = gTier(hg), hk = hg ? hg.k : '';
   if ((hk === 'metal' || hk === 'caltrops') && sp > 60) {
     ship.chaffT -= dt;
     if (ship.chaffT <= 0) {
@@ -115,7 +115,7 @@ function leaveWake(st, sp, dt) {
 
 // a dash burns what it passes; a Comet's leaves hot stones too
 function burnThrough(st, dt) {
-  const { ship } = st, hg = st.gems[0], hT = gTier(hg), hk = hg ? hg.k : '', phoenix = hk === 'phoenix', dmg = (1.5 + .5 * (hg ? hT : 1)) * (phoenix ? 1.7 : 1) * dt / DASH_T;
+  const { ship } = st, hg = st.gems[STATION.HELM], hT = gTier(hg), hk = hg ? hg.k : '', phoenix = hk === 'phoenix', dmg = (1.5 + .5 * (hg ? hT : 1)) * (phoenix ? 1.7 : 1) * dt / DASH_T;
   st.enemies.forEach(e => {
     if (e.type === 'boss' || dist(e.x, e.y, ship.x, ship.y) >= SHIP_R + e.r + (phoenix ? 26 : 14)) return;
     const was = e.hp > 0; damageEnemy(st, e, dmg); e.burn = Math.max(e.burn, 1.5);
@@ -166,7 +166,7 @@ export function goDark(st, { ship }) {
     if (inRing) { const A = st.arena, ok = !solidAt(st, A.ex, A.ey); ship.x = ok ? A.ex : A.x; ship.y = ok ? A.ey : A.y; } else { ship.x = st.cp.x; ship.y = st.cp.y; }
     ship.vx = ship.vy = 0; ship.light = LIGHT_MAX; ship.inv = 2.5; ship.regen = 0;
     st.blobs.length = 0; st.bullets.length = 0; st.queue.length = 0; st.chunks.length = 0; st.slime.length = 0; st.webs.length = 0; st.torches.length = 0; ship.drone = null; ship.mass = 0; ship.dash = 0;
-    st.enemies = st.enemies.filter(e => STATIC[e.type] || (e.type === 'magpie' && st.ff.some(f => f.st === 2 && f.by === e.id)));
+    st.enemies = st.enemies.filter(e => STATIC[e.type] || (e.type === 'magpie' && st.ff.some(f => f.status === FIREFLY.STOLEN && f.by === e.id)));
     st.enemies.forEach(e => { if (STATIC[e.type]) { e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; e.tx = undefined; if (e.type === 'lurker') { e.mode = 'hide'; e.cool = 3; } if (e.type === 'carapace' || e.type === 'brood') { e.mode = 'sleep'; e.crack = 0; } if (e.type === 'siphon') { e.mode = 'closed'; e.cool = 5; e.mawOpen = 0; } if (e.type === 'boss') { e.mode = ''; e.exposed = 0; if (e.variant === 'mother') e.mawOpen = 5; else if (e.variant === 'king') e.chargesAgain = true; else e.chargeT = 5; } } });
     st.ambientT = 10;
     if (inRing) { st.enemies = st.enemies.filter(e => e.type !== 'boss'); riseBoss(st); }   // the scenario is strung again: the guardian back in the nest, whole, the ring open

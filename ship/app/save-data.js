@@ -1,12 +1,12 @@
 /* What a save holds, and how one reads in a list. Needs no page, so it is tested on its own. */
 import { LEVELS } from '../content/levels.js';
-import { LAYOUT } from '../content/tuning.js';
+import { FIREFLY, LAYOUT } from '../content/tuning.js';
 import { logLine } from '../rules/log.js';
 
 const bits = list => list.map(b => b ? 1 : 0);
 
 export function saveData(st, fog, when) {
-  return { idx: st.idx, lay: LAYOUT, gems: st.gems, hold: st.hold, log: st.log, cps: bits(st.cps), ff: st.ff.map(f => f.st === 1 ? 1 : 0), waves: bits(st.waves), beacon: st.beacon, latch: st.latch, doorOpen: st.doorOpen, gemTaken: bits(st.gemTaken), cages: st.cages.map(c => c.open ? 1 : 0), fog, when };
+  return { idx: st.idx, lay: LAYOUT, gems: st.gems, hold: st.hold, log: st.log, cps: bits(st.cps), ff: st.ff.map(f => f.status === FIREFLY.ABOARD ? 1 : 0), waves: bits(st.waves), beacon: st.beacon, latch: st.latch, doorOpen: st.doorOpen, gemTaken: bits(st.gemTaken), cages: st.cages.map(c => c.open ? 1 : 0), fog, when };
 }
 
 // a save as text turned back into one, or null if it is not one this version can play

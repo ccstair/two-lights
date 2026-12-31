@@ -44,7 +44,7 @@ module.exports = function puppet() {
   Object.defineProperty(window, 'Peer', { set() {}, get: () => function () { peer = Object.assign(listeners(), { open: true, destroyed: false, disconnected: false, connect() { peer.last = connection(); window.setTimeout(() => peer.last.fire('open'), 5); return peer.last; }, destroy() { this.destroyed = true; }, reconnect() {}, call: () => null }); const p = peer; window.setTimeout(() => p.fire('open'), 5); return peer; } });
 
   /* the state, by the names it had before: a new name for the same thing is not a difference. Renamed something in the state? Add it here */
-  const OLD_NAMES = { modeT: 'lungeT', swallowed: 'eng', swallowAngle: 'engA' }, WAS_V = ['mawOpen', 'bloomR', 'crawlT', 'chargeT', 'chargesAgain'];
+  const OLD_NAMES = { modeT: 'lungeT', swallowed: 'eng', swallowAngle: 'engA', station: 'st', status: 'st' }, WAS_V = ['mawOpen', 'bloomR', 'crawlT', 'chargeT', 'chargesAgain'];
   const byOldNames = (key, x) => {
     if (key === 'lv') return undefined; if (!x || typeof x !== 'object' || Array.isArray(x)) return x;
     const old = {}; for (const k of Object.keys(x)) if (!WAS_V.includes(k)) old[OLD_NAMES[k] || k] = x[k];

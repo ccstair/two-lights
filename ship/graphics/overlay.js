@@ -7,7 +7,7 @@ import { STICK_R, steering, stickKnob, touch } from '../../engine/stick.js';
 import { GEMS } from '../content/gems.js';
 import { LEVELS } from '../content/levels.js';
 import { BOSS_DEF } from '../content/shadows.js';
-import { SHIELD_R, dashCooldown } from '../content/tuning.js';
+import { FIREFLY, SHIELD_R, STATION, dashCooldown } from '../content/tuning.js';
 import { fmtT } from '../rules/log.js';
 import { BRASS, SERIF, plaque, rule } from './brushes.js';
 import { burner } from './ship.js';
@@ -97,7 +97,7 @@ export function drawTally({ v, P }) {
     ctx.font = `italic ${Math.round(14 * UI)}px ${SERIF}`; ctx.fillStyle = 'rgba(241,230,207,.75)'; ctx.fillText(LEVELS[v.idx].name + ' is behind you', screen.cssW / 2, top + 28 * UI);
     rule(ctx, screen.cssW / 2, top + 47 * UI, 150 * UI, a);
     if (S) {
-      const got = v.ff.filter(f => f.st === 1).length;
+      const got = v.ff.filter(f => f.status === FIREFLY.ABOARD).length;
       const rows = [['Time at sea', fmtT(S.time)], ['Fireflies', `${got} of ${v.ff.length}`], ['Lights lost', String(S.hurt)], ['Went dark', S.dark ? `${S.dark} time${S.dark === 1 ? '' : 's'}` : 'never'], ['Station swaps', String(S.swaps)], ['Shadows put out', String(S.kills)]];
       const w = Math.min(320 * UI, screen.cssW - 48), x0 = screen.cssW / 2 - w / 2, x1 = screen.cssW / 2 + w / 2;
       rows.forEach(([k, val], i) => {
@@ -118,20 +118,20 @@ export function drawTally({ v, P }) {
 
 export function drawStick({ v, s, t }) {
   {
-    const col = device.me ? '95,227,217' : '255,179,71', myC = v.crew[device.me], st = myC ? myC.st : -1, inp = steering.push;
-    const hg = v.gems && v.gems[0], dasher = st === 0 && hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix');
+    const col = device.me ? '95,227,217' : '255,179,71', me = v.crew[device.me], station = me ? me.station : -1, inp = steering.push;
+    const hg = v.gems && v.gems[STATION.HELM], dasher = station === STATION.HELM && hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix');
     if (touch.active && steering.mode === 'stick') {
       ctx.strokeStyle = `rgba(${col},.28)`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(touch.ax, touch.ay, STICK_R, 0, TAU); ctx.stroke();
       ctx.fillStyle = `rgba(${col},.1)`; ctx.fill();
       { const [kx, ky] = stickKnob(); ctx.fillStyle = `rgba(${col},.55)`; ctx.beginPath(); ctx.arc(kx, ky, 20, 0, TAU); ctx.fill(); }
     } else if (touch.active) {
       ctx.strokeStyle = `rgba(${col},0.35)`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 7]); ctx.beginPath(); ctx.moveTo(shipScreen.x, shipScreen.y); ctx.lineTo(touch.x, touch.y); ctx.stroke(); ctx.setLineDash([]);
-      ctx.strokeStyle = `rgba(${col},0.9)`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(touch.x, touch.y, st === 0 ? 14 : 10, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = `rgba(${col},0.9)`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(touch.x, touch.y, station === STATION.HELM ? 14 : 10, 0, TAU); ctx.stroke();
     }
     const m = inp ? Math.hypot(inp.x, inp.y) : 0;
-    if (m > .12 && st >= 0 && myC.travel <= 0 && device.mode !== 'tv') {
+    if (m > .12 && station >= 0 && me.travel <= 0 && device.mode !== 'tv') {
       // a chevron out from the ship in the direction pushed, longer for harder
-      const a = Math.atan2(inp.y, inp.x), R0 = (st === 3 ? SHIELD_R + 22 : 62) * screen.scale, R1 = R0 + (8 + 16 * m) * screen.scale;
+      const a = Math.atan2(inp.y, inp.x), R0 = (station === STATION.SHIELD ? SHIELD_R + 22 : 62) * screen.scale, R1 = R0 + (8 + 16 * m) * screen.scale;
       ctx.save(); ctx.translate(shipScreen.x, shipScreen.y); ctx.rotate(a); ctx.strokeStyle = `rgba(${col},.75)`; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(R0, -7); ctx.lineTo(R1, 0); ctx.lineTo(R0, 7); ctx.stroke(); ctx.restore();
     }

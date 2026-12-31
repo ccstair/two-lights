@@ -3,7 +3,7 @@ import { TV } from '../../engine/device.js';
 import { TAU, dist } from '../../engine/math.js';
 
 import { GEMS } from '../content/gems.js';
-import { CELL, DOOR_CH, DOOR_GROUPS } from '../content/tuning.js';
+import { CELL, DOOR_CH, DOOR_GROUPS, FIREFLY } from '../content/tuning.js';
 import { $ } from '../../engine/dom.js';
 
 export const mini = $('mini'), mctx = mini.getContext('2d');
@@ -62,7 +62,7 @@ export function drawMini(v) {
   const g = mctx; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, mini.width, mini.height); g.drawImage(miniStatic, 0, 0);
   g.globalCompositeOperation = 'destination-in'; g.filter = 'blur(2px)'; g.drawImage(fog.mask, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'source-over'; g.setTransform(2, 0, 0, 2, 0, 0);
   const dot = (x, y, col, rad) => { if (!fogSeenAt(x, y)) return; g.fillStyle = col; g.beginPath(); g.arc(x / CELL * px, y / CELL * px, rad, 0, TAU); g.fill(); };
-  v.ff.forEach(f => { if (f.st !== 1) dot(f.x, f.y, f.heart ? '#ffffff' : '#d8ff7a', f.heart ? 1.8 : 1.3); });
+  v.ff.forEach(f => { if (f.status !== FIREFLY.ABOARD) dot(f.x, f.y, f.heart ? '#ffffff' : '#d8ff7a', f.heart ? 1.8 : 1.3); });
   lv.beacons.forEach((b, i) => dot(b.x, b.y, v.beacon[i] >= 1 ? '#ffd27a' : '#8a6cff', 1.6));
   lv.gems.forEach((gm, i) => { if (!v.gemTaken || !v.gemTaken[i]) dot(gm.x, gm.y, GEMS[gm.k].col, 1.6); });
   lv.checkpoints.forEach((c, i) => dot(c.x, c.y, v.cps[i] ? '#8ad7ff' : '#4a6090', 1.3));

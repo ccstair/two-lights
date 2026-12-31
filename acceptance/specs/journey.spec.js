@@ -15,9 +15,9 @@ for (let i = 0; i < SEAS.length; i++) test(`sea ${i + 1}, ${SEAS[i]}, ${i < 4 ? 
   await host.page.evaluate(() => { setInterval(() => { window.__ls.talkSkip(); for (const [s, b] of [['s-cut', 'btn-cut-skip'], ['s-refit', 'btn-refit-done']]) if (!document.getElementById(s).hidden) document.getElementById(b).click(); }, 200); });
   await host.until((ls, n) => ls.state.idx === n && ls.state.introT <= 0, i);
   await expect(guest.$('#hud-level')).toHaveText(`${i + 1} · ${SEAS[i]}`);
-  await host.sim(ls => { const s = ls.state; s.ship.inv = 1e6; s.cages.forEach((c, k) => { c.open = true; const f = s.ff.find(z => z.cage === k); if (f && f.st === 3) f.st = 0; }); });
+  await host.sim(ls => { const s = ls.state; s.ship.inv = 1e6; s.cages.forEach((c, k) => { c.open = true; const f = s.ff.find(z => z.cage === k); if (f && f.status === 3) f.status = 0; }); });
   // every firefly, one after another
-  await host.until(ls => { const s = ls.state, f = s.ff.find(z => z.st !== 1); if (!f) return true; s.ship.x = f.x; s.ship.y = f.y; s.ship.vx = s.ship.vy = 0; return false; }, null, 60_000);
+  await host.until(ls => { const s = ls.state, f = s.ff.find(z => z.status !== 1); if (!f) return true; s.ship.x = f.x; s.ship.y = f.y; s.ship.vx = s.ship.vy = 0; return false; }, null, 60_000);
   // the guardian rises; into its ring; the roots close
   await host.until(ls => ls.state.bossSpawned && ls.state.arena);
   await host.until(ls => { const s = ls.state; if (s.arenaClosed) return true; s.ship.x = s.arena.x; s.ship.y = s.arena.y + 300; return false; });

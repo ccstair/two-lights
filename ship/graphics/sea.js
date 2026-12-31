@@ -1,7 +1,7 @@
 /* What floats in the sea: fireflies, moss, cages, doors, beacons, crystals, slime, webs, and the dark itself. */
 import { TAU, clamp, dist, hash, lerp, lerpAngle } from '../../engine/math.js';
 import { DARK_RES, ctx, dark, dctx, glow, particles, quality, rings } from '../../engine/screen.js';
-import { CELL } from '../content/tuning.js';
+import { CELL, FIREFLY } from '../content/tuning.js';
 import { blobPath, drawGem } from './brushes.js';
 
 /* the fireflies: little beetles with a lit tail and a blur of wings. One that is waiting hovers about its spot in a lazy figure of eight with quick
@@ -10,14 +10,14 @@ import { blobPath, drawGem } from './brushes.js';
 export const flies = [];
 
 export function drawFly(g, f, i, t, dt, v) {
-  const p = i * 2.399, heart = !!(v.lv.fireflies[i] && v.lv.fireflies[i].heart), aboard = f.st === 1;
+  const p = i * 2.399, heart = !!(v.lv.fireflies[i] && v.lv.fireflies[i].heart), aboard = f.status === FIREFLY.ABOARD;
   let x = f.x, y = f.y, near = 0;
-  if (f.st === 0) {
+  if (f.status === FIREFLY.LOOSE) {
     const dx = v.ship.x - f.x, dy = v.ship.y - f.y, d = Math.hypot(dx, dy) || 1, dart = Math.pow(Math.max(0, Math.sin(t * .7 + p * 3)), 8);
     near = clamp(1 - (d - 110) / 200, 0, 1);
     x += Math.sin(t * .9 + p) * 11 + Math.sin(t * 2.7 + p * 2) * 4 + Math.cos(t * 6 + p) * 8 * dart + dx / d * 13 * near;
     y += Math.sin(t * 1.8 + p * 2) * 6 + Math.cos(t * 2.1 + p) * 3 + Math.sin(t * 6 + p) * 8 * dart + dy / d * 13 * near;
-  } else if (f.st === 3) { x += Math.cos(t * 5 + p) * 5; y += Math.sin(t * 6.5 + p) * 4; }
+  } else if (f.status === FIREFLY.CAGED) { x += Math.cos(t * 5 + p) * 5; y += Math.sin(t * 6.5 + p) * 4; }
   let fx = flies[i];
   if (!fx || Math.hypot(x - fx.x, y - fx.y) > 240) fx = flies[i] = { x, y, a: -Math.PI / 2, sp: 0, tt: 0, tr: [x, y, x, y, x, y] };
   const step = Math.max(dt, .004), vx = (x - fx.x) / step, vy = (y - fx.y) / step, sp = Math.hypot(vx, vy);
@@ -26,8 +26,8 @@ export function drawFly(g, f, i, t, dt, v) {
   fx.tt += dt; if (fx.tt > .04) { fx.tt = 0; fx.tr.unshift(fx.x, fx.y); fx.tr.length = 6; }
   fx.x = x; fx.y = y;
   // the flash: a slow swell and a quick fade, each to its own beat; never quite out, so one can always be found
-  const fl = Math.pow(.5 + .5 * Math.sin(t * (f.st === 2 ? 11 : f.st === 3 ? 2.4 : 1.7 + near * 2.2) + p * 1.9), 3);
-  const b = (f.st === 3 ? .55 : 1) * (heart ? .78 + .22 * fl : .5 + .5 * fl), big = aboard ? 1.1 : heart ? 2.1 : 1.7, rgb = heart ? '255,226,150' : '216,255,122';
+  const fl = Math.pow(.5 + .5 * Math.sin(t * (f.status === FIREFLY.STOLEN ? 11 : f.status === FIREFLY.CAGED ? 2.4 : 1.7 + near * 2.2) + p * 1.9), 3);
+  const b = (f.status === FIREFLY.CAGED ? .55 : 1) * (heart ? .78 + .22 * fl : .5 + .5 * fl), big = aboard ? 1.1 : heart ? 2.1 : 1.7, rgb = heart ? '255,226,150' : '216,255,122';
   const ca = Math.cos(fx.a), sa = Math.sin(fx.a), tx = x - ca * 2.6 * big, ty = y - sa * 2.6 * big;
   g.globalCompositeOperation = 'lighter';
   if (fx.sp > 45 && quality.level < 2) {   // a thread of light behind one that is moving
@@ -251,7 +251,7 @@ export function drawDarkness({ v, lv, s, P, S, offx, offy, hole }) {
   lv.moss.forEach((m, i) => { if (v.moss && v.moss[i]) hole(m.x, m.y, 100, .8); });
   v.enemies.forEach(e => { if (e.mode === 'heart') hole(e.x, e.y, 380, .9); if ((e.type === 'siphon' || e.variant === 'mother') && e.mawOpen > .3) hole(e.x, e.y, 200 * e.mawOpen, .8); if (e.type === 'spore') hole(e.x, e.y, 80, .7); });
   hole(lv.nestC.x, lv.nestC.y, v.nestOpen ? 300 : 170, .9);
-  v.ff.forEach(f => { if (f.st !== 1) hole(f.x, f.y, 70, .8); });
+  v.ff.forEach(f => { if (f.status !== FIREFLY.ABOARD) hole(f.x, f.y, 70, .8); });
   v.bullets.forEach(b => hole(b.x, b.y, (b.k === 'ember' || b.k === 'flak') ? 90 : b.k === 'flare' ? 120 : 40, .8));
   (v.torches || []).forEach(z => hole(z.x, z.y, 240, .85));
   v.enemies.forEach(e => { if (e.flare > 0) hole(e.x, e.y, 240, .85); });

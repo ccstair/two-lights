@@ -3,7 +3,7 @@ import { device } from '../../engine/device.js';
 import { TAU, clamp, lerp } from '../../engine/math.js';
 import { ctx, glow } from '../../engine/screen.js';
 import { GEMS, gTier } from '../content/gems.js';
-import { CREW_COLORS, LANTERN_ARC, SHIELD_ARC, SHIELD_R, SHIP_MAX, ST_POS, WALK_T } from '../content/tuning.js';
+import { CREW_COLORS, LANTERN_ARC, SHIELD_ARC, SHIELD_R, SHIP_MAX, STATION, ST_POS, WALK_T } from '../content/tuning.js';
 import { blobPath } from './brushes.js';
 import { eyes } from './shadows.js';
 
@@ -19,9 +19,9 @@ export function drawShip(g, v, t) {
   if (s.inv > 0 && Math.floor(t * 12) % 2 === 0) g.globalAlpha = .55;
   // the burner: a pilot flame at rest, a long tongue of fire under way, a blaze on a dash, in the helm gem's colour
   {
-    const hg = v.gems && v.gems[0], G = hg ? GEMS[hg.k] : null, rgb = G ? G.rgb : '255,180,90', core = G ? G.col : '#ffe6a8';
+    const hg = v.gems && v.gems[STATION.HELM], G = hg ? GEMS[hg.k] : null, rgb = G ? G.rgb : '255,180,90', core = G ? G.col : '#ffe6a8';
     const spd = Math.hypot(s.vx, s.vy), thr = clamp(spd / SHIP_MAX, 0, 1.3), dash = s.dash > 0;
-    const prime = v.crew[device.me] && v.crew[device.me].st === 0 ? burner.prime : 0;
+    const prime = v.crew[device.me] && v.crew[device.me].station === STATION.HELM ? burner.prime : 0;
     const flick = .8 + .2 * Math.sin(t * 43) * Math.sin(t * 29 + 1.7) + .25 * prime * Math.sin(t * 90), L = (15 + 30 * thr + (dash ? 26 : 0) + 22 * prime) * flick, Wd = 8 + 4 * thr + (dash ? 3 : 0) + 3 * prime;
     g.globalCompositeOperation = 'lighter'; glow(g, -43 - L * .35, 0, 20 + L * .7, rgb, .4 + .35 * thr + (dash ? .3 : 0)); g.globalCompositeOperation = 'source-over';
     const tongue = (len, wd, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(-38, -wd); g.quadraticCurveTo(-42 - len * .45, -wd * .9, -42 - len, 0); g.quadraticCurveTo(-42 - len * .45, wd * .9, -38, wd); g.closePath(); g.fill(); };
@@ -51,8 +51,8 @@ export function drawShip(g, v, t) {
   // crew: who is where
   const at = [];
   v.crew.forEach((cm, i) => {
-    if (cm.st < 0) return;
-    let [x, y] = ST_POS[cm.st], sq = 0, walkA = 0;
+    if (cm.station < 0) return;
+    let [x, y] = ST_POS[cm.station], sq = 0, walkA = 0;
     if (cm.travel > 0 && cm.from >= 0 && cm.from !== undefined) {
       // scurry through the hull: a curve past the lantern, a bob in the step, faint ghosts behind
       const [fx, fy] = ST_POS[cm.from], tx = x, ty = y, u0 = clamp(1 - cm.travel / WALK_T, 0, 1);
@@ -62,10 +62,10 @@ export function drawShip(g, v, t) {
       sq = Math.sin(u0 * Math.PI * 5); y += sq * 1.4;
       // where they are headed
       g.strokeStyle = `rgba(255,255,255,${.35 + .35 * Math.sin(t * 14)})`; g.lineWidth = 1.5; g.beginPath(); g.arc(tx, ty, 12 + 2 * Math.sin(t * 14), 0, TAU); g.stroke();
-    } else at[cm.st] = i;
+    } else at[cm.station] = i;
     // a little bird head in the crew colour. The beak points where their station is aimed: ahead at the helm, along the beam at a light, where the shield faces; or the way they are walking
     const walking = cm.travel > 0 && cm.from >= 0 && cm.from !== undefined;
-    const ba = walking ? walkA : cm.st === 0 ? 0 : cm.st === 3 ? s.shieldA - s.a : v.ship.lan[cm.st - 1] - s.a;
+    const ba = walking ? walkA : cm.station === STATION.HELM ? 0 : cm.station === STATION.SHIELD ? s.shieldA - s.a : v.ship.lan[cm.station - 1] - s.a;
     const hr = 7.5 * (1 - .1 * Math.abs(sq));
     g.save(); g.translate(x, y); g.rotate(ba);
     g.fillStyle = CREW_COLORS[i]; g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 1.5;
@@ -87,8 +87,8 @@ export function drawShip(g, v, t) {
 export function drawLightArcs({ v, s }) {
   // lantern arc hints
   v.crew.forEach((cm, i) => {
-    if ((cm.st === 1 || cm.st === 2) && cm.travel <= 0) {
-      const centre = cm.st === 1 ? s.a : s.a + Math.PI;
+    if ((cm.station === STATION.FRONT_LIGHT || cm.station === STATION.BACK_LIGHT) && cm.travel <= 0) {
+      const centre = cm.station === STATION.FRONT_LIGHT ? s.a : s.a + Math.PI;
       ctx.fillStyle = i ? 'rgba(95,227,217,0.045)' : 'rgba(255,179,71,0.045)';
       ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.arc(s.x, s.y, 150, centre - LANTERN_ARC / 2, centre + LANTERN_ARC / 2); ctx.closePath(); ctx.fill();
     }
@@ -125,7 +125,7 @@ export function drawBramble({ s, t }) {
 
 export function drawShield({ v, s, t }) {
   {
-    const manned = v.crew.some(cm => cm.st === 3 && cm.travel <= 0), gm = v.gems && v.gems[3], gk = gm ? gm.k : '', arc = s.arc || SHIELD_ARC;
+    const manned = v.crew.some(cm => cm.station === STATION.SHIELD && cm.travel <= 0), gm = v.gems && v.gems[STATION.SHIELD], gk = gm ? gm.k : '', arc = s.arc || SHIELD_ARC;
     const k = gk === 'gut' ? 'mire' : gk === 'forge' ? 'metal' : gk === 'barnacle' ? '' : gk, hot = gk === 'gut' || gk === 'forge', gtier = gTier(gm);
     const a0 = s.shieldA - arc / 2, a1 = s.shieldA + arc / 2;
     if (k === 'mire') {

@@ -2,7 +2,7 @@
 import { TV, device } from '../../engine/device.js';
 import { clamp, dist, lerp } from '../../engine/math.js';
 import { cam, canvas, ctx, dctx, glow, screen, shipScreen } from '../../engine/screen.js';
-import { CELL, SHIP_MAX } from '../content/tuning.js';
+import { CELL, FIREFLY, SHIP_MAX } from '../content/tuning.js';
 import { palFor } from './brushes.js';
 import { renderCtrl } from './controller.js';
 import { drawCanopy, drawForest } from './forest.js';
@@ -60,7 +60,7 @@ export function render(v, now, dt) {
   drawNest(f);
   drawCrystals(f);
   // idle / stolen fireflies
-  v.ff.forEach((f, i) => { if (f.st !== 1 && seen(f.x, f.y, 60)) drawFly(ctx, f, i, t, dt, v); });
+  v.ff.forEach((f, i) => { if (f.status !== FIREFLY.ABOARD && seen(f.x, f.y, 60)) drawFly(ctx, f, i, t, dt, v); });
   drawLightArcs(f);
   drawSlime(f);
   drawWebs(f);
@@ -74,7 +74,7 @@ export function render(v, now, dt) {
   drawBramble(f);
   drawShield(f);
   drawShip(ctx, v, t);
-  v.ff.forEach((f, i) => { if (f.st === 1) drawFly(ctx, f, i, t, dt, v); });
+  v.ff.forEach((f, i) => { if (f.status === FIREFLY.ABOARD) drawFly(ctx, f, i, t, dt, v); });
   drawSparks(f);
   drawDarkness(f);
 

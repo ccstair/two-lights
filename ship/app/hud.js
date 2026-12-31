@@ -3,7 +3,7 @@ import { device } from '../../engine/device.js';
 import { $ } from '../../engine/dom.js';
 import { voice } from '../../engine/voice.js';
 import { GEMS } from '../content/gems.js';
-import { CREW_COLORS, LIGHT_MAX } from '../content/tuning.js';
+import { CREW_COLORS, FIREFLY, LIGHT_MAX } from '../content/tuning.js';
 import { audio } from './audio.js';
 import { jettison, renderRefit } from './refit.js';
 import { session } from './session.js';
@@ -14,8 +14,8 @@ export function applyCrewColors() { document.documentElement.style.setProperty('
 
 export function updateHud(v) {
   if (!v || !v.lv) return;
-  const got = v.ff.filter(f => f.st === 1).length;
-  const key = `${v.idx}|${got}|${v.ff.length}|${v.ship.light}|${v.crew.map(c => c.st + ':' + (c.travel > 0 ? 1 : 0)).join(',')}|${(v.hold || []).join(',')}|${(v.gems || []).map(g => g ? g.k + g.tier + (g.mix ? JSON.stringify(g.mix) : '') : '-').join(',')}|${session.armed}|${$('s-refit').hidden ? 0 : 1}`;
+  const got = v.ff.filter(f => f.status === FIREFLY.ABOARD).length;
+  const key = `${v.idx}|${got}|${v.ff.length}|${v.ship.light}|${v.crew.map(c => c.station + ':' + (c.travel > 0 ? 1 : 0)).join(',')}|${(v.hold || []).join(',')}|${(v.gems || []).map(g => g ? g.k + g.tier + (g.mix ? JSON.stringify(g.mix) : '') : '-').join(',')}|${session.armed}|${$('s-refit').hidden ? 0 : 1}`;
   if (key === session.hudCache) return; session.hudCache = key;
   renderRefit(v);
   if (session.armed && !(v.hold || []).includes(session.armed)) session.armed = null;
@@ -37,10 +37,10 @@ export function updateHud(v) {
   const pips = $('pips'); if (pips.children.length !== LIGHT_MAX) { pips.innerHTML = ''; for (let i = 0; i < LIGHT_MAX; i++) { const d = document.createElement('span'); d.className = 'pip'; pips.appendChild(d); } }
   [...pips.children].forEach((p, i) => p.classList.toggle('on', i < v.ship.light));
   document.querySelectorAll('.st').forEach(b => {
-    const st = +b.dataset.st; const mine = v.crew[device.me] && v.crew[device.me].st === st, partner = v.crew[1 - device.me] && v.crew[1 - device.me].st === st;
+    const station = +b.dataset.st; const mine = v.crew[device.me] && v.crew[device.me].station === station, partner = v.crew[1 - device.me] && v.crew[1 - device.me].station === station;
     b.classList.toggle('mine', mine); b.classList.toggle('partner', partner); b.classList.toggle('travel', mine && v.crew[device.me].travel > 0);
     b.classList.toggle('fit', !!session.armed);
-    const gm = v.gems && v.gems[st], dot = b.querySelector('.gemdot');
+    const gm = v.gems && v.gems[station], dot = b.querySelector('.gemdot');
     if (dot) { dot.classList.toggle('on', !!gm); if (gm) { dot.style.setProperty('--g', GEMS[gm.k].col); dot.dataset.t = gm.mix ? GEMS[gm.k].name + (gm.tier > 2 ? ' II' : '') : gm.tier > 1 ? '×' + gm.tier : ''; } }
   });
 }

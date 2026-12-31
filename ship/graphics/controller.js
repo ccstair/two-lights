@@ -5,7 +5,7 @@ import { ctx, glow, pad, screen } from '../../engine/screen.js';
 import { STICK_R, stickKnob, touch } from '../../engine/stick.js';
 import { GEMS } from '../content/gems.js';
 import { BOSS_DEF } from '../content/shadows.js';
-import { CREW_COLORS, SHIP_MAX, STATIONS, dashCooldown } from '../content/tuning.js';
+import { CREW_COLORS, FIREFLY, SHIP_MAX, STATION, STATIONS, dashCooldown } from '../content/tuning.js';
 import { BRASS, PAL, SERIF, palFor, plaque, wrapText } from './brushes.js';
 import { drawMotes, drawTrunks } from './forest.js';
 import { dashButton } from './overlay.js';
@@ -34,14 +34,14 @@ function bossTell(b) {
   return b.cool > 0 ? `${name} gathers itself` : `${name} spits`;
 }
 
-function drawNameplate({ myCol, st, g }) {
+function drawNameplate({ myCol, station, g }) {
   // who you are, where you are
   plaque(ctx, 10, 10, screen.cssW - 20, 108);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = myCol; ctx.font = `700 11px ${SERIF}`; try { ctx.letterSpacing = '3px'; } catch (e) {} ctx.fillText(`PLAYER ${device.me + 1}`, 26, 36); try { ctx.letterSpacing = '0px'; } catch (e) {}
-  ctx.fillStyle = '#f1e6cf'; ctx.font = `600 28px ${SERIF}`; ctx.fillText(st >= 0 ? STATIONS[st] : 'Between stations', 26, 68);
+  ctx.fillStyle = '#f1e6cf'; ctx.font = `600 28px ${SERIF}`; ctx.fillText(station >= 0 ? STATIONS[station] : 'Between stations', 26, 68);
   ctx.fillStyle = '#a79d86'; ctx.font = `500 13px ${CTRL_FONT}`;
-  wrapText(ctx, (g ? gemLabel(g) + ' · ' : '') + (st >= 0 ? ST_HINT[st] : 'Tap a station below to take it.'), 26, 90, screen.cssW - 52, 18);
+  wrapText(ctx, (g ? gemLabel(g) + ' · ' : '') + (station >= 0 ? ST_HINT[station] : 'Tap a station below to take it.'), 26, 90, screen.cssW - 52, 18);
 }
 
 function drawDial({ t, R, px, py, aRgb }) {
@@ -56,9 +56,9 @@ function drawDial({ t, R, px, py, aRgb }) {
   for (let k = 0; k < 36; k++) { const a = k / 36 * TAU, L = k % 9 === 0 ? 9 : 4; ctx.beginPath(); ctx.moveTo(px + Math.cos(a) * (R - 3), py + Math.sin(a) * (R - 3)); ctx.lineTo(px + Math.cos(a) * (R - 3 - L), py + Math.sin(a) * (R - 3 - L)); ctx.stroke(); }
 }
 
-function drawSonar({ v, t, R, px, py, s, st, walking }) {
+function drawSonar({ v, t, R, px, py, s, station, walking }) {
   // what only this phone can see. Player 1 carries the sonar: fireflies, gems, the nest. Player 2 is the lookout: every shadow, and the guardian's tells.
-  if (st >= 0 || walking) {
+  if (station >= 0 || walking) {
     const BR = Math.min(R * 1.18 + 30, screen.cssW / 2 - 10);
     ctx.strokeStyle = `rgba(${BRASS},.18)`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px, py, BR, 0, TAU); ctx.stroke();
     const mark = (wx, wy, col, size, hot) => {
@@ -70,7 +70,7 @@ function drawSonar({ v, t, R, px, py, s, st, walking }) {
     let label, labelCol = '#9aa1c4';
     if (device.me === 0) {
       let best = 1e9;
-      v.ff.forEach(f => { if (f.st === 1) return; const caged = f.st === 3, stolen = f.st === 2; const d = mark(f.x, f.y, caged ? 'rgba(214,220,234,.6)' : stolen ? '#ffb8d0' : '#d8ff7a', caged ? 4 : 5.5, stolen ? '255,150,190' : null); if (!caged && d < best) best = d; });
+      v.ff.forEach(f => { if (f.status === FIREFLY.ABOARD) return; const caged = f.status === FIREFLY.CAGED, stolen = f.status === FIREFLY.STOLEN; const d = mark(f.x, f.y, caged ? 'rgba(214,220,234,.6)' : stolen ? '#ffb8d0' : '#d8ff7a', caged ? 4 : 5.5, stolen ? '255,150,190' : null); if (!caged && d < best) best = d; });
       (v.lv.gems || []).forEach((gm, i) => { if (!v.gemTaken || !v.gemTaken[i]) mark(gm.x, gm.y, GEMS[gm.k].col, 4); });
       (v.drops || []).forEach(d => mark(d.x, d.y, GEMS[d.k].col, 4));
       if (v.nestOpen) { mark(v.lv.nestC.x, v.lv.nestC.y, '#ffd27a', 7, '255,210,122'); label = 'sonar · the nest is open · fly home'; labelCol = '#ffd27a'; }
@@ -91,10 +91,10 @@ function drawSonar({ v, t, R, px, py, s, st, walking }) {
   }
 }
 
-function drawReadout({ R, px, py, s, st, walking, aRgb }) {
+function drawReadout({ R, px, py, s, station, walking, aRgb }) {
   // what the ship is actually doing, fed back from the sea
   if (walking) { ctx.fillStyle = 'rgba(243,236,216,.7)'; ctx.font = `600 14px ${CTRL_FONT}`; ctx.textAlign = 'center'; ctx.fillText('walking over…', px, py + 5); ctx.textAlign = 'left'; }
-  else if (st === 0) {
+  else if (station === STATION.HELM) {
     ctx.save(); ctx.translate(px, py); ctx.rotate(s.a);
     const sp = clamp(Math.hypot(s.vx, s.vy) / SHIP_MAX, 0, 1.4);
     ctx.strokeStyle = `rgba(${aRgb},.45)`; ctx.lineWidth = 2; ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(R * .7, 0); ctx.stroke(); ctx.setLineDash([]);
@@ -103,21 +103,21 @@ function drawReadout({ R, px, py, s, st, walking, aRgb }) {
     ctx.fillStyle = '#1a1727'; ctx.strokeStyle = 'rgba(214,186,124,.85)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 0, 13, 9, 0, 0, TAU); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(2, 0, 3, 0, TAU); ctx.fill();
     ctx.restore();
-  } else if (st === 1 || st === 2) {
-    ctx.save(); ctx.translate(px, py); ctx.rotate(s.lan[st - 1]);
+  } else if (station === STATION.FRONT_LIGHT || station === STATION.BACK_LIGHT) {
+    ctx.save(); ctx.translate(px, py); ctx.rotate(s.lan[station - 1]);
     const beam = ctx.createLinearGradient(0, 0, R * .9, 0); beam.addColorStop(0, `rgba(${aRgb},.5)`); beam.addColorStop(1, `rgba(${aRgb},0)`);
     ctx.fillStyle = beam; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R * .9, -.24, .24); ctx.closePath(); ctx.fill();
     ctx.fillStyle = `rgba(${aRgb},.95)`; ctx.beginPath(); ctx.arc(0, 0, 7, 0, TAU); ctx.fill();
     ctx.restore();
-  } else if (st === 3) {
+  } else if (station === STATION.SHIELD) {
     ctx.strokeStyle = `rgba(${aRgb},.9)`; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(px, py, R * .86, s.shieldA - s.arc / 2, s.shieldA + s.arc / 2); ctx.stroke(); ctx.lineCap = 'butt';
     ctx.fillStyle = '#1a1727'; ctx.strokeStyle = 'rgba(214,186,124,.85)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(px, py, 13, 9, s.a, 0, TAU); ctx.fill(); ctx.stroke();
   }
 }
 
-function drawDashRing({ v, R, px, py, s, st, walking }) {
+function drawDashRing({ v, R, px, py, s, station, walking }) {
   // the dash, for a dashing helm gem: a ring round the dial that fills as it comes back
-  const hg = v.gems[0], dasher = st === 0 && !walking && hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix');
+  const hg = v.gems[STATION.HELM], dasher = station === STATION.HELM && !walking && hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix');
   if (dasher) {
     const G = GEMS[hg.k], DR = 10 + R * 1.18, ready = s.dashCool <= 0, total = dashCooldown(hg), frac = ready ? 1 : clamp(1 - s.dashCool / total, 0, 1);
     ctx.strokeStyle = `rgba(${G.rgb},${ready ? .6 : .2})`; ctx.lineWidth = ready ? 2.5 : 1.5; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.arc(px, py, DR, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -128,9 +128,9 @@ function drawDashRing({ v, R, px, py, s, st, walking }) {
   dashButton(dasher, s, hg);
 }
 
-function drawThumb({ st, walking, aRgb }) {
+function drawThumb({ station, walking, aRgb }) {
   // the thumb: the stick is wherever it came down
-  if (touch.active && !walking && st >= 0) {
+  if (touch.active && !walking && station >= 0) {
     ctx.strokeStyle = `rgba(${aRgb},.4)`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(touch.ax, touch.ay, STICK_R, 0, TAU); ctx.stroke(); ctx.fillStyle = `rgba(${aRgb},.08)`; ctx.fill();
     const [kx, ky] = stickKnob();
     ctx.globalCompositeOperation = 'lighter'; glow(ctx, kx, ky, 44, aRgb, .22); ctx.globalCompositeOperation = 'source-over';
@@ -147,9 +147,9 @@ export function renderCtrl(v, now, dt) {
   drawMotes(ctx, t * 6, t * 2.5, .2, 260, 3, 1.1, P.mote, .38, t);
   const myCol = CREW_COLORS[device.me], myRgb = device.me ? '95,227,217' : '255,179,71';
   if (!v) { ctx.fillStyle = '#9aa1c4'; ctx.font = `500 15px ${CTRL_FONT}`; ctx.textAlign = 'center'; ctx.fillText('Waiting for the TV…', px, py); ctx.textAlign = 'left'; return; }
-  const s = v.ship, me = v.crew[device.me], st = me ? me.st : -1, walking = !!(me && me.travel > 0), g = st >= 0 ? v.gems[st] : null;
+  const s = v.ship, me = v.crew[device.me], station = me ? me.station : -1, walking = !!(me && me.travel > 0), g = station >= 0 ? v.gems[station] : null;
   const aRgb = g ? GEMS[g.k].rgb : myRgb;
-  const f = { v, s, t, R, px, py, st, walking, g, myCol, aRgb };
+  const f = { v, s, t, R, px, py, station, walking, g, myCol, aRgb };
   // a wash of red when the lantern takes a hit
   if (v.hurtT > 0) { ctx.fillStyle = `rgba(255,96,120,${.28 * clamp(v.hurtT / .5, 0, 1)})`; ctx.fillRect(0, 0, screen.cssW, screen.cssH); }
   drawNameplate(f);

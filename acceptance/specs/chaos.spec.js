@@ -9,7 +9,7 @@ test('a slow, uneven link: the guest can still fly, and both see the same sea', 
   await host.tap('.st[data-st="3"]'); await expect(guest.$('.st[data-st="3"]')).toHaveClass(/partner/); await guest.tap('.st[data-st="0"]');
   const x0 = await host.sim(ls => ls.state.ship.x);
   await guest.push(1, 0, () => host.until((ls, x) => ls.state.ship.x > x + 40, x0));
-  await host.sim(ls => { const s = ls.state, f = s.ff.find(z => z.st === 0); s.ship.x = f.x; s.ship.y = f.y; });
+  await host.sim(ls => { const s = ls.state, f = s.ff.find(z => z.status === 0); s.ship.x = f.x; s.ship.y = f.y; });
   await expect(host.$('#hud-ff')).toHaveText(/✦ [1-9]/); await expect(guest.$('#hud-ff')).toHaveText(await host.$('#hud-ff').textContent());
 });
 
@@ -18,7 +18,7 @@ test('a link that freezes for three seconds picks up where it was', async ({ cre
   for (const p of [host, guest]) await p.link({ frozen: true });
   await host.tap('.st[data-st="3"]'); await host.page.waitForTimeout(3000);
   for (const p of [host, guest]) await p.link({ frozen: false });
-  await expect(guest.$('.st[data-st="3"]')).toHaveClass(/partner/); await guest.tap('.st[data-st="0"]'); await host.until(ls => ls.state.crew[1].st === 0); await sailing(host);
+  await expect(guest.$('.st[data-st="3"]')).toHaveClass(/partner/); await guest.tap('.st[data-st="0"]'); await host.until(ls => ls.state.crew[1].station === 0); await sailing(host);
 });
 
 test('the matchmaker dies mid-game: play goes on, and once it is back a dropped guest can return', async ({ crew, world }) => {
@@ -52,7 +52,7 @@ test('fifteen seconds of mashing everything, on both phones', async ({ crew }) =
 
 test('a guest whose link freezes lets go of the helm', async ({ crew }) => {
   const { host, guest } = await crew.pair(); await host.calmSea();
-  await guest.tap('.st[data-st="3"]'); await host.until(ls => ls.state.crew[1].st === 3); await host.tap('.st[data-st="1"]'); await host.until(ls => ls.state.crew[0].st === 1); await guest.tap('.st[data-st="0"]'); await host.until(ls => ls.state.crew[1].st === 0 && !(ls.state.crew[1].travel > 0));
+  await guest.tap('.st[data-st="3"]'); await host.until(ls => ls.state.crew[1].station === 3); await host.tap('.st[data-st="1"]'); await host.until(ls => ls.state.crew[0].station === 1); await guest.tap('.st[data-st="0"]'); await host.until(ls => ls.state.crew[1].station === 0 && !(ls.state.crew[1].travel > 0));
   await guest.push(1, 0, async () => {
     await host.until(ls => ls.state.ship.vx > 100); await guest.link({ frozen: true });
     await host.until(ls => Math.hypot(ls.state.ship.vx, ls.state.ship.vy) < 40, null, 5000);

@@ -5,7 +5,7 @@ test('two phones meet by code and the guest flies the host’s ship', async ({ c
   await expect(guest.$('#hud-level')).toHaveText(await host.$('#hud-level').textContent());
   await expect(guest.$('.st[data-st="1"]')).toHaveClass(/mine/); await expect(guest.$('.st[data-st="0"]')).toHaveClass(/partner/);
   // a station somebody holds cannot be taken; once they leave it, it can
-  await guest.tap('.st[data-st="0"]'); await guest.page.waitForTimeout(400); expect(await host.sim(ls => ls.state.crew.map(c => c.st))).toEqual([0, 1]);
+  await guest.tap('.st[data-st="0"]'); await guest.page.waitForTimeout(400); expect(await host.sim(ls => ls.state.crew.map(c => c.station))).toEqual([0, 1]);
   await host.tap('.st[data-st="3"]'); await expect(guest.$('.st[data-st="3"]')).toHaveClass(/partner/);
   await guest.tap('.st[data-st="0"]'); await expect(guest.$('.st[data-st="0"]')).toHaveClass(/mine/);
   const x0 = await host.sim(ls => ls.state.ship.x);

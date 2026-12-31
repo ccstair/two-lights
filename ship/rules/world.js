@@ -1,15 +1,15 @@
 /* What the sea gives: fireflies, gems, crystals, doors, moss, and the nest. */
 import { dist, lerp } from '../../engine/math.js';
-import { CELL, CP_R, FF_PICK_R, HOLD_MAX, LIGHT_MAX, TIMED } from '../content/tuning.js';
+import { CELL, CP_R, FF_PICK_R, FIREFLY, HOLD_MAX, LIGHT_MAX, TIMED } from '../content/tuning.js';
 import { spawnEnemy } from './combat.js';
 import { finishSea } from './log.js';
 import { say, scene } from './story.js';
 
 export function gatherFireflies(st, { dt, ship }) {
   st.ff.forEach((f, i) => {
-    if (f.st === 0) {
-      if (dist(f.x, f.y, ship.x, ship.y) < FF_PICK_R) { f.st = 1; st.events.push({ e: 'firefly', x: f.x, y: f.y, n: st.ff.filter(z => z.st === 1).length }); if (f.heart) st.events.push({ e: 'heart', x: f.x, y: f.y }); }
-    } else if (f.st === 1) {
+    if (f.status === FIREFLY.LOOSE) {
+      if (dist(f.x, f.y, ship.x, ship.y) < FF_PICK_R) { f.status = FIREFLY.ABOARD; st.events.push({ e: 'firefly', x: f.x, y: f.y, n: st.ff.filter(z => z.status === FIREFLY.ABOARD).length }); if (f.heart) st.events.push({ e: 'heart', x: f.x, y: f.y }); }
+    } else if (f.status === FIREFLY.ABOARD) {
       // aboard: a loose swarm. Each keeps an orbit of its own (some one way round, some the other, breathing in and out) and hangs back by its own
       // amount when the ship moves, so a ship at speed trails them like a comet's tail and a ship at rest wears them like a halo
       const k = i % 5, dir = i % 2 ? 1 : -1, ang = f.ph + st.time * dir * (.9 + k * .22), rad = 46 + ((i * 7) % 5) * 7 + Math.sin(st.time * 1.7 + f.ph * 3) * 7, lag = .05 + k * .03;
@@ -17,7 +17,7 @@ export function gatherFireflies(st, { dt, ship }) {
       const s = Math.min(1, dt * (7 - k * .7)); f.x = lerp(f.x, tx, s); f.y = lerp(f.y, ty, s);
     }
   });
-  const got = st.ff.filter(f => f.st === 1).length;
+  const got = st.ff.filter(f => f.status === FIREFLY.ABOARD).length;
   if (got === 1 && !st.said.first) { st.said.first = 1; say(st, 'f' + (st.idx + 1)); }
   if (got * 2 >= st.ff.length && st.ff.length && !st.said.half && got < st.ff.length) { st.said.half = 1; say(st, 'half'); }
   if (got === st.ff.length && st.ff.length && !st.said.all) { st.said.all = 1; st.calm = { ids: ['all' + (st.idx + 1)], t: 0 }; }

@@ -31,7 +31,7 @@ export function startGame(asMode) {
     const sv = loadSave();
     session.state = sv ? newState(sv.idx, null, { gems: sv.gems, hold: sv.hold, resume: sv, log: sv.log }) : newState(0);
     fog.pending = sv && sv.fog ? sv.fog : null;
-    if (device.mode === 'solo' || (device.mode === 'tv' && !net.has(1))) { session.state.crew[1].st = -1; copilot.reset(); session.copilotTip = device.mode === 'solo'; }
+    if (device.mode === 'solo' || (device.mode === 'tv' && !net.has(1))) { session.state.crew[1].station = -1; copilot.reset(); session.copilotTip = device.mode === 'solo'; }
     session.freshStart = !sv; showIntro(session.state.idx); if (!sv) writeSave(null); persistSave(true); stats.send(sv ? `/sea-${session.state.idx + 1}/resume` : '/sea-1/start');
   }
   else session.remote = { snaps: [], lv: null, idx: -1 };
@@ -46,7 +46,7 @@ function finishEnd() { session.state.phase = 'end'; $('end-log').textContent = l
 export function loadLevel(idx) {
   const prev = session.state.phase;
   if (idx >= LEVELS.length) { if (prev === 'victory') { session.state.phase = 'finale'; openCut('finale', finishEnd); } else finishEnd(); return; }
-  const crew = session.state.crew.map(c => ({ st: c.st, travel: 0 }));
+  const crew = session.state.crew.map(c => ({ station: c.station, travel: 0 }));
   session.state = newState(idx, crew, { gems: session.state.gems, hold: session.state.hold, log: session.state.log }); cam.init = false; showIntro(idx); stats.send(`/sea-${idx + 1}/start`); copilot.reset(); dlgReset(); session.state.events.push({ e: 'level', idx }); session.armed = null; persistSave(true);
   // a scene first, when there is one: the nest after a sea, the drift after the theft, the dock on a fresh start. Then the refit
   const scene = prev === 'complete' ? { 1: 'nest1', 2: 'nest2', 4: 'nest4' }[idx] : prev === 'theft' ? 'theft' : prev === 'end' ? 'intro' : null;

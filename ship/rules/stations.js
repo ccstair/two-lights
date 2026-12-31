@@ -1,16 +1,16 @@
 /* The four stations: who stands where, and which gems are fitted. */
 import { rnd } from '../../engine/math.js';
 import { GEMS, comboFor, gTier } from '../content/gems.js';
-import { HOLD_MAX, SHIELD_ARC, WALK_T } from '../content/tuning.js';
+import { HOLD_MAX, SHIELD_ARC, STATION, WALK_T } from '../content/tuning.js';
 
 export function shieldArc(st) {
-  const g = st.gems[3];
+  const g = st.gems[STATION.SHIELD];
   if (!g || (g.k !== 'mire' && g.k !== 'gut')) return SHIELD_ARC;
   const base = Math.min(SHIELD_ARC * 1.3, SHIELD_ARC * (.82 + .1 * (gTier(g) - 1)) + st.ship.mass * SHIELD_ARC * .4);
   const pod = st.ship.pod; return base * (1 - .25 * (pod ? pod.len : 0));
 }
 
-export function podReach(st) { const g = st.gems[3]; return g ? 80 + 30 * gTier(g) + st.ship.mass * 50 : 0; }
+export function podReach(st) { const g = st.gems[STATION.SHIELD]; return g ? 80 + 30 * gTier(g) + st.ship.mass * 50 : 0; }
 // a gem that comes back out of a station goes to the hold, or into the water beside the ship if the hold is full
 export function dropGem(st, k) { const i = st.hold.indexOf(k); if (i < 0) return false; st.hold.splice(i, 1); st.events.push({ e: 'drop', k }); return true; }
 function giveBack(st, k) { if (st.hold.length < HOLD_MAX) st.hold.push(k); else st.drops.push({ id: st.nextId++, x: st.ship.x + rnd(-30, 30), y: st.ship.y + rnd(-30, 30), k, t: 0 }); }
@@ -25,7 +25,7 @@ export function fitGem(st, k, s) {
       const cid = comboFor(s, cur.k, k); st.hold.splice(i, 1);
       if (cur.tier >= 3) { giveBack(st, cur.k); next = { k: cid, tier: 3, mix: { [cur.k]: 2, [k]: 1 } }; }   // one of the three makes room
       else next = { k: cid, tier: cur.tier + 1, mix: { [cur.k]: cur.tier, [k]: 1 } };
-      st.gems[s] = next; if (s === 3) st.ship.mass = 0;
+      st.gems[s] = next; if (s === STATION.SHIELD) st.ship.mass = 0;
       st.events.push({ e: 'fit', k: cid, s, tier: next.tier, combo: true, x: st.ship.x, y: st.ship.y }); return true;
     }
   } else {
@@ -35,12 +35,12 @@ export function fitGem(st, k, s) {
       const ks = Object.keys(cur.mix), out = cur.mix[ks[0]] >= cur.mix[ks[1]] ? ks[0] : ks[1], keep = out === ks[0] ? ks[1] : ks[0];
       st.hold.splice(i, 1); for (let z = 0; z < cur.mix[out]; z++) giveBack(st, out);
       const cid = comboFor(s, keep, k); next = { k: cid, tier: cur.mix[keep] + 1, mix: { [keep]: cur.mix[keep], [k]: 1 } };
-      st.gems[s] = next; if (s === 3) st.ship.mass = 0;
+      st.gems[s] = next; if (s === STATION.SHIELD) st.ship.mass = 0;
       st.events.push({ e: 'fit', k: cid, s, tier: next.tier, combo: true, x: st.ship.x, y: st.ship.y }); return true;
     }
   }
   st.hold.splice(i, 1); st.gems[s] = next;
-  if (s === 3) st.ship.mass = 0;
+  if (s === STATION.SHIELD) st.ship.mass = 0;
   st.events.push({ e: 'fit', k: next.k, s, tier: next.tier, combo: !!next.mix, x: st.ship.x, y: st.ship.y });
   return true;
 }
@@ -53,13 +53,13 @@ export function unfitGem(st, s, k) {
     if (!g.mix[k]) return false; g.mix[k]--; g.tier--;
     if (g.mix[k] <= 0) { const other = Object.keys(g.mix).find(z => z !== k); st.gems[s] = { k: other, tier: g.mix[other] }; }
   }
-  st.hold.push(k); if (s === 3) st.ship.mass = 0;
+  st.hold.push(k); if (s === STATION.SHIELD) st.ship.mass = 0;
   st.events.push({ e: 'unfit', k, s }); return true;
 }
 
 export function setStation(st, i, s) {
   if (!st) return;
-  const cm = st.crew[i]; if (!cm || cm.st === s || s < 0 || s > 3) return;
-  if (st.crew.some((o, j) => j !== i && o.st === s)) return;
-  cm.from = cm.st; cm.st = s; cm.travel = WALK_T; if (st.stats) st.stats.swaps++;
+  const cm = st.crew[i]; if (!cm || cm.station === s || s < 0 || s > 3) return;
+  if (st.crew.some((o, j) => j !== i && o.station === s)) return;
+  cm.from = cm.station; cm.station = s; cm.travel = WALK_T; if (st.stats) st.stats.swaps++;
 }

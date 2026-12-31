@@ -42,7 +42,7 @@ The word on the left is the one to use. Some of the code is older than the words
 
 ## The ship
 
-**Station**: Helm, Front light, Back light or Shield. In code: `st` on a crew member, 0 to 3. (In simulation functions `st` is the state, not a station.)
+**Station**: Helm, Front light, Back light or Shield. In code: `station` on a crew member, and `STATION` for which is which. (`st` is always the state of the sea.)
 **Lights**: the lantern's five points of health. In code: `ship.light`. _Avoid_: health, lives.
 **Front light** and **Back light**: the two turrets. In code: `ship.lan`. Say "a light" for a turret only when the sentence leaves no doubt.
 **Going dark**: running out of lights.
@@ -65,7 +65,7 @@ The word on the left is the one to use. Some of the code is older than the words
 
 **Shadow**: anything hostile. In code: `enemies`, `ETYPES`. _Avoid_: enemy, monster, mob.
 **Guardian**: the great shadow of a sea. In code: `boss`, `BOSS_DEF`. _Avoid_: boss.
-**Firefly**: gather them all to raise the guardian. In code: `ff`. A **heart firefly** is a cave's prize; a **caged firefly** has to be shot free.
+**Firefly**: gather them all to raise the guardian. In code: `ff`, with a `status` from `FIREFLY`: loose, aboard, stolen or caged. A **heart firefly** is a cave's prize; a **caged firefly** has to be shot free.
 **Heart**: what the last Big Dark leaves, for the lantern to be carried into. Its event is `bossheart`; the heart firefly's is `heart`.
 
 ## What is adrift

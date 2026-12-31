@@ -23,5 +23,5 @@ export const forced = [null, null];
 export function requestStation(s) {
   if (!session.running) return; audio.ensure();
   if (session.armed) { const k = session.armed; session.armed = null; session.hudCache = ''; if (isRemote()) net.send({ t: 'cmd', c: 'fit', k, s }); else fitGem(session.state, k, s); return; }
-  if (isRemote()) net.send({ t: 'cmd', c: 'st', s }); else { if ((device.mode === 'solo' || (device.mode === 'tv' && !net.has(1))) && session.state && session.state.crew[1].st === s) { session.state.crew[1].st = -1; copilot.think = .6; } setStation(session.state, device.me, s); }
+  if (isRemote()) net.send({ t: 'cmd', c: 'st', s }); else { if ((device.mode === 'solo' || (device.mode === 'tv' && !net.has(1))) && session.state && session.state.crew[1].station === s) { session.state.crew[1].station = -1; copilot.think = .6; } setStation(session.state, device.me, s); }
 }

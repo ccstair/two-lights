@@ -2,7 +2,7 @@
 import { adiff, dist, lerp, rnd } from '../../engine/math.js';
 import { GEM_KINDS } from '../content/gems.js';
 import { ETYPES, STATIC } from '../content/shadows.js';
-import { CUR_SPEED, INVUL, SHIELD_R, SHIP_MAX, SHIP_R, WAVE_R } from '../content/tuning.js';
+import { CUR_SPEED, FIREFLY, INVUL, SHIELD_R, SHIP_MAX, SHIP_R, WAVE_R } from '../content/tuning.js';
 import { burst, damageEnemy, hurtShip, igniteNear, lureFor, pickSpawnPoint, riseBoss, spawnEnemy, spawnRing } from './combat.js';
 import { guardianFindsAWay } from './guardians.js';
 import { finishSea } from './log.js';
@@ -23,7 +23,7 @@ function shadowFalls(st, e, i) {
     // a shadow that dies in a web snaps it: the strands whip onto everything close by
     if (e.stuck > 0 && !e.faded && e.type !== 'boss') { st.events.push({ e: 'web', x: e.x, y: e.y }); for (const o of st.enemies) { if (o === e || o.hp <= 0 || o.mode === 'hide' || o.type === 'boss' || dist(o.x, o.y, e.x, e.y) > 130 + o.r) continue; o.stuck = Math.max(o.stuck || 0, 1.1); o.webT = e.webT || 1; damageEnemy(st, o, 1); } }
     if (!e.faded) st.events.push({ e: 'pop', x: e.x, y: e.y, big: e.type === 'boss' || e.type === 'spitter' || e.type === 'lurker' || e.type === 'carapace' || e.type === 'siphon' || e.type === 'brood' || e.type === 'mine' });
-    st.ff.forEach(f => { if (f.st === 2 && f.by === e.id) { f.st = 0; f.x = e.x; f.y = e.y; f.by = -1; } });
+    st.ff.forEach(f => { if (f.status === FIREFLY.STOLEN && f.by === e.id) { f.status = FIREFLY.LOOSE; f.x = e.x; f.y = e.y; f.by = -1; } });
     if (!e.faded && e.type !== 'mine' && e.type !== 'husk') st.stats.kills++;
     if (e.type === 'boss') {
       st.bossDead = true; st.arenaClosed = false; st.events.push({ e: 'bossdead', variant: e.variant, x: e.x, y: e.y }); st.shake = 1;
@@ -100,8 +100,8 @@ function shadowTouchesShip(st, e, { ship, followers, shieldGem, shieldTier, arc,
       if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return';
       st.events.push({ e: 'block', x: ship.x + ax * SHIELD_R, y: ship.y + ay * SHIELD_R });
     } else if (e.type === 'magpie') {
-      const f = followers.find(z => z.st === 1);
-      if (f && e.mode !== 'flee' && e.mode !== 'hover') { f.st = 2; f.by = e.id; st.events.push({ e: 'steal', x: e.x, y: e.y }); e.mode = 'flee'; e.fleeT = 6; e.far = pickSpawnPoint(st, 650, 1100) || [e.sx, e.sy]; }
+      const f = followers.find(z => z.status === FIREFLY.ABOARD);
+      if (f && e.mode !== 'flee' && e.mode !== 'hover') { f.status = FIREFLY.STOLEN; f.by = e.id; st.events.push({ e: 'steal', x: e.x, y: e.y }); e.mode = 'flee'; e.fleeT = 6; e.far = pickSpawnPoint(st, 650, 1100) || [e.sx, e.sy]; }
       e.x = ship.x + ax * (SHIP_R + e.r + 6); e.y = ship.y + ay * (SHIP_R + e.r + 6); e.vx = ax * 240; e.vy = ay * 240; e.stun = .3;
     } else {
       const charging = (e.type === 'carapace' || e.type === 'boss') && e.mode === 'charge';
@@ -138,7 +138,7 @@ export function moveShadows(st, near) {
 
 export function magpiesCarry(st, { dt }) {
   // stolen fireflies ride with their magpie
-  st.ff.forEach(f => { if (f.st === 2) { const m = st.enemies.find(e => e.id === f.by); if (m) { f.x = lerp(f.x, m.x + Math.cos(f.ph + st.time * 3) * 14, Math.min(1, dt * 8)); f.y = lerp(f.y, m.y + Math.sin(f.ph + st.time * 3) * 14, Math.min(1, dt * 8)); } else { f.st = 0; f.by = -1; } } });
+  st.ff.forEach(f => { if (f.status === FIREFLY.STOLEN) { const m = st.enemies.find(e => e.id === f.by); if (m) { f.x = lerp(f.x, m.x + Math.cos(f.ph + st.time * 3) * 14, Math.min(1, dt * 8)); f.y = lerp(f.y, m.y + Math.sin(f.ph + st.time * 3) * 14, Math.min(1, dt * 8)); } else { f.status = FIREFLY.LOOSE; f.by = -1; } } });
 }
 
 export function sendShadows(st, got, { dt, ship, lv }) {

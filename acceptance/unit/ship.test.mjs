@@ -1,19 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { crewWork, moveShip } from '../../ship/rules/ship.js';
-import { SHIP_MAX } from '../../ship/content/tuning.js';
+import { SHIP_MAX, STATION } from '../../ship/content/tuning.js';
 import { DT, heard, quietSea, still } from './sea.mjs';
 
 const right = { ...still, x: 1 }, gem = (k, tier = 1) => ({ k, tier });
 
 test('the helm flies the ship the way it is pushed, and says it is held', () => {
-  const st = quietSea(); st.crew[0].st = 0;
+  const st = quietSea(); st.crew[0].station = STATION.HELM;
   assert.equal(crewWork(st, [right, still], DT), true); assert.ok(st.ship.vx > 0); assert.equal(st.ship.vy, 0);
   assert.equal(crewWork(st, [still, still], DT), false);
 });
 
 test('a hand still walking to its station does nothing', () => {
-  const st = quietSea(); st.crew[0] = { st: 0, travel: .5 };
+  const st = quietSea(); st.crew[0] = { station: STATION.HELM, travel: .5 };
   assert.equal(crewWork(st, [right, still], DT), false); assert.equal(st.ship.vx, 0);
 });
 
@@ -34,7 +34,7 @@ test('a stone in a light fires a spread, wider with each tier', () => {
 });
 
 test('the shield turns toward the push no faster than it can', () => {
-  const st = quietSea(); st.crew[1].st = 3; const was = st.ship.shieldA;
+  const st = quietSea(); st.crew[1].station = STATION.SHIELD; const was = st.ship.shieldA;
   crewWork(st, [still, right], DT); assert.ok(st.ship.shieldA > was && st.ship.shieldA - was < .1);
 });
 

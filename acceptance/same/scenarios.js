@@ -17,6 +17,7 @@ const HELP = `
   const press = id => { const b = typeof id === 'string' ? $(id) : id; b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1 })); b.click(); };
   const open = async () => { for (const [s, b] of [['s-howto', 'btn-howto-skip'], ['s-cut', 'btn-cut-skip'], ['s-refit', 'btn-refit-done']]) if (!$(s).hidden) press(b); await tick(2); };
   const put = (x, y) => { const s = ls.state.ship; s.x = x + 3; s.y = y + 5; s.vx = s.vy = 0; };
+  const setStatus = (firefly, n) => { firefly['status' in firefly ? 'status' : 'st'] = n; };   // it was called st before
   // fly about, trading stations and dashing, for n seconds
   const play = async (n, every) => { for (let i = 0; i < n * 2; i++) { ls.setInput(0, r() * 2 - 1, r() * 2 - 1, r() < .8, r() < .4); if (i % 4 === 0) ls.station(0, Math.floor(r() * 4)); if (every) every(i); if (i % 6 === 5) ls.talkSkip(); await tick(30); await open(); } };
   const places = lv => [...lv.waves, ...lv.gems, ...lv.beacons.map(b => ({ x: b.x, y: b.y + 110 })), ...lv.cages.map(c => ({ x: c.x, y: c.y + 100 })), ...lv.spores, ...lv.lurkers, ...lv.moss, ...lv.statics.map(z => ({ x: z.x, y: z.y + 150 })), ...lv.checkpoints, ...lv.fireflies, ...lv.curCells.filter((_, i) => i % 9 === 0).map(c => ({ x: (c.c + .5) * 96, y: (c.r + .5) * 96 })), ...lv.doors.map(d => ({ x: (d.c + .5) * 96, y: (d.r + 1.5) * 96 }))];
@@ -39,7 +40,7 @@ for (let i = 0; i < 5; i++) add(`guardian ${i + 1}`, save(i, 4 + i % 5), `
 // every kind of gem against every kind of shadow
 LOADOUTS.forEach((_, L) => add(`gems ${L}, every shadow`, save(L % 5, L), `
   press('btn-solo'); await open(); await tick(200); const all = ['wisp', 'hunter', 'spitter', 'magpie', 'spore', 'mine', 'wisp', 'hunter', 'barnacle', 'carapace', 'siphon', 'brood', 'whirl', 'lurker', 'husk'];
-  ls.state.ff.slice(0, 4).forEach(f => { f.st = 1; }); await play(60, k => { const s = ls.state; if (k % 3 === 0 && s.enemies.length < 25) s.queue.push({ type: all[(k / 3) % all.length], t: 0 }); if (k % 30 === 0) s.ship.light = 5; if (k % 7 === 0) ls.station(0, 3); });`));
+  ls.state.ff.slice(0, 4).forEach(f => setStatus(f, 1)); await play(60, k => { const s = ls.state; if (k % 3 === 0 && s.enemies.length < 25) s.queue.push({ type: all[(k / 3) % all.length], t: 0 }); if (k % 30 === 0) s.ship.light = 5; if (k % 7 === 0) ls.station(0, 3); });`));
 // the last screens
 add('the ending', save(4, 1, { log: { 0: { t: 1, h: 0, d: 0, s: 1, k: 1, x: 0, f: 1, n: 1 }, 1: { t: 1, h: 3, d: 2, s: 20, k: 1, x: 0, f: 1, n: 1 }, 2: { t: 1, h: 0, d: 0, s: 1, k: 1, x: 0, f: 1, n: 1 }, 3: { t: 1, h: 0, d: 4, s: 1, k: 1, x: 0, f: 1, n: 1 } } }), `
   press('btn-solo'); await open(); await tick(200); ls.boss(); const A = ls.state.arena; put(A.x, A.y + 300); await tick(90);
@@ -48,7 +49,7 @@ add('the ending', save(4, 1, { log: { 0: { t: 1, h: 0, d: 0, s: 1, k: 1, x: 0, f
 // a sea finished the proper way: the last firefly, the guardian, the nest, the tally and its diamonds, the scene, the refit, the next sea
 for (const i of [0, 1, 2, 3]) add(`sea ${i + 1}, crossed`, save(i, i + 1, i % 2 ? {} : { gems: gems(LOADOUTS[0]) }), `
   press('btn-solo'); await open(); await tick(230); ls.talkSkip(); const s = ls.state; s.ship.inv = 1e6; s.stats.hurt = ${i}; s.stats.dark = ${i}; s.stats.swaps = ${i * 5}; s.cages.forEach(c => { c.hp = .1; });
-  s.ff.forEach((f, k) => { if (k) f.st = 1; }); put(s.ff[0].x, s.ff[0].y); s.ff[0].st = 0; await tick(500); ls.talkSkip(); if (s.arena) put(s.arena.x, s.arena.y + 300); await tick(90);
+  s.ff.forEach((f, k) => { if (k) setStatus(f, 1); }); put(s.ff[0].x, s.ff[0].y); setStatus(s.ff[0], 0); await tick(500); ls.talkSkip(); if (s.arena) put(s.arena.x, s.arena.y + 300); await tick(90);
   for (let k = 0; k < 30 && !s.bossDead; k++) { const b = s.enemies.find(e => e.type === 'boss'); if (b) b.hp = s.idx === 3 ? Math.min(b.hp, 30) : 0; await tick(20); } await tick(100); ls.talkSkip(); await tick(200); ls.talkSkip(); if (s.nestOpen) put(s.lv.nestC.x, s.lv.nestC.y); await tick(120);
   if (!$('rate').hidden) document.querySelectorAll('#rate button')[3].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); for (let k = 0; k < 90 && ls.state === s; k++) { await tick(30); ls.talkSkip(); }
   for (let k = 0; k < 60 && !$('s-cut').hidden; k++) { press('s-cut'); await tick(12); } await tick(120); await open(); await tick(60);`);

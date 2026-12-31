@@ -2,10 +2,12 @@
    grid path, aims with a little lag and scatter, and never dodges. Deliberately not optimal. */
 import { TAU, adiff, clamp, dist, lerpAngle, rnd } from '../../engine/math.js';
 import { STATIC } from '../content/shadows.js';
-import { BULLET_SPEED, CELL, HOLD_MAX, LANTERN_ARC, SHIP_MAX, SHIP_R } from '../content/tuning.js';
+import { BULLET_SPEED, CELL, FIREFLY, HOLD_MAX, LANTERN_ARC, SHIP_MAX, SHIP_R, STATION } from '../content/tuning.js';
 import { seek } from './combat.js';
 import { curAt, isSolid, solidAt } from './sea.js';
 import { setStation, shieldArc } from './stations.js';
+
+const otherLight = s => s === STATION.FRONT_LIGHT ? STATION.BACK_LIGHT : STATION.FRONT_LIGHT;
 
 // A medium-competent partner: picks the station the human is not using by what is happening, steers along a
 // grid path, aims with a little lag and scatter, and never dodges. Deliberately not optimal.
@@ -16,11 +18,11 @@ export const copilot = {
     const { ship, lv } = st;
     const near = (p) => dist(p.x, p.y, ship.x, ship.y);
     if (st.nestOpen) return { x: lv.nestC.x, y: lv.nestC.y, why: 'nest' };
-    const stolen = st.ff.filter(f => f.st === 2); if (stolen.length) return { x: stolen[0].x, y: stolen[0].y, why: 'magpie' };
+    const stolen = st.ff.filter(f => f.status === FIREFLY.STOLEN); if (stolen.length) return { x: stolen[0].x, y: stolen[0].y, why: 'magpie' };
     let best = null;
     const cur = this.target;
     const consider = (p, why, bias) => { const d = near(p) + bias - (cur && dist(p.x, p.y, cur.x, cur.y) < 30 ? 140 : 0); if (!best || d < best.d) best = { x: p.x, y: p.y, why, d }; };   // stick with the current goal unless something is clearly better
-    st.ff.forEach(f => { if (f.st === 0) consider(f, 'firefly', 0); });
+    st.ff.forEach(f => { if (f.status === FIREFLY.LOOSE) consider(f, 'firefly', 0); });
     lv.gems.forEach((g, i) => { if (!st.gemTaken[i] && st.hold.length < HOLD_MAX) consider(g, 'gem', 150); });
     st.drops.forEach(d => { if (st.hold.length < HOLD_MAX) consider(d, 'gem', 0); });
     lv.beacons.forEach((b, i) => { if (st.beacon[i] < 1 && !b.timed) consider({ x: b.x, y: b.y + 120 }, 'beacon', 250); });
@@ -117,31 +119,31 @@ export const copilot = {
     this.think -= dt;
     if (this.think <= 0) {
       this.think = combat ? 1.4 : 2.2;
-      const free = s => human.st !== s;
-      const lightFor = (x, y) => Math.abs(adiff(Math.atan2(y - ship.y, x - ship.x), ship.a)) < LANTERN_ARC / 2 ? 1 : 2;
+      const free = s => human.station !== s;
+      const lightFor = (x, y) => Math.abs(adiff(Math.atan2(y - ship.y, x - ship.x), ship.a)) < LANTERN_ARC / 2 ? STATION.FRONT_LIGHT : STATION.BACK_LIGHT;
       let want = -1;
-      if (this.idleT > 2.5 && free(0)) want = 0;   // nothing to shoot from here: get the ship moving instead
+      if (this.idleT > 2.5 && free(STATION.HELM)) want = STATION.HELM;   // nothing to shoot from here: get the ship moving instead
       else if (combat) {
         const diving = foes.some(e => e.mode === 'dive' || e.mode === 'lunge');
-        if ((threats.length || diving) && free(3) && human.st !== 3) want = 3;
-        else if (nearest) { const L = lightFor(nearest.x, nearest.y); want = free(L) ? L : free(L === 1 ? 2 : 1) ? (L === 1 ? 2 : 1) : free(3) ? 3 : 0; }
-      } else if (beaconNear >= 0) { const b = lv.beacons[beaconNear], L = lightFor(b.x, b.y); want = free(L) ? L : free(0) ? 0 : (L === 1 ? 2 : 1); }
-      else want = free(0) ? 0 : 1;
-      if (want < 0 || !free(want)) want = [0, 1, 3, 2].find(free);
-      if (want !== me.st) { setStation(st, 1, want); this.react = .3; this.idleT = 0; }
+        if ((threats.length || diving) && free(STATION.SHIELD)) want = STATION.SHIELD;
+        else if (nearest) { const L = lightFor(nearest.x, nearest.y); want = free(L) ? L : free(otherLight(L)) ? otherLight(L) : free(STATION.SHIELD) ? STATION.SHIELD : STATION.HELM; }
+      } else if (beaconNear >= 0) { const b = lv.beacons[beaconNear], L = lightFor(b.x, b.y); want = free(L) ? L : free(STATION.HELM) ? STATION.HELM : otherLight(L); }
+      else want = free(STATION.HELM) ? STATION.HELM : STATION.FRONT_LIGHT;
+      if (want < 0 || !free(want)) want = [STATION.HELM, STATION.FRONT_LIGHT, STATION.SHIELD, STATION.BACK_LIGHT].find(free);
+      if (want !== me.station) { setStation(st, 1, want); this.react = .3; this.idleT = 0; }
     }
-    if (me.st < 0 || me.travel > 0) return { x: 0, y: 0 };
+    if (me.station < 0 || me.travel > 0) return { x: 0, y: 0 };
     this.react = Math.max(0, this.react - dt);
     if (this.react > 0) return { x: 0, y: 0 };
     /* act */
-    this.idleT = me.st === 1 || me.st === 2 ? this.idleT : 0;
-    if (me.st === 0) {
+    this.idleT = me.station === STATION.FRONT_LIGHT || me.station === STATION.BACK_LIGHT ? this.idleT : 0;
+    if (me.station === STATION.HELM) {
       let ob = this.objective(st);
       const bloom = st.enemies.find(e => e.type === 'spore' && e.mode === 'bloom' && dist(e.x, e.y, ship.x, ship.y) < (e.bloomR || 0) + 140);
       if (bloom) { const d0 = dist(bloom.x, bloom.y, ship.x, ship.y) || 1; const ax = (ship.x - bloom.x) / d0, ay = (ship.y - bloom.y) / d0; const sk = seek(st, { x: ship.x, y: ship.y, r: SHIP_R, id: 0 }, ship.x + ax * 500, ship.y + ay * 500); return { x: sk.x * .9, y: sk.y * .9 }; }
       return this.drive(st, dt, ob, combat, st.enemies.filter(e => e.mode !== 'hide' && dist(e.x, e.y, ship.x, ship.y) < 360));
     }
-    if (me.st === 3) {
+    if (me.station === STATION.SHIELD) {
       let tx = null, ty = null;
       if (threats.length) { tx = threats[0].x; ty = threats[0].y; }
       else if (nearest) { tx = nearest.x; ty = nearest.y; }
@@ -150,7 +152,7 @@ export const copilot = {
       return { x: Math.cos(a), y: Math.sin(a) };
     }
     // a light: pick something in this lantern's half, lead a little, scatter a little
-    const centre = me.st === 1 ? ship.a : ship.a + Math.PI;
+    const centre = me.station === STATION.FRONT_LIGHT ? ship.a : ship.a + Math.PI;
     const inArc = (x, y) => Math.abs(adiff(Math.atan2(y - ship.y, x - ship.x), centre)) < LANTERN_ARC / 2 + .1;
     let aimAt = null;
     const cand = foes.filter(e => inArc(e.x, e.y)).sort((a, b) => dist(a.x, a.y, ship.x, ship.y) - dist(b.x, b.y, ship.x, ship.y));

@@ -33,8 +33,8 @@ test('a door waits for all of its beacons', () => {
 });
 
 test('shooting a cage open frees its firefly and wakes the guards', () => {
-  const st = quietSea(), { x, y } = st.ship; st.lv.cages = [{ x, y }]; st.cages = [{ hp: 1, open: false }]; st.ff = [{ id: 100, x, y, st: 3, cage: 0 }];
-  shoot(st, x, y); flyBullets(st, DT); assert.equal(st.cages[0].open, true); assert.equal(st.ff[0].st, 0); assert.equal(st.queue.length, st.lv.cageGuards);
+  const st = quietSea(), { x, y } = st.ship; st.lv.cages = [{ x, y }]; st.cages = [{ hp: 1, open: false }]; st.ff = [{ id: 100, x, y, status: 3, cage: 0 }];
+  shoot(st, x, y); flyBullets(st, DT); assert.equal(st.cages[0].open, true); assert.equal(st.ff[0].status, 0); assert.equal(st.queue.length, st.lv.cageGuards);
 });
 
 test('a blob that reaches the ship costs a light', () => {

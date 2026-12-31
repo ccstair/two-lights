@@ -6,7 +6,7 @@ test('practice alone: the thumbstick steers and the copilot takes another statio
   const x0 = await p.sim(ls => ls.state.ship.x);
   await p.push(1, 0, () => p.until((ls, x) => ls.state.ship.vx > 100 && ls.state.ship.x > x + 40, x0));
   await p.until(ls => Math.hypot(ls.state.ship.vx, ls.state.ship.vy) < 40);
-  await p.until(ls => ls.state.crew[1].st > 0);
+  await p.until(ls => ls.state.crew[1].station > 0);
 });
 
 test('a light shoots down a shadow', async ({ crew }) => {
@@ -45,13 +45,13 @@ test('a lantern gone dark wakes at the last crystal', async ({ crew }) => {
 
 test('a journey survives a reload, and Clear wipes it', async ({ crew }) => {
   const p = await crew.solo(); await p.calmSea();
-  await p.sim(ls => { const s = ls.state, f = s.ff.find(z => z.st === 0); s.ship.x = f.x; s.ship.y = f.y; });
+  await p.sim(ls => { const s = ls.state, f = s.ff.find(z => z.status === 0); s.ship.x = f.x; s.ship.y = f.y; });
   await expect(p.$('#hud-ff')).toHaveText(/✦ [1-9]/);
   await p.until(ls => ls.save && ls.save.ff.some(Boolean));
   const saved = await p.sim(ls => ls.save.ff.filter(Boolean).length);
   await p.page.reload();
   await expect(p.$('#slots .slot').first()).toContainText('Sea 1 · The Shallows');
-  await p.tap('#btn-solo'); await p.until((ls, n) => ls.state && ls.state.ff.filter(f => f.st === 1).length >= n, saved);
+  await p.tap('#btn-solo'); await p.until((ls, n) => ls.state && ls.state.ff.filter(f => f.status === 1).length >= n, saved);
   await p.page.reload();
   const clear = '#slots .slot:first-child .x'; await p.tap(clear); await expect(p.$(clear)).toHaveText('Sure?'); await p.tap(clear);
   await expect(p.$('#slots .slot').first()).toContainText('New game');

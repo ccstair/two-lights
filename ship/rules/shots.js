@@ -1,7 +1,7 @@
 /* Everything in flight or adrift: bullets, blobs, stone chunks, slime, and what the bramble and the flytrap do. */
 import { TAU, adiff, clamp, dist, lerp, lerpAngle } from '../../engine/math.js';
 import { STATIC } from '../content/shadows.js';
-import { BEACON_HIT, BEACON_R, SHIELD_ARC, SHIELD_R, SHIP_R } from '../content/tuning.js';
+import { BEACON_HIT, BEACON_R, FIREFLY, SHIELD_ARC, SHIELD_R, SHIP_R } from '../content/tuning.js';
 import { addTorch, addWeb, burst, damageEnemy, flakShards, hurtShip, igniteNear, igniteSlime, spawnEnemy, spawnRing } from './combat.js';
 import { solidAt } from './sea.js';
 import { podReach } from './stations.js';
@@ -55,7 +55,7 @@ function gemStrikes(st, b, e) {
 function hitCage(st, b) {
   const k = st.lv.cages.findIndex((cg, i) => !st.cages[i].open && !(dist(b.x, b.y, cg.x, cg.y) > 30)); if (k < 0) return false;
   const c = st.cages[k], cg = st.lv.cages[k]; c.hp -= (b.dmg || 1); st.events.push({ e: 'clank', x: b.x, y: b.y });
-  if (c.hp <= 0) { c.open = true; const f = st.ff.find(z => z.cage === k); if (f) f.st = 0; spawnRing(st, 'hunter', st.lv.cageGuards, .5); st.events.push({ e: 'cage', x: cg.x, y: cg.y }); }
+  if (c.hp <= 0) { c.open = true; const f = st.ff.find(z => z.cage === k); if (f) f.status = FIREFLY.LOOSE; spawnRing(st, 'hunter', st.lv.cageGuards, .5); st.events.push({ e: 'cage', x: cg.x, y: cg.y }); }
   return true;
 }
 

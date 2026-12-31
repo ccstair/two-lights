@@ -1,7 +1,7 @@
 /* A sixtieth of a second. Only the device that runs the sea calls this. */
 import { adiff, dist, norm } from '../../engine/math.js';
 import { gTier } from '../content/gems.js';
-import { SHIELD_R } from '../content/tuning.js';
+import { FIREFLY, SHIELD_R, STATION } from '../content/tuning.js';
 import { magpiesCarry, moveShadows, sendShadows } from './shadows.js';
 import { crewWork, goDark, holdInRing, moveShip } from './ship.js';
 import { bramblePatrols, driftHazards, flyBlobs, flyBullets, flytrapHunts } from './shots.js';
@@ -32,8 +32,8 @@ export function step(st, inputs, dt) {
     return d < SHIELD_R + extra && d > SHIELD_R - 22 && Math.abs(adiff(Math.atan2(y - ship.y, x - ship.x), ship.shieldA)) < shieldArc(st) / 2;
   };
   const hunters = st.enemies.filter(e => e.type === 'hunter');
-  const followers = st.ff.filter(f => f.st === 1);
-  const sg = st.gems[3], shieldGem = sg ? sg.k : '', shieldTier = gTier(sg), arc = shieldArc(st);
+  const followers = st.ff.filter(f => f.status === FIREFLY.ABOARD);
+  const sg = st.gems[STATION.SHIELD], shieldGem = sg ? sg.k : '', shieldTier = gTier(sg), arc = shieldArc(st);
   ship.mass = Math.max(0, ship.mass - dt * .03);
   const shipSpeed = Math.hypot(ship.vx, ship.vy);
   // what the flytrap can swallow

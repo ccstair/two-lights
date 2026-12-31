@@ -33,6 +33,8 @@ export function dashCooldown(hg) { const T = gTier(hg), k = hg ? hg.k : ''; retu
 export const HELM_FEEL = { metal: 'heavy: slow to turn, fast once it is rolling, and it keeps rolling. It drops flint behind', ember: 'snappy, and it dashes: tap Dash, or a second finger anywhere. More Embers, less wait between dashes', mire: 'turns on a dime and stops dead; currents barely move it. It leaves a trail of dew' };
 export const HOLD_MAX = 3, DASH_SPEED = 640, DASH_T = .32, WALK_T = .5;
 export const CREW_COLORS = ['#ffb347', '#5fe3d9'];
+export const STATION = { HELM: 0, FRONT_LIGHT: 1, BACK_LIGHT: 2, SHIELD: 3 };   // a crew member between stations has -1
+export const FIREFLY = { LOOSE: 0, ABOARD: 1, STOLEN: 2, CAGED: 3 };
 export const STATIONS = ['Helm', 'Front light', 'Back light', 'Shield'];
 export const ST_POS = [[22, 0], [6, -17], [-14, 15], [-25, 0]];
 export const CUR_SPEED = 200, CUR_DIRS = { '<': [-1, 0], '>': [1, 0], '^': [0, -1], '_': [0, 1] };

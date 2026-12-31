@@ -5,17 +5,17 @@ test('two phones crew the ship on the TV', async ({ crew }) => {
   const x0 = await tv.sim(ls => ls.state.ship.x);
   await one.push(1, 0, () => tv.until((ls, x) => ls.state.ship.x > x + 40, x0));
   await two.push(0, -1, () => tv.until(ls => ls.state.bullets.length > 0));
-  await two.tap('.st[data-st="3"]'); await tv.until(ls => ls.state.crew[1].st === 3);
+  await two.tap('.st[data-st="3"]'); await tv.until(ls => ls.state.crew[1].station === 3);
   await two.tap('#btn-menu'); await expect(tv.$('#wait-sub')).toHaveText('Player 2 opened the menu');
   await two.tap('#btn-resume'); await expect(tv.$('#s-wait')).toBeHidden();
 });
 
 test('one phone sails with the copilot, and a second joins on the way', async ({ crew }) => {
   const { tv, code } = await crew.tvSail(1); await tv.calmSea();
-  await tv.until(ls => ls.state.crew[1].st > 0);
+  await tv.until(ls => ls.state.crew[1].station > 0);
   const two = await crew.phone('Player 2', `?join=${code}`); await two.readHowto();
-  await tv.until(ls => ls.net.has(1)); const was = await tv.sim(ls => ls.state.crew[1].st), to = was === 3 ? 2 : 3;
-  await two.tap(`.st[data-st="${to}"]`); await tv.until((ls, s) => ls.state.crew[1].st === s, to);
+  await tv.until(ls => ls.net.has(1)); const was = await tv.sim(ls => ls.state.crew[1].station), to = was === 3 ? 2 : 3;
+  await two.tap(`.st[data-st="${to}"]`); await tv.until((ls, s) => ls.state.crew[1].station === s, to);
 });
 
 test('the TV holds the sea while Player 1 is gone', async ({ crew }) => {

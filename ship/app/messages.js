@@ -110,7 +110,7 @@ function obey(d, who) {
 
 // a lone controller may take the copilot's station; the copilot finds another
 function takeStation(who, s) {
-  if (net.role === 'tv' && session.state && !net.has(1) && session.state.crew[1].st === s) { session.state.crew[1].st = -1; copilot.think = .6; }
+  if (net.role === 'tv' && session.state && !net.has(1) && session.state.crew[1].station === s) { session.state.crew[1].station = -1; copilot.think = .6; }
   setStation(session.state, who, s);
 }
 

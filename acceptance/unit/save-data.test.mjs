@@ -5,9 +5,9 @@ import { newState } from '../../ship/rules/state.js';
 import { quietSea } from './sea.mjs';
 
 test('a sea comes back from its save with its fireflies, gems and crystal', () => {
-  const st = quietSea(); st.ff[0].st = 1; st.cps[0] = true; st.gems[0] = { k: 'ember', tier: 2 }; st.hold.push('mire');
+  const st = quietSea(); st.ff[0].status = 1; st.cps[0] = true; st.gems[0] = { k: 'ember', tier: 2 }; st.hold.push('mire');
   const save = readSave(JSON.stringify(saveData(st, undefined, 5))), back = newState(save.idx, null, { gems: save.gems, hold: save.hold, resume: save, log: save.log });
-  assert.equal(back.ff[0].st, 1); assert.equal(back.cps[0], true); assert.equal(back.gems[0].tier, 2); assert.deepEqual(back.hold, ['mire']); assert.equal(back.ship.x, st.lv.checkpoints[0].x);
+  assert.equal(back.ff[0].status, 1); assert.equal(back.cps[0], true); assert.equal(back.gems[0].tier, 2); assert.deepEqual(back.hold, ['mire']); assert.equal(back.ship.x, st.lv.checkpoints[0].x);
 });
 
 test('what is not a save is no save, and an old gem gets its new name', () => {
