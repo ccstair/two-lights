@@ -57,7 +57,7 @@ test('a conversation holds the sea until the guest taps it on', async ({ crew })
 });
 
 test('a guest who drops can come back with the same code, and has the save', async ({ crew }) => {
-  const { host, guest, code } = await crew.pair();
+  const { host, guest, code } = await crew.pair(); await host.calmSea();   // or the first conversation holds the sea, on a slow day before the end of the test
   await guest.until(ls => ls.save && ls.save.idx === 0);
   await guest.page.reload(); await expect(host.$('#s-wait')).toBeVisible(); await expect(host.$('#wait-code')).toHaveText(code);
   await expect(guest.$('#slots .slot').first()).toContainText('Sea 1');
