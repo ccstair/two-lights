@@ -6,19 +6,20 @@
    shell      armoured until a blocked charge cracks it                             maw      an open mouth that drags the ship in: how hard, harder when wounded, from how far
    lured      goes to a light instead of the ship                                   agile    turns quickly
    heavy      a Lure shot stands beside it, not on it                               eatenAt  the tier of Flytrap shield that can swallow it
-   big        it goes with a bang                                                   letter   on a map */
+   big        it goes with a bang                                                   webbed   a web holds it
+   letter     on a map */
 export const ETYPES = {
-  wisp:    { r: 14, hp: 1,  speed: 78,  lured: true, eatenAt: 1 },
-  hunter:  { r: 15, hp: 2,  speed: 175, lured: true, agile: true, eatenAt: 1 },
-  spitter: { r: 21, hp: 4,  speed: 70,  big: true, eatenAt: 3 },
-  magpie:  { r: 16, hp: 2,  speed: 215, lured: true, agile: true, eatenAt: 2 },
-  lurker:  { r: 20, hp: 3,  speed: 440, big: true, stays: true, rests: { mode: 'hide', cool: 3 } },
+  wisp:    { r: 14, hp: 1,  speed: 78,  webbed: true, lured: true, eatenAt: 1 },
+  hunter:  { r: 15, hp: 2,  speed: 175, webbed: true, lured: true, agile: true, eatenAt: 1 },
+  spitter: { r: 21, hp: 4,  speed: 70,  webbed: true, big: true, eatenAt: 3 },
+  magpie:  { r: 16, hp: 2,  speed: 215, webbed: true, lured: true, agile: true, eatenAt: 2 },
+  lurker:  { r: 20, hp: 3,  speed: 440, webbed: true, big: true, stays: true, rests: { mode: 'hide', cool: 3 } },
   boss:    { r: 72, hp: 80, speed: 42,  big: true, heavy: true, stays: true },
   barnacle:{ r: 17, hp: 3,  speed: 0,   stays: true, rooted: true, letter: 'k' },
   husk:    { r: 17, hp: 2,  speed: 0,   stays: true, rooted: true },
   carapace:{ r: 26, hp: 9,  speed: 150, big: true, heavy: true, stays: true, shell: true, starts: { mode: 'sleep' }, rests: { mode: 'sleep', crack: 0 }, letter: 'C' },
   siphon:  { r: 46, hp: 18, speed: 30,  big: true, heavy: true, stays: true, maw: { pull: 330, reach: 600 }, starts: { mode: 'closed', cool: 4 }, rests: { mode: 'closed', cool: 5, mawOpen: 0 }, letter: 'Q' },
-  brood:   { r: 30, hp: 10, speed: 55,  big: true, stays: true, starts: { mode: 'sleep' }, rests: { mode: 'sleep', crack: 0 }, letter: 'H' },
+  brood:   { r: 30, hp: 10, speed: 55,  webbed: true, big: true, stays: true, starts: { mode: 'sleep' }, rests: { mode: 'sleep', crack: 0 }, letter: 'H' },
   whirl:   { r: 22, hp: 3,  speed: 0,   heavy: true, stays: true, rooted: true, letter: 'W' },
   spore:   { r: 18, hp: 4,  speed: 0 },
   mine:    { r: 11, hp: 1,  speed: 0,   big: true },

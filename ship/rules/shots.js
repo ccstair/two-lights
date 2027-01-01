@@ -1,7 +1,7 @@
 /* Everything in flight or adrift: bullets, blobs, stone chunks, slime, and what the bramble and the flytrap do. */
 import { TAU, adiff, clamp, dist, lerp, lerpAngle } from '../../engine/math.js';
 import { lightOf, shieldOf } from '../content/gems.js';
-import { STATIC, kindOf } from '../content/shadows.js';
+import { ETYPES, STATIC, kindOf } from '../content/shadows.js';
 import { BEACON_HIT, BEACON_R, FIREFLY, SHIELD_ARC, SHIELD_R, SHIP_R } from '../content/tuning.js';
 import { burst, damageEnemy, hurtShip, igniteNear, igniteSlime, nearestShadow, spawnEnemy, spawnRing } from './combat.js';
 import { LIGHTS, SHIELDS } from './gems.js';
@@ -92,14 +92,13 @@ function spreadSlime(st, dt) {
   }
 }
 
-const WEB_HOLDS = ['wisp', 'hunter', 'spitter', 'magpie', 'lurker', 'brood'];
 function distToLine(px, py, ax, ay, bx, by) { const vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy || 1, u = clamp(((px - ax) * vx + (py - ay) * vy) / L2, 0, 1); return dist(px, py, ax + vx * u, ay + vy * u); }
 
 // a web holds what touches it, and two webs near each other hold what crosses the thread between them
 function holdInWebs(st, dt) {
   const W = st.webs; if (!W.length) return;
   st.enemies.forEach(e => {
-    if (e.mode === 'hide' || e.swallowed > 0 || !WEB_HOLDS.includes(e.type)) return;
+    if (e.mode === 'hide' || e.swallowed > 0 || !ETYPES[e.type].webbed) return;
     const hold = web => { e.stuck = Math.max(e.stuck || 0, .2); e.webT = web.ct; };
     for (let a = 0; a < W.length; a++) {
       if (dist(W[a].x, W[a].y, e.x, e.y) < 30 + e.r * .5) { hold(W[a]); W[a].life -= dt * 1.5; return; }
