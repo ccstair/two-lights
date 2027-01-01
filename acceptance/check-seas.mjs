@@ -5,8 +5,9 @@ import { ACTIONS } from '../ship/content/actions.js';
 import { CAST } from '../ship/content/cast.js';
 import { CAVES } from '../ship/content/caves.js';
 import { composeWorld } from '../ship/content/compose.js';
-import { GEMS, GEM_CH, GEM_KINDS, stationKind } from '../ship/content/gems.js';
+import { GEMS, GEM_CH, GEM_KINDS, comboFor, stationKind } from '../ship/content/gems.js';
 import { JOURNEY } from '../ship/content/journey.js';
+import { RELEASES } from '../ship/content/releases.js';
 import { SCENES, SCRIPT } from '../ship/content/script.js';
 import { BOSS_DEF, STATIC_CH, WAVES } from '../ship/content/shadows.js';
 import { STATIONS } from '../ship/content/tuning.js';
@@ -45,6 +46,7 @@ export function wrongWithSea(sea, script = SCRIPT, scenes = SCENES) {
   need(stations.length > 1 && new Set(stations).size === stations.length && stations.every(s => STATIONS[s]), 'it needs two or more stations, each one the ship has');
   for (const k of gemKinds) need(Object.hasOwn(GEMS, k) && !GEMS[k].combo, `no gem is called '${k}'`);
   for (const [at, id] of Object.entries(actions)) { need(stations.some(s => stationKind(s) === at), `it gives an action to '${at}', which it does not have`); need(Object.hasOwn(ACTIONS, id) && ACTIONS[id].every, `no action a sea can give is called '${id}'`); }
+  (sea.kit || []).forEach((kinds, s) => { const two = [...new Set(kinds)]; need(kinds.length <= 3 && two.length <= 2 && two.every(k => Object.hasOwn(GEMS, k)) && (two.length < 2 || comboFor(s, ...two)), `its kit has gems that do not fit together at station ${s}: ${kinds.join(', ')}`); });
   need(Object.hasOwn(BOSS_DEF, sea.guardian), `no guardian is called '${sea.guardian}'`);
   for (const p of PAINTS) need(sea.palette[p], `its palette has no ${p}`);
   need(MODES.includes(sea.tune.mode), `no tune is in '${sea.tune.mode}'`); for (const k of ['root', 'bpm', 'prog', 'riff', 'A', 'B']) need(sea.tune[k], `its tune has no ${k}`);
@@ -69,7 +71,7 @@ export function sharedNames(seas) {
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const folders = await Promise.all(JOURNEY.map(async ({ id }) => (await import(`../ship/content/seas/${id}/sea.js`)).default));
-  const wrong = [...folders.flatMap(sea => wrongWithSea(sea).map(w => `${sea.id}: ${w}`)), ...sharedNames(folders)];
+  const wrong = [...folders.flatMap(sea => wrongWithSea(sea).map(w => `${sea.id}: ${w}`)), ...sharedNames(folders), ...JOURNEY.filter(({ id }) => !RELEASES.some(r => r.seas.includes(id))).map(({ id }) => `${id}: no release in ship/content/releases.js says it came out`)];
   if (wrong.length) { console.error(wrong.join('\n')); process.exit(1); }
   console.log(`seas ok (${folders.length})`);
 }

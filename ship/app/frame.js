@@ -4,7 +4,6 @@ import { $ } from '../../engine/dom.js';
 import { net } from '../../engine/net.js';
 import { quality, qualityTick, screen } from '../../engine/screen.js';
 import { steering } from '../../engine/stick.js';
-import { nextSea } from '../content/journey.js';
 import { SNAP_MS, TV_SNAP_MS } from '../content/tuning.js';
 import { copilot } from '../rules/copilot.js';
 import { guestView, hostView, snapshot } from '../rules/snapshot.js';
@@ -12,7 +11,7 @@ import { step } from '../rules/step.js';
 import { sceneHold, sceneNext } from '../rules/story.js';
 import { render } from '../graphics/render.js';
 import { handleEvents } from './events.js';
-import { gameStarted, loadLevel } from './flow.js';
+import { gameStarted, loadLevel, seaAfter } from './flow.js';
 import { updateHud } from './hud.js';
 import { forced, myInput } from './input.js';
 import { updateMusic } from './mood.js';
@@ -66,7 +65,7 @@ function playOn(dt) {
   session.acc += dt;
   while (session.acc >= 1 / 60) {
     session.acc -= 1 / 60;
-    if (step(session.state, inputs, 1 / 60) === 'next') { loadLevel(nextSea(session.state.sea)); if (session.state.phase === 'end') break; }
+    if (step(session.state, inputs, 1 / 60) === 'next') { loadLevel(seaAfter(session.state)); if (session.state.phase === 'end') break; }
   }
 }
 

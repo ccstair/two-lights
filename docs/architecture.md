@@ -61,6 +61,8 @@ Everything is a native ES module, so there is still no build step. The page list
 | joining and messages | `engine/net.js`, `onMessage()` |
 | the TV | `ship/app/tv.js`: `tvStart()`, `tvSync()` |
 | saves | `saveData()`, `persistSave()` |
+| starting a journey or a visit | `setSail()`; what a slot holds, `savedJourney()` |
+| releases, and phones that differ | `ship/content/releases.js`, `meet()` |
 | what happens between seas | `loadLevel()`, `openCut()`; the scenes are in each sea's `story.js` |
 
 ### Decisions apart from the page
@@ -143,6 +145,8 @@ sequenceDiagram
 ```
 
 ## 5. Part: dropping out and coming back
+
+Every link opens with `hello`, which carries the release. If the two differ, `meet()` shows which device to reload and nothing else is listened to.
 
 A lost phone does not end the game, because the state is in the host's memory. A host that reloads loses it: the save remains, but the new game has a new code.
 

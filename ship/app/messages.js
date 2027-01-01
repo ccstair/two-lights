@@ -3,6 +3,8 @@ import { $, keepAwake } from '../../engine/dom.js';
 import { net } from '../../engine/net.js';
 import { cam } from '../../engine/screen.js';
 import { voice } from '../../engine/voice.js';
+import { isSea } from '../content/journey.js';
+import { RELEASE } from '../content/releases.js';
 import { PEER_PREFIX } from '../content/tuning.js';
 import { copilot } from '../rules/copilot.js';
 import { parseLevel } from '../rules/sea.js';
@@ -10,16 +12,16 @@ import { dropGem, fitGem, setStation, unfitGem } from '../rules/stations.js';
 import { sceneNext, sceneSkip } from '../rules/story.js';
 import { audio } from './audio.js';
 import { handleEvents } from './events.js';
-import { applyCommand, startGame } from './flow.js';
+import { applyCommand, setSail, startGame } from './flow.js';
 import { setConn, voiceButton } from './hud.js';
 import { readPushMessage } from './push.js';
 import { openRefit } from './refit.js';
 import { selectSlot, writeSave } from './saves.js';
 import { closeCut, cutAdvance, cutRemote } from './scenes.js';
-import { hideScreens, show, showIntro, showWait, toast } from './screens.js';
+import { hideScreens, show, showEnd, showIntro, showWait, toast } from './screens.js';
 import { ctl, session } from './session.js';
 import { ctrlHello, ctrlLobbyRender, ctrlToLobby, onCtrlConnected, onCtrlDisconnected, sendLobby, tvLobby, tvLobbyRender, tvStart } from './tv.js';
-import { WAIT, lostLinkCard, partnerWaitCard } from './waiting.js';
+import { WAIT, lostLinkCard, partnerWaitCard, releaseCard } from './waiting.js';
 
 net.prefix = PEER_PREFIX;
 
@@ -53,18 +55,35 @@ function setPartnerPaused(on, why) {
 function onConnected() {
   voice.reconnected();
   session.partnerPaused = false;
-  if (net.role === 'host') { if (!session.running) { startGame('host'); show('s-howto'); } else hideScreens(); }
-  else if (session.running) hideScreens();   // a guest or controller that found its way back; a fresh guest starts when the other side says hello
-  net.send({ t: 'hello', v: 2 });
+  net.send({ t: 'hello', r: RELEASE });   // nothing starts until the other side has said the same
 }
 
-function onDisconnected() { if (session.running) showWait(lostLinkCard(net.role === 'host')); }
+function onDisconnected() { if (session.running && !session.apart) showWait(lostLinkCard(net.role === 'host')); }
 
 function onMessage(d, seat) {
   if (!d || typeof d !== 'object') return;
+  if (d.t === 'hello') { meet(d); return; }
+  if (session.apart) return;
   if (d.t === 'voice') partnerMic(!!d.on);
   else if (net.role === 'host' || net.role === 'tv') { const who = net.role === 'tv' ? (seat | 0) : 1; if (d.t === 'in') takePush(d, who); else if (d.t === 'cmd') obey(d, who); }
   else if (Object.hasOwn(NEWS, d.t)) NEWS[d.t](d);
+}
+
+// the first thing said on any link. Two releases may not understand each other, so they go no further
+function meet(d) {
+  session.apart = d.r !== RELEASE && net.role !== 'tv';
+  if (net.role === 'tv') { tvNotice(d.r === RELEASE ? '' : `${(d.r | 0) < RELEASE ? 'A phone' : 'This TV'} has an older version of the game. Reload it, then join again`); return; }
+  if (session.apart) { partWays(releaseCard({ mine: RELEASE, theirs: d.r | 0, tv: !!d.tv, isHost: net.role === 'host' })); return; }
+  if (session.running) hideScreens();   // one of us found the way back
+  if (net.role === 'host') { if (!session.running) setSail('host', session.visit); }
+  else if (d.tv) ctrlHello(d); else begin('guest');
+}
+
+function tvNotice(text) { $('tv-status').textContent = text; if (text && session.running) toast(text, 6000); }
+
+function partWays(card) {
+  showWait(card);
+  if (net.role === 'guest') setTimeout(() => { if (session.apart) net.leave(); }, 500);   // once our own hello is through: a seat is no use to a phone that cannot play
 }
 
 function partnerMic(on) {
@@ -94,7 +113,7 @@ const COMMANDS = {
 };
 // what only a TV's controllers may ask for
 const TV_COMMANDS = {
-  start() { tvStart(); },
+  start(d) { tvStart(isSea(d.sea) ? d.sea : ''); },
   slot(d) { if (!session.running) { selectSlot(d.i | 0); tvLobbyRender(); sendLobby(); } },
   clear(d) { if (!session.running) { writeSave(null, d.i | 0); tvLobbyRender(); sendLobby(); } },
   lobby() { if (session.running) tvLobby(); },
@@ -117,7 +136,6 @@ function takeStation(who, s) {
 /* ---- a guest or a controller hears ---- */
 
 const NEWS = {
-  hello(d) { if (d.tv) ctrlHello(d); else begin('guest'); },
   lobby(d) { if (session.running) ctrlToLobby(d); else ctrlLobbyRender(d); },
   go() { begin('ctrl'); },
   save(d) { writeSave(d.d); },
@@ -131,7 +149,7 @@ function takeSnapshot(d) {
   followWait(d.pz | 0);
   keepSnapshot(session.remote, d);
   if (d.ev && d.ev.length) handleEvents(d.ev);
-  if (d.ph === 'end') { if (d.jl) $('end-log').textContent = d.jl; show('s-end'); } else if (!$('s-end').hidden) hideScreens();
+  if (d.ph === 'end') showEnd({ visit: !!d.vi, sea: d.sea }, d.jl || ''); else if (!$('s-end').hidden) hideScreens();
 }
 
 // the sea is held, or let go, on the device that runs it: show the same here, unless this player is busy with a screen of their own

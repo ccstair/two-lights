@@ -50,7 +50,7 @@ export const net = {
     p.on('disconnected', () => { if (this.peer === p && this.wantReconnect) setTimeout(() => { try { if (this.peer === p && !p.destroyed) p.reconnect(); } catch (e) {} }, 800); });
     p.on('error', err => {
       if (this.peer !== p) return;
-      if (err.type === 'peer-unavailable') { this.status('No game with that code yet. Is your partner on the "Your code" screen? Trying again…', true); this.scheduleDial(2500); return; }
+      if (err.type === 'peer-unavailable') { this.status('No game with that code yet. Is your partner on the "Your code" screen? If it is, reload both phones: one may have an older version. Trying again…', true); this.scheduleDial(2500); return; }
       this.status(friendlyError(err), true); this.on.light('warn');
     });
   },

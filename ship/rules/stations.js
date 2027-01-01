@@ -3,6 +3,14 @@ import { rnd } from '../../engine/math.js';
 import { GEMS, comboFor, gTier, shieldOf } from '../content/gems.js';
 import { HOLD_MAX, SHIELD_ARC, STATION, WALK_T } from '../content/tuning.js';
 
+// what a sea starts a visitor with: for each station, the kinds of gem in it
+export function kitGems(kit = []) {
+  return [0, 1, 2, 3].map(s => {
+    const kinds = kit[s] || [], [a, b] = new Set(kinds); if (!a) return null; if (!b) return { k: a, tier: kinds.length };
+    return { k: comboFor(s, a, b), tier: kinds.length, mix: { [a]: kinds.filter(k => k === a).length, [b]: kinds.filter(k => k === b).length } };
+  });
+}
+
 export function shieldArc(st) {
   const g = st.gems[STATION.SHIELD];
   if (!g || !shieldOf(g.k).traps) return SHIELD_ARC;

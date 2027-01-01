@@ -3,12 +3,13 @@ import { device } from '../../engine/device.js';
 import { $ } from '../../engine/dom.js';
 import { net } from '../../engine/net.js';
 import { seaDef, seaNumber } from '../content/journey.js';
+import { RELEASE } from '../content/releases.js';
 import { CREW_COLORS, SLOTS } from '../content/tuning.js';
 import { copilot } from '../rules/copilot.js';
 import { MUSIC, audio } from './audio.js';
-import { startGame, teardown } from './flow.js';
+import { setSail, startGame, teardown } from './flow.js';
 import { applyCrewColors } from './hud.js';
-import { saveSummary, slotHtml } from './save-data.js';
+import { sailsTo, saveSummary, slotHtml } from './save-data.js';
 import { loadSave, refreshSaveRow, slot } from './saves.js';
 import { openCut } from './scenes.js';
 import { hideScreens, show, showWait, toast } from './screens.js';
@@ -36,17 +37,18 @@ export function tvLobbyRender() {
   const link = joinLink(); $('tv-url').textContent = link.replace(/^https?:\/\//, '').replace(/\?.*$/, '');
   if ($('tv-qr').dataset.code !== code && typeof qrcode === 'function') { try { const q = qrcode(0, 'M'); q.addData(link); q.make(); $('tv-qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); $('tv-qr').dataset.code = code; } catch (e) {} }
   [0, 1].forEach(i => { const el = $('tvp' + i); el.classList.toggle('on', net.has(i)); el.querySelector('span').textContent = net.has(i) ? 'aboard ✦' : 'waiting…'; });
-  const sv = loadSave(); $('tv-save').textContent = sv ? `Continuing from Sea ${seaNumber(sv.sea)} · ${seaDef(sv.sea).name}` : 'A new journey, from the Shallows';
+  const sv = loadSave(); $('tv-save').textContent = sv ? (sailsTo(sv) ? `Continuing from Sea ${seaNumber(sailsTo(sv))} · ${seaDef(sailsTo(sv)).name}` : 'Every sea crossed, and more to come') : 'A new journey, from the Shallows';
   $('tv-hint').textContent = !net.has(0) ? 'Scan the code with a phone camera, or open the address and tap Join with a code.' : net.has(1) ? 'Both aboard. Tap Set sail on a phone.' : 'One aboard. Set sail with a copilot, or wait for the second phone.';
 }
 
 function lobbyMsg() { return { t: 'lobby', slot, players: seats(), slots: Array.from({ length: SLOTS }, (_, i) => saveSummary(loadSave(i))) }; }
 export function sendLobby() { if (net.role === 'tv' && !session.running) net.send(lobbyMsg()); }
-export function tvStart() { if (session.running || !net.has(0)) return; ctl.in = [null, null]; ctl.ready = [false, false]; ctl.paused = [false, false]; ctl.holdKey = null; startGame('tv'); net.send({ t: 'go' }); if (session.freshStart) { session.freshStart = false; openCut('intro'); } }
+// visit: a sea a controller picked from the list, or '' for the journey in the chosen slot
+export function tvStart(visit = '') { if (session.running || !net.has(0)) return; ctl.in = [null, null]; ctl.ready = [false, false]; ctl.paused = [false, false]; ctl.holdKey = null; setSail('tv', visit); net.send({ t: 'go' }); if (session.opening) { const scene = session.opening; session.opening = ''; openCut(scene); } }
 export function tvLobby() { teardown(); ctl.holdKey = null; ctl.hold = false; refreshSaveRow(); show('s-tv'); tvLobbyRender(); net.send(lobbyMsg()); }
 
 export function onCtrlConnected(i) {
-  net.sendTo(i, { t: 'hello', v: 2, tv: true, p: i, go: session.running });
+  net.sendTo(i, { t: 'hello', r: RELEASE, tv: true, p: i, go: session.running });
   if (session.running) { ctl.ready[i] = true; ctl.paused[i] = false; ctl.in[i] = null; if (i === 1) toast('Player 2 is aboard', 2200); }
   else { tvLobbyRender(); sendLobby(); }
 }
