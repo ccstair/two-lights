@@ -59,6 +59,7 @@ Everything is a native ES module, so there is still no build step. The page list
 | what a guest is told | `ship/rules/snapshot.js`: `snapshot()`, `guestView()`, `hostView()` |
 | controls | `engine/stick.js`, `myInput()` |
 | joining and messages | `engine/net.js`, `onMessage()` |
+| how much time a picture stands for | `evenClock()` in `engine/clock.js` |
 | the TV | `ship/app/tv.js`: `tvStart()`, `tvSync()` |
 | saves | `saveData()`, `persistSave()` |
 | starting a journey or a visit | `setSail()`; what a slot holds, `savedJourney()` |
