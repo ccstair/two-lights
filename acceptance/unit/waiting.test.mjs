@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WAIT, lostLinkCard, partnerWaitCard, tvWaitCard, tvWaitReason } from '../../ship/app/waiting.js';
 
-const both = { seats: [true, true], ready: [true, true], paused: [false, false] };
+const both = { seats: [true, true], quiet: [false, false], ready: [true, true], paused: [false, false] };
 
 test('the TV waits for nobody when both are aboard and playing', () => { assert.equal(tvWaitCard(both), null); assert.equal(tvWaitReason(both), WAIT.NO); });
 
@@ -19,3 +19,8 @@ test('the TV says who is reading and who paused', () => {
 test('only a host is shown the code when the link is lost', () => { assert.equal(lostLinkCard(true).code, true); assert.equal(lostLinkCard(false).code, false); });
 
 test('a pause with no reason given is the partner’s menu', () => { assert.equal(partnerWaitCard().title, 'Your partner paused the game'); assert.notEqual(partnerWaitCard(WAIT.READING).title, partnerWaitCard().title); });
+
+test('the TV waits for a Player 1 whose phone is put away, and for nobody else’s', () => {
+  const one = { ...both, quiet: [true, false] }; assert.equal(tvWaitReason(one), WAIT.PLAYER_GONE); assert.match(tvWaitCard(one).sub, /asleep/);
+  const two = { ...both, quiet: [false, true], ready: [true, false] }; assert.equal(tvWaitReason(two), WAIT.NO); assert.equal(tvWaitCard(two), null);
+});

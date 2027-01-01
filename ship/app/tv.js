@@ -27,7 +27,7 @@ export function tvBegin() {
 }
 
 const seats = () => [net.has(0), net.has(1)];
-export const controllers = () => ({ seats: seats(), ready: ctl.ready, paused: ctl.paused });
+export const controllers = () => ({ seats: seats(), quiet: [net.quiet(0), net.quiet(1)], ready: ctl.ready, paused: ctl.paused });
 
 function joinLink() { return location.origin + location.pathname.replace(/[^/]*$/, '') + '?join=' + net.code; }
 

@@ -19,6 +19,9 @@ The word on the left is the one to use. Some of the code is older than the words
 **Save**: a journey as it is kept on a device. A device has three **slots** for them.
 **Log**: how each sea of a journey went. In code: `log`.
 **Link**: the direct connection between two devices, over which they send each other messages. In code: `conn`. _Avoid_: socket.
+**Beat**: the word a device says twice a second while its page is in front, so the other knows it is there. In code: `beat()`.
+**Quiet**: a device whose link is up but that has not been heard from for 2 s. In code: `net.quiet()`. _Avoid_: away, idle.
+**Pass**: what a phone calls itself to one host or TV, so it gets its own place back. In code: `passFor()`.
 **Call**: a phone's try at a link to the device that runs the sea. It rings until it is answered, and a phone makes one at a time. In code: `dial()`.
 **Snapshot**: the sea as it is at one moment, sent to the devices that do not run it. _Avoid_: frame, update.
 **Event**: something that just happened in the rules, for the app to show or sound.

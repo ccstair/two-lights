@@ -23,6 +23,12 @@ export function persistSave(force) {
 
 export function keepFinished() { const d = JSON.stringify(finishedSave(session.state, Date.now())); writeSave(d); if (device.mode === 'host') net.send({ t: 'save', d }); }
 
+// what this phone calls itself to the host or the TV with this code, so that it gets its own place back. Made up anew for every code, and it says nothing about the player
+export function passFor(code) {
+  const KEY = 'ls-pass'; try { const p = JSON.parse(localStorage.getItem(KEY)); if (p && p.code === code && p.pass) return p.pass; } catch (e) {}
+  const pass = Math.random().toString(36).slice(2, 12); try { localStorage.setItem(KEY, JSON.stringify({ code, pass })); } catch (e) {} return pass;
+}
+
 let clearArmed = -1;
 
 export function refreshSaveRow() {

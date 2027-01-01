@@ -65,3 +65,35 @@ test('two phones that cannot reach each other are told so, until one answers', t
   net.peer.fire('error', { type: 'peer-unavailable' }); t.mock.timers.tick(2600); assert.match(said.at(-1)[0], /Looking for ABCD/, 'nobody there is another matter');
   t.mock.timers.tick(12_100); answer(calls.at(-1)); assert.equal(said.at(-1)[0], 'Connected');
 });
+
+// hosting, with the clock the test's
+const hosting = (t, tv) => { t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] }); calls = []; net.host(tv); net.peer.fire('open'); t.after(() => net.leave()); };
+const rings = pass => { const c = call(); c.metadata = { pass }; net.peer.fire('connection', c); return c; };
+
+test('a phone that is heard from is not quiet, and one that stops is', t => {
+  hosting(t); const c = rings('a'); answer(c);
+  for (let i = 0; i < 10; i++) { t.mock.timers.tick(500); c.fire('data', { t: 'beat' }); } assert.equal(net.quiet(), false);
+  const silence = beats => { for (let i = 0; i < beats; i++) t.mock.timers.tick(500); };
+  silence(3); assert.equal(net.quiet(), false); silence(2); assert.equal(net.quiet(), true);
+  c.fire('data', { t: 'beat' }); assert.equal(net.quiet(), false);
+});
+
+test('a beat is not passed on to the game', t => {
+  const heard = []; net.on.message = d => heard.push(d.t); t.after(() => { net.on.message = () => {}; });
+  hosting(t); const c = rings('a'); answer(c); c.fire('data', { t: 'beat' }); c.fire('data', { t: 'hello' }); assert.deepEqual(heard, ['hello']);
+});
+
+test('a phone that slept does not take the other for quiet when it wakes', t => {
+  hosting(t); const c = rings('a'); answer(c); t.mock.timers.setTime(Date.now() + 60_000); assert.equal(net.quiet(), false);
+  t.mock.timers.tick(500); assert.equal(net.quiet(), false);
+});
+
+test('a guest back from a dead phone is let in once the old link has missed its beats, and that link is closed', t => {
+  hosting(t); const old = rings('a'); answer(old); t.mock.timers.tick(200); const c = rings('a'); assert.equal(net.conn, old);
+  t.mock.timers.tick(1500); assert.equal(net.conn, c); assert.equal(old.hungUp, true); answer(c); assert.equal(net.connected, true);
+});
+
+test('a stranger with the code does not take the place of a guest who is playing', t => {
+  hosting(t); const guest = rings('a'); answer(guest); const c = rings('b');
+  for (let i = 0; i < 20; i++) { t.mock.timers.tick(250); guest.fire('data', { t: 'beat' }); } assert.equal(net.conn, guest); assert.equal(c.hungUp, true); assert.equal(guest.hungUp, false);
+});

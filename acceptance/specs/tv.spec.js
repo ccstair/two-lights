@@ -49,3 +49,17 @@ test('a phone that joins a sea under way gets its controls though the TV’s fir
   const two = await crew.phone('Player 2', `?join=${code}`); await two.readHowto();
   await two.tap('.st[data-st="3"]'); await tv.until(ls => ls.state.crew[1].station === 3);
 });
+
+test('Player 1, whose phone died, is Player 1 again though the TV had not noticed', async ({ crew }) => {
+  const { tv, code, pads: [one] } = await crew.tvSail(1); await tv.calmSea();
+  const back = await crew.restarted(one, `?join=${code}`); await expect(back.$('#s-howto')).toBeVisible({ timeout: 5000 });
+  expect(await tv.sim(ls => [ls.net.has(0), ls.net.has(1)])).toEqual([true, false]); await back.readHowto();
+  const t = await tv.sim(ls => ls.state.time); await tv.until((ls, was) => ls.state.time > was + .5, t); await expect(tv.$('#s-wait')).toBeHidden();
+});
+
+test('the TV waits while Player 1’s phone is put away, and the copilot stands in for Player 2', async ({ crew }) => {
+  const { tv, pads: [one, two] } = await crew.tvSail(2);
+  await one.putAway(true); await expect(tv.$('#s-wait')).toBeVisible({ timeout: 4000 }); await one.putAway(false); await expect(tv.$('#s-wait')).toBeHidden();
+  await two.putAway(true); await tv.until(ls => ls.net.quiet(1)); await expect(tv.$('#s-wait')).toBeHidden(); await tv.calmSea();
+  const t = await tv.sim(ls => ls.state.time); await tv.until((ls, was) => ls.state.time > was + .5, t);
+});

@@ -20,16 +20,24 @@ import { pushIsDue, pushMessage, stillHeld, timesTold } from './push.js';
 import { rateShow } from './rating.js';
 import { persistSave } from './saves.js';
 import { cutTick, sceneLine } from './scenes.js';
+import { hideScreens, showWait } from './screens.js';
 import { ctl, session } from './session.js';
 import { subTick, talkTick } from './talk.js';
 import { controllers, tvSync } from './tv.js';
-import { WAIT, tvWaitReason } from './waiting.js';
+import { WAIT, quietCard, tvWaitReason } from './waiting.js';
 
 const runsTheSea = () => !isRemote() && !!device.mode;
 const anyOpen = (...ids) => ids.some(id => !$(id).hidden);
 // why the sea is held, for the others to show
 function waitingFor() { return anyOpen('s-refit') ? WAIT.REFIT : device.mode === 'tv' ? tvWaitReason(controllers()) : anyOpen('s-menu') ? WAIT.MENU : WAIT.NO; }
-function seaIsHeld() { return (device.mode === 'host' && (!net.connected || session.partnerPaused)) || (device.mode === 'tv' && ctl.hold) || anyOpen('s-menu', 's-refit', 's-howto', 's-wait', 's-cut'); }
+function seaIsHeld() { return (device.mode === 'host' && (!net.connected || net.quiet() || session.partnerPaused)) || (device.mode === 'tv' && ctl.hold) || anyOpen('s-menu', 's-refit', 's-howto', 's-wait', 's-cut'); }
+
+// the other device has gone quiet, or is back: say so, unless this player has a screen of their own open. A TV has its own card, see tvSync()
+function quietSync() {
+  const quiet = net.quiet(); if (quiet === session.quietShown) return;
+  if (quiet) { if (!document.body.classList.contains('screen-open')) { session.quietShown = true; showWait(quietCard(device.mode === 'ctrl')); } }
+  else { session.quietShown = false; if (!$('s-wait').hidden && net.connected) hideScreens(); }
+}
 
 function frame(now) {
   if (!session.running) return;
@@ -38,6 +46,7 @@ function frame(now) {
   const gap = now - session.lastFrame; if (gap < (quality.cool || device.mode === 'ctrl' ? 30 : 14)) return;
   const work0 = performance.now();
   const dt = Math.min(.067, gap / 1000); session.lastFrame = now;
+  if (device.mode === 'host' || isRemote()) quietSync();
   subTick(dt); cutTick(dt);
   const view = runsTheSea() ? runSea(now, dt) : isRemote() ? followSea(now, dt) : null;
   session.view = view;
@@ -74,7 +83,7 @@ function playOn(dt) {
 // both players' pushes, wherever their thumbs are; the copilot's where there is no second player
 function crewInputs(dt) {
   const now = performance.now(), second = () => forced[1] || copilot.update(session.state, dt);
-  if (device.mode === 'tv') return [forced[0] || stillHeld(ctl.in[0], now), net.has(1) ? stillHeld(ctl.in[1], now) : second()];
+  if (device.mode === 'tv') return [forced[0] || stillHeld(ctl.in[0], now), net.has(1) && !net.quiet(1) ? stillHeld(ctl.in[1], now) : second()];
   return [forced[0] || myInput(), device.mode === 'solo' ? second() : stillHeld(session.guestInput, now)];
 }
 
