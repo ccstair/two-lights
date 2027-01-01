@@ -77,6 +77,10 @@ Most of `ship/app/` works the page, the link or the sound, and only a browser ca
 
 A message goes to `onMessage()`. A device that runs the sea looks a request up in `COMMANDS`, or in `TV_COMMANDS` when it is a TV; a guest or a controller looks up what it is told in `NEWS`. A new request is one line in a table.
 
+### A new sea
+
+[new-sea.md](new-sea.md) goes through it.
+
 ### A new gem or combo
 
 An entry in `ship/content/gems.js` with what it does at each station. If no gem does it yet, an entry in `HELMS`, `LIGHTS` or `SHIELDS` in `ship/rules/gems.js`. Its shot is a line in `SHOTS` in `ship/graphics/ship.js`; without one it is a plain streak. A sea drops the gems in its `gemKinds`, or the usual three.

@@ -47,6 +47,10 @@ export const LIGHTS = {
     strikes(st, b, e) { addWeb(st, e.x, e.y, b.tier); e.stuck = Math.max(e.stuck || 0, e.type === 'boss' ? .25 : .9); e.webT = b.tier; },
     ends(st, b, x, y) { addWeb(st, x, y, b.tier); },
   },
+  ice: {
+    // colder with every hit: slow, and at the third it stands still for a moment
+    strikes(st, b, e) { e.chill = (e.slow > 0 && e.chill || 0) + 1; e.slow = Math.max(e.slow, 1.6 + .4 * b.tier); e.cold = true; if (e.chill < 3) return; e.chill = 0; e.stun = Math.max(e.stun, (e.type === 'boss' ? .2 : .7) + .15 * b.tier); st.events.push({ e: 'freeze', x: e.x, y: e.y }); },
+  },
   flare: {
     strikes(st, b, e) { if (ETYPES[e.type].heavy) addTorch(st, b.x, b.y, b.tier); else { e.flare = 3.5 + b.tier; e.flareCt = b.tier; st.events.push({ e: 'lantern', x: e.x, y: e.y }); } },
     ends(st, b, x, y) { addTorch(st, x, y, b.tier); },
@@ -84,6 +88,7 @@ export const SHIELDS = {
     turns(st, b, { shieldTier }) { st.slime.push({ id: st.nextId++, x: b.x, y: b.y, life: 2.6, life0: 2.6, r: 24 + 4 * shieldTier, dps: 1.4 + .5 * shieldTier, hot: true }); if (st.slime.length > 40) st.slime.shift(); st.events.push({ e: 'slag', x: b.x, y: b.y }); return false; },
     meets(st, e, at, near) { const { shieldTier } = near; ram(st, e, at, near); burst(st, e.x, e.y, 55 + 25 * shieldTier, .8 + .4 * shieldTier, e); e.burn = Math.max(e.burn, 1.5 + .5 * shieldTier); },
   },
+  ice: { meets(st, e, at, { shieldTier }) { e.slow = Math.max(e.slow, 1.5 + .5 * shieldTier); e.cold = true; } },
   mire: thinner,
   gut: {
     ...thinner,

@@ -143,6 +143,17 @@ function sporeMind(st, e, go, { dt, ship }) {
   }
 }
 
+function skaterMind(st, e, go, { dt, ship }) {
+  // stands, marks where the ship will be, and crosses the ice to it in one straight line. Once it is off it cannot turn
+  e.modeT = (e.modeT ?? rnd(.6, 1.2)) - dt;
+  if (e.mode === 'glide') { go.tx = e.dvx; go.ty = e.dvy; go.speed = 390; go.lock = true; if (e.modeT <= 0) { e.mode = ''; e.modeT = rnd(1.1, 1.8); } return; }
+  if (go.d > 420 || !los(st, e.x, e.y, ship.x, ship.y)) { const s = seek(st, e, ship.x, ship.y); go.tx = s.x; go.ty = s.y; go.speed = 130; e.modeT = Math.max(e.modeT, .7); e.tele = 0; return; }
+  go.tx = go.ty = 0; e.tele = e.modeT < .7 ? 1 - Math.max(0, e.modeT) / .7 : 0;
+  if (e.modeT > 0) return;
+  const ahead = go.d / 390 * .6, a = Math.atan2(ship.y + ship.vy * ahead - e.y, ship.x + ship.vx * ahead - e.x);
+  e.mode = 'glide'; e.modeT = 1.2; e.dvx = Math.cos(a); e.dvy = Math.sin(a); e.tele = 0; st.events.push({ e: 'dive', x: e.x, y: e.y });
+}
+
 export function drawnToLight(st, e, go, lure) {
   // drawn to the light like a moth: circle it, forget the ship
   const ld = dist(lure.x, lure.y, e.x, e.y), s = seek(st, e, lure.x, lure.y), w = ld < 60 ? 1 : .35;
@@ -151,7 +162,7 @@ export function drawnToLight(st, e, go, lure) {
 }
 
 // what each shadow does with itself, by type. A new shadow needs a line here, one in ETYPES and one in PORTRAITS
-const MINDS = { wisp: wispMind, hunter: hunterMind, spitter: spitterMind, magpie: magpieMind, lurker: lurkerMind, barnacle: barnacleMind, husk: huskMind, carapace: carapaceMind, siphon: siphonMind, brood: broodMind, spore: sporeMind };
+const MINDS = { wisp: wispMind, hunter: hunterMind, spitter: spitterMind, magpie: magpieMind, lurker: lurkerMind, barnacle: barnacleMind, husk: huskMind, carapace: carapaceMind, siphon: siphonMind, brood: broodMind, spore: sporeMind, skater: skaterMind };
 
 export function mindOf(st, e) {
   if (e.type !== 'boss') return MINDS[e.type];

@@ -30,6 +30,10 @@ export const GEMS = {
     helm: { resp: [7, 1], top: [.86, .04], drag: 7, cur: .45, feel: 'turns on a dime and stops dead; currents barely move it. It leaves a trail of dew' },
     light: { every: .17, speed: 390, life: [.9, 0] },
     shield: { traps: true, skin: 'mire' } },
+  ice: { name: 'Ice', col: '#a8dcff', rgb: '168,220,255', letter: 'I',
+    helm: { resp: [2.2, .2], top: [1.1, .05], drag: .6, cur: .8, feel: 'it glides: slow to turn, and slow to stop' },
+    light: { every: .34, speed: 470, life: [.9, .1], dmg: .8, room: 8, lamp: 60 },
+    shield: { skin: 'ice' } },
 };
 export const GEM_KINDS = ['metal', 'ember', 'mire'];   // what a sea has when it does not say
 export const GEM_CH = Object.fromEntries(Object.entries(GEMS).map(([k, g]) => [g.letter, k]));

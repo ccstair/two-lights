@@ -22,6 +22,7 @@ export const ETYPES = {
   brood:   { r: 30, hp: 10, speed: 55,  webbed: true, big: true, stays: true, starts: { mode: 'sleep' }, rests: { mode: 'sleep', crack: 0 }, letter: 'H' },
   whirl:   { r: 22, hp: 3,  speed: 0,   heavy: true, stays: true, rooted: true, letter: 'W' },
   spore:   { r: 18, hp: 4,  speed: 0 },
+  skater:  { r: 17, hp: 3,  speed: 60,  lured: true, webbed: true, eatenAt: 2 },
   mine:    { r: 11, hp: 1,  speed: 0,   big: true },
 };
 
@@ -34,6 +35,8 @@ export const ETYPES = {
 export const BOSS_DEF = {
   queen:  { name: 'the Hollow Mother', r: 54, hp: 55,  look: 'brood',    ep: 'First brood of the Dark',           ph: { 2: 'Wounded. She calls her hunters.' },
     wounded: .5, unstuck: 'blink', blinkTo: 300, rests: { chargeT: 5 }, lines: { wounded: 'queenp2' } },
+  winter: { name: 'the Winter Mother', r: 56, hp: 120, look: 'brood',    ep: 'The cold the Dark left behind',      ph: { 2: 'She swoops now. Block her, then burn.' },
+    wounded: .5, unstuck: 'blink', blinkTo: 300, rests: { chargeT: 5 }, lines: { wounded: 'winterp2' } },
   king:   { name: 'the Shell King',    r: 50, hp: 75,  look: 'carapace', ep: 'A shell like a mountain',           ph: { 2: 'He charges twice now. Block, then burn.' },
     wounded: .5, unstuck: 'burrow', blinkTo: 230, shell: true, rests: { chargesAgain: true }, lines: { wounded: 'kingp2', burrow: 'king_burrow', crack: 'king_crack' } },
   mother: { name: 'the Siren Mother',  r: 62, hp: 95,  look: 'siphon',   ep: 'Keeper of the Dark\u2019s gate',    ph: { 2: 'She spits between the pulls.' },
@@ -56,4 +59,5 @@ export const WAVES = {
   b: [['hunter', 4, .55], ['wisp', 2, .5]],
   m: [['magpie', 2, 1], ['wisp', 3, .5]],
   p: [['spitter', 3, .7], ['wisp', 3, .5]],
+  s: [['skater', 3, .9], ['wisp', 2, .5]],
 };

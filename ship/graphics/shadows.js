@@ -218,8 +218,21 @@ function drawBigDark(g, e, t, { r }) {
   if (e.type === 'boss' && e.mode === 'windup') { g.strokeStyle = `rgba(255,120,160,${.5 + .5 * Math.sin(t * 25)})`; g.lineWidth = 4; cowl(); g.stroke(); }
 }
 
+function drawSkater(g, e, t) {
+  // a shadow water-strider: a slim body on four long legs, each with its dimple in the ice, and a scratch behind it at speed
+  const a = Math.atan2(e.vy, e.vx) || 0, fast = Math.hypot(e.vx, e.vy) > 200, push = fast ? 1 : .6 + .1 * Math.sin(t * 3 + e.id);
+  g.save(); g.translate(e.x, e.y); g.rotate(a); g.lineWidth = 1.6;
+  for (const s of [-1, 1]) for (const b of [-1, 1]) {
+    g.strokeStyle = RIM; g.beginPath(); g.moveTo(b * 3, 0); g.quadraticCurveTo(b * 8, s * 15, b * 19 * push, s * 17); g.stroke();
+    g.strokeStyle = 'rgba(214,238,255,.45)'; g.beginPath(); g.ellipse(b * 19 * push, s * 17, 4, 2, 0, 0, TAU); g.stroke();
+    if (fast) { g.beginPath(); g.moveTo(b * 19 - 6, s * 17); g.lineTo(b * 19 - 34, s * 17); g.stroke(); }
+  }
+  g.strokeStyle = RIM; g.fillStyle = INK; g.beginPath(); g.ellipse(0, 0, 14, 4.5, 0, 0, TAU); g.fill(); g.stroke(); eyes(g, 11, 0, 0, 2.4, 1.5);
+  g.restore();
+}
+
 // how each shadow looks, by type
-const PORTRAITS = { wisp: drawWisp, hunter: drawHunter, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter };
+const PORTRAITS = { wisp: drawWisp, skater: drawSkater, hunter: drawHunter, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter };
 
 function drawEnemy(g, e, t, shipx, shipy) {
   const r = e.r;
@@ -266,7 +279,7 @@ function drawEnemy(g, e, t, shipx, shipy) {
   g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.4, '120,60,200', e.type === 'boss' ? .5 : .7); g.globalCompositeOperation = 'source-over';
   g.strokeStyle = RIM; g.lineWidth = 1.6;
   (PORTRAITS[e.type] || drawBigDark)(g, e, t, { r, shipx, shipy });
-  if (e.slow) { g.globalAlpha = .45; g.fillStyle = '#8dff6a'; blobPath(g, e.x, e.y, r * .9, t, e.id); g.fill(); g.globalAlpha = 1; }
+  if (e.slow) { g.globalAlpha = .45; g.fillStyle = e.slow === 2 ? '#a8dcff' : '#8dff6a'; blobPath(g, e.x, e.y, r * .9, t, e.id); g.fill(); g.globalAlpha = 1; }
   if (e.burn) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y - r * .3, r * 1.6, '255,154,60', .35 + .25 * Math.sin(t * 30)); g.globalCompositeOperation = 'source-over'; }
   if (e.swallowed > 0) { g.globalAlpha = .55 + .35 * e.swallowed; g.fillStyle = '#8dff6a'; blobPath(g, e.x, e.y, r * (1.1 - .7 * e.swallowed), t * 2, e.id, 5); g.fill(); g.globalAlpha = 1; }
   if (e.flash > 0) { g.globalAlpha = .7; g.fillStyle = '#fff'; blobPath(g, e.x, e.y, r, t, e.id); g.fill(); g.globalAlpha = 1; }
