@@ -11,11 +11,14 @@ const TV = { engine: 'chromium', screen: { viewport: { width: 1920, height: 1080
 const { defaultBrowserType, ...pixel } = devices['Pixel 7'], GUEST = { engine: defaultBrowserType, screen: pixel };
 const LOCAL_RTC = ['--disable-features=WebRtcHideLocalIpsWithMdns'];   // headless pages on one machine find each other by address
 
-/* Runs in every page before the game does: seeded dice; a link that can be made slow or frozen, for what this device sends; and a stopwatch on each frame */
+/* Runs in every page before the game does: seeded dice; a link that can be made slow or frozen, or made to lose its first words, for what this device sends;
+   and a stopwatch on each frame */
 function instruments(seed) {
   let a = seed; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const link = window.__link = { delay: 0, jitter: 0, frozen: false, bytes: 0 }, waiting = [], send = RTCDataChannel.prototype.send;
+  const link = window.__link = { delay: 0, jitter: 0, frozen: false, lostAtOpen: false, bytes: 0 }, waiting = [], send = RTCDataChannel.prototype.send;
   RTCDataChannel.prototype.send = function (d) {
+    // Chrome now and then loses what the side that answered a call sends in the very turn its link opens. With lostAtOpen it always does
+    const now = window.event; if (link.lostAtOpen && now && now.type === 'open' && now.target === this) return;
     link.bytes += d.byteLength || d.size || d.length || 0;
     if (!link.delay && !link.jitter && !link.frozen && !waiting.length) return send.call(this, d);
     waiting.push({ channel: this, d, at: performance.now() + link.delay + Math.random() * link.jitter });   // in order, as the real channel is
@@ -74,27 +77,27 @@ const test = base.test.extend({
       tv: () => open('TV', 'tv', TV),
       // alone with the copilot, past the cards and the opening scene
       async solo() { const p = await crew.phone('Solo'); await p.tap('#btn-solo'); await p.readHowto(); await p.skipScene(); return p; },
-      // two phones in the lobby: one reads out the code, the other types it
-      async lobby(save) {
+      // two phones in the lobby: one reads out the code, the other types it. hostLink is what is wrong with the host's link, if anything
+      async lobby(save, hostLink) {
         const host = await crew.phone('Host'), guest = await crew.guest();
         if (save) { await host.page.evaluate(s => localStorage.setItem('ls-save-v2-0', JSON.stringify(s)), save); await host.page.reload(); }
         await host.tap('#btn-host'); await expect(host.$('#host-status')).toHaveText('Waiting for your partner…');
-        const code = await host.$('#host-code').textContent();
+        const code = await host.$('#host-code').textContent(); if (hostLink) await host.link(hostLink);
         await guest.tap('#btn-join'); await guest.$('#join-code').fill(code); await guest.tap('#btn-join-go');
         return { host, guest, code };
       },
       // both aboard. With a save, the host picks that journey up and there is no opening scene
-      async pair(save) { const p = await crew.lobby(save); await p.guest.readHowto(); await p.host.readHowto(); if (!save) await p.host.skipScene(); await expect(p.guest.$('#s-cut')).toBeHidden(); return p; },
-      // the TV on its lobby screen, and phones that follow the link in its QR code
-      async tvLobby(phones) {
+      async pair(save, hostLink) { const p = await crew.lobby(save, hostLink); await p.guest.readHowto(); await p.host.readHowto(); if (!save) await p.host.skipScene(); await expect(p.guest.$('#s-cut')).toBeHidden(); return p; },
+      // the TV on its lobby screen, and phones that follow the link in its QR code. tvLink is what is wrong with the TV's link, if anything
+      async tvLobby(phones, tvLink) {
         const tv = await crew.tv(); await tv.tap('#btn-tv-begin');
         await expect(tv.$('#tv-qr svg')).toBeVisible(); await expect(tv.$('#tv-code')).toHaveText(/^[A-Z]{4}$/);
-        const code = await tv.$('#tv-code').textContent(), pads = [];
+        const code = await tv.$('#tv-code').textContent(), pads = []; if (tvLink) await tv.link(tvLink);
         for (let i = 0; i < phones; i++) { const p = await crew.phone(`Player ${i + 1}`, `?join=${code}`); await expect(p.$('#ctrl-badge')).toHaveText(`Player ${i + 1}`); await expect(p.$('#s-ctrl')).toBeVisible(); pads.push(p); }
         return { tv, code, pads };
       },
-      async tvSail(phones) {
-        const t = await crew.tvLobby(phones); await t.pads[0].tap('#btn-ctrl-start');
+      async tvSail(phones, tvLink) {
+        const t = await crew.tvLobby(phones, tvLink); await t.pads[0].tap('#btn-ctrl-start');
         for (const p of t.pads) await p.readHowto();
         await t.pads[0].skipScene(); await expect(t.tv.$('#s-cut')).toBeHidden(); await expect(t.tv.$('#s-wait')).toBeHidden(); return t;
       },
