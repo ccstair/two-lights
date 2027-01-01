@@ -39,6 +39,13 @@ test('a code nobody is hosting yet is tried again, one call at a time', t => {
   answer(calls[1]); first.fire('open'); assert.equal(net.conn, calls[1]);
 });
 
+// the matchmaker says this when a voice call finds nobody, too
+test('a guest that is aboard keeps its link when the matchmaker finds nobody for something else', t => {
+  const first = ringing(t); answer(first);
+  net.peer.fire('error', { type: 'peer-unavailable' }); t.mock.timers.tick(60_000);
+  assert.equal(first.hungUp, false); assert.equal(calls.length, 1); assert.equal(net.conn, first);
+});
+
 test('a call that fails before it is answered is made again', t => {
   const first = ringing(t);
   first.fire('error', { type: 'negotiation-failed' }); t.mock.timers.tick(2500);
