@@ -40,10 +40,14 @@ function turnShield(ship, inp, dt) {
 
 function workLight(st, s, inp, mag, dt) {
   if (!(mag > .15 || inp.h)) return;
-  const { ship } = st, L = ship.lan[s - 1];
-  L.a = lerpAngle(L.a, withinArc(mag > .15 ? Math.atan2(inp.y, inp.x) : L.a, s === STATION.FRONT_LIGHT ? ship.a : ship.a + Math.PI), Math.min(1, dt * 14));
+  const L = st.ship.lan[s - 1]; aimLight(st.ship, s, inp, mag, dt);
   L.cool -= dt;
   if (L.cool <= 0) { const g = st.gems[s], k = g ? g.k : ''; L.cool = lightOf(k).every; fireLight(st, s, k); }
+}
+
+function aimLight(ship, s, inp, mag, dt) {
+  const L = ship.lan[s - 1];
+  L.a = lerpAngle(L.a, withinArc(mag > .15 ? Math.atan2(inp.y, inp.x) : L.a, s === STATION.FRONT_LIGHT ? ship.a : ship.a + Math.PI), Math.min(1, dt * 14));
 }
 
 // a light swings only so far to either side of its own end of the ship
@@ -109,19 +113,27 @@ function feedPhoenix(st, e, tier) {
   ship.feed = 0; if (ship.light < LIGHT_MAX) { ship.light++; ship.regen = 0; st.events.push({ e: 'feed', x: e.x, y: e.y }); }
 }
 
+function carryShip(st, dt) { const { ship } = st, cu = curAt(st, ship.x, ship.y); if (cu) { ship.x += cu[0] * CUR_SPEED * dt; ship.y += cu[1] * CUR_SPEED * dt; } }
+
 // currents carry the ship; a whirl swings it round, and an open maw drags it in
 function driftInWater(st, dt) {
-  const { ship } = st, cu = curAt(st, ship.x, ship.y); if (cu) { ship.x += cu[0] * CUR_SPEED * dt; ship.y += cu[1] * CUR_SPEED * dt; }
+  const { ship } = st; carryShip(st, dt);
   st.enemies.forEach(e => {
     if (e.type === 'whirl' && e.hp > 0) { const d = dist(e.x, e.y, ship.x, ship.y); if (d < 250 && d > 1) { const ox = (ship.x - e.x) / d, oy = (ship.y - e.y) / d, f = 1 - d / 250; ship.x += (-oy * 150 + ox * 90) * f * dt; ship.y += (ox * 150 + oy * 90) * f * dt; } }
     if (kindOf(e).maw && e.mode === 'open') { const d = dist(e.x, e.y, ship.x, ship.y), { maw, hp, wounded } = kindOf(e), pull = e.hp < hp * wounded ? maw.wounded : maw.pull; if (d < maw.reach && d > 1) { ship.vx += (e.x - ship.x) / d * pull * dt; ship.vy += (e.y - ship.y) / d * pull * dt; } }
   });
 }
 
+// off the rock again. Gives where it was hit and how hard, or null
+function bounce(st) {
+  const { ship } = st, hit = collide(st, ship, SHIP_R); if (!hit) return null;
+  const dot = ship.vx * hit.nx + ship.vy * hit.ny; if (dot >= 0) return null;
+  ship.vx -= 1.4 * dot * hit.nx; ship.vy -= 1.4 * dot * hit.ny; return { ...hit, dot };
+}
+
 function hitWalls(st) {
-  const { ship } = st, hit = collide(st, ship, SHIP_R); if (!hit) return;
-  const dot = ship.vx * hit.nx + ship.vy * hit.ny; if (dot >= 0) return;
-  ship.vx -= 1.4 * dot * hit.nx; ship.vy -= 1.4 * dot * hit.ny;
+  const { ship } = st, hit = bounce(st); if (!hit) return;
+  const { dot } = hit;
   // rock does not forgive: a hard hit costs a light, a dash into a wall always does
   if (-dot > WALL_HURT || (ship.dash > 0 && -dot > 140)) {
     const dashing = ship.dash > 0; ship.dash = 0;
