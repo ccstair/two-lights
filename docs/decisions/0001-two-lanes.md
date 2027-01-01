@@ -15,8 +15,8 @@ Two browsers through a relay that drops packets, 40 ms each way, twelve shadows 
 | Packets lost | Release 3 | Release 4 |
 |---|---|---|
 | none (1 run each) | 0% frozen | 0% |
-| 3% (3 runs each) | 10 to 15% | 1 to 2% |
-| 6% (2 runs each) | 21 to 24% | about 3% |
+| 3% (3 runs, then 4) | 10 to 15% | 1 to 2% |
+| 6% (2 runs, then 3) | 21 to 24% | 3 to 5% |
 
 A host in a crowd sends 14 KB a second, and sent 36 (`npm run bench`). A slow phone draws as many pictures as before.
 
