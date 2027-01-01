@@ -1,15 +1,15 @@
 /* A map turned into a sea: walls, currents, and what can see what. */
 import { clamp, dist, lerp } from '../../engine/math.js';
 import { GEM_CH } from '../content/gems.js';
-import { LEVELS } from '../content/levels.js';
+import { seaDef } from '../content/journey.js';
 import { STATIC_CH } from '../content/shadows.js';
 import { CELL, CUR_DIRS, DOOR_CH } from '../content/tuning.js';
 
-export function parseLevel(idx) {
-  const def = LEVELS[idx];
+export function parseLevel(sea) {
+  const def = seaDef(sea);
   const grid = def.map.map(r => [...r]);
   const rows = grid.length, cols = grid[0].length;
-  const lv = { idx, name: def.name, hint: def.hint, act: def.act || '', bossKind: def.boss || 'dark', dim: !!def.dim, cageGuards: def.cageGuards || 3, grid, rows, cols, W: cols * CELL, H: rows * CELL,
+  const lv = { sea, name: def.name, hint: def.hint, act: def.act || '', bossKind: def.boss || 'dark', dim: !!def.dim, cageGuards: def.cageGuards || 3, grid, rows, cols, W: cols * CELL, H: rows * CELL,
     start: null, nest: [], fireflies: [], checkpoints: [], waves: [], lurkers: [], beacons: [], doors: [], gems: [], boss: null, open: [], cages: [], moss: [], statics: [], spores: [], cur: new Map(), curCells: [] };
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const ch = grid[r][c], x = (c + .5) * CELL, y = (r + .5) * CELL;

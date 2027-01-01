@@ -145,5 +145,5 @@ function followWait(why) {
 function keepSnapshot(remote, d) {
   remote.snaps.push({ t: performance.now(), s: d }); if (remote.snaps.length > 6) remote.snaps.shift();
   // a new sea, or this one again: nothing to blend with from before, and the camera starts on the ship
-  if (d.idx !== remote.idx || (d.ev || []).some(e => e.e === 'level')) { remote.snaps.splice(0, remote.snaps.length - 1); remote.idx = d.idx; remote.lv = parseLevel(d.idx); cam.init = false; showIntro(d.idx); }
+  if (d.sea !== remote.sea || (d.ev || []).some(e => e.e === 'level')) { remote.snaps.splice(0, remote.snaps.length - 1); remote.sea = d.sea; remote.lv = parseLevel(d.sea); cam.init = false; showIntro(d.sea); }
 }

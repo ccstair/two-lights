@@ -115,11 +115,11 @@ test('a rating nobody gave goes when the tally does, and is not left over the sc
   const p = await crew.solo(); await p.calmSea(); await p.sim(flyHome);
   await expect(p.$('#rate')).toBeVisible();
   await expect(p.$('#s-cut')).toBeVisible({ timeout: 15_000 }); await expect(p.$('#rate')).toBeHidden({ timeout: 500 });
-  await p.skipScene(); await p.until(ls => ls.state.idx === 1 && ls.state.phase === 'play'); await expect(p.$('#rate')).toBeHidden({ timeout: 500 });
+  await p.skipScene(); await p.until(ls => ls.state.sea === 'warrens' && ls.state.phase === 'play'); await expect(p.$('#rate')).toBeHidden({ timeout: 500 });
 });
 
 // the Warrens, where the beacons and doors are, with nothing else going on
-const toTheWarrens = async p => { await p.sim(ls => ls.level(1)); await p.until(ls => ls.state.idx === 1); await p.calmSea(); };
+const toTheWarrens = async p => { await p.sim(ls => ls.level('warrens')); await p.until(ls => ls.state.sea === 'warrens'); await p.calmSea(); };
 // the last bit of light a beacon needed: a shot arriving on it
 const lightBeacon = (ls, k) => { const s = ls.state, b = s.lv.beacons[k]; s.beacon[k] = .99; s.bullets.push({ id: s.nextId++, x: b.x, y: b.y, vx: 0, vy: 0, life: 1, a: 0, k: '', tier: 1, dmg: 1 }); };
 

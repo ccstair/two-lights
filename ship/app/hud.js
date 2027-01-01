@@ -3,6 +3,7 @@ import { device } from '../../engine/device.js';
 import { $ } from '../../engine/dom.js';
 import { voice } from '../../engine/voice.js';
 import { GEMS } from '../content/gems.js';
+import { seaNumber } from '../content/journey.js';
 import { CREW_COLORS, FIREFLY, LIGHT_MAX } from '../content/tuning.js';
 import { audio } from './audio.js';
 import { jettison, renderRefit } from './refit.js';
@@ -15,7 +16,7 @@ export function applyCrewColors() { document.documentElement.style.setProperty('
 export function updateHud(v) {
   if (!v || !v.lv) return;
   const got = v.ff.filter(f => f.status === FIREFLY.ABOARD).length;
-  const key = `${v.idx}|${got}|${v.ff.length}|${v.ship.light}|${v.crew.map(c => c.station + ':' + (c.travel > 0 ? 1 : 0)).join(',')}|${(v.hold || []).join(',')}|${(v.gems || []).map(g => g ? g.k + g.tier + (g.mix ? JSON.stringify(g.mix) : '') : '-').join(',')}|${session.armed}|${$('s-refit').hidden ? 0 : 1}`;
+  const key = `${v.sea}|${got}|${v.ff.length}|${v.ship.light}|${v.crew.map(c => c.station + ':' + (c.travel > 0 ? 1 : 0)).join(',')}|${(v.hold || []).join(',')}|${(v.gems || []).map(g => g ? g.k + g.tier + (g.mix ? JSON.stringify(g.mix) : '') : '-').join(',')}|${session.armed}|${$('s-refit').hidden ? 0 : 1}`;
   if (key === session.hudCache) return; session.hudCache = key;
   renderRefit(v);
   if (session.armed && !(v.hold || []).includes(session.armed)) session.armed = null;
@@ -32,7 +33,7 @@ export function updateHud(v) {
     const x = document.createElement('button'); x.className = 'drop'; x.textContent = '✕'; x.title = 'Jettison'; x.setAttribute('aria-label', 'Jettison this gem');
     x.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.ensure(); jettison(session.armed); session.armed = null; session.hudCache = ''; }); hold.appendChild(x);
   }
-  $('hud-level').querySelector('.name').textContent = `${v.idx + 1} · ${v.lv.name}`;
+  $('hud-level').querySelector('.name').textContent = `${seaNumber(v.sea)} · ${v.lv.name}`;
   $('hud-ff').textContent = `✦ ${got}/${v.ff.length}`;
   const pips = $('pips'); if (pips.children.length !== LIGHT_MAX) { pips.innerHTML = ''; for (let i = 0; i < LIGHT_MAX; i++) { const d = document.createElement('span'); d.className = 'pip'; pips.appendChild(d); } }
   [...pips.children].forEach((p, i) => p.classList.toggle('on', i < v.ship.light));

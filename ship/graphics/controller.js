@@ -141,7 +141,7 @@ function drawThumb({ station, walking, aRgb }) {
 export function renderCtrl(v, now, dt) {
   const t = now / 1000, R = pad.r, px = pad.x, py = pad.y;
   ctx.setTransform(screen.dpr, 0, 0, screen.dpr, 0, 0);
-  const P = v ? palFor(v.lv.idx) : PAL[0];
+  const P = v ? palFor(v.lv.sea) : PAL[0];
   const bg = ctx.createLinearGradient(0, 0, 0, screen.cssH); bg.addColorStop(0, P.sky[0]); bg.addColorStop(1, P.sky[1]); ctx.fillStyle = bg; ctx.fillRect(0, 0, screen.cssW, screen.cssH);
   drawTrunks(ctx, t * 6, 0, .16, 230, 1, 20, P.canopy, .5, t);
   drawMotes(ctx, t * 6, t * 2.5, .2, 260, 3, 1.1, P.mote, .38, t);

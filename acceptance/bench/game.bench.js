@@ -16,7 +16,7 @@ function report(what, value, unit, limit, atLeast) {
 }
 const slower = async (d, rate) => { const cdp = await d.page.context().newCDPSession(d.page); await cdp.send('Emulation.setCPUThrottlingRate', { rate }); };
 // a busy moment in the last sea: fifteen shadows kept around the ship, a full set of gems, both lights firing
-const LAST_SEA = { idx: 4, lay: 2, gems: [{ k: 'ember', tier: 3 }, { k: 'flak', tier: 3, mix: { ember: 2, metal: 1 } }, { k: 'metal', tier: 3 }, { k: 'mire', tier: 3 }], hold: [], log: {}, when: 1 };
+const LAST_SEA = { sea: 'heartwood', lay: 2, gems: [{ k: 'ember', tier: 3 }, { k: 'flak', tier: 3, mix: { ember: 2, metal: 1 } }, { k: 'metal', tier: 3 }, { k: 'mire', tier: 3 }], hold: [], log: {}, when: 1 };
 const crowd = d => d.sim(ls => {
   const s = ls.state; s.cues.length = 0; s.scene.length = 0; s.introT = 0; s.ship.inv = 1e6;
   setInterval(() => { for (let n = s.enemies.length + s.queue.length; n < 15; n++) s.queue.push({ type: ['wisp', 'hunter', 'spitter'][n % 3], t: 0 }); }, 200);

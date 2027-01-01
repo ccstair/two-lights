@@ -2,5 +2,5 @@
 import { newState } from '../../ship/rules/state.js';
 
 export const DT = 1 / 60, still = { x: 0, y: 0, h: 0, d: 0 };
-export function quietSea() { const st = newState(0); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0; st.ship.inv = 0; return st; }
+export function quietSea() { const st = newState('shallows'); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0; st.ship.inv = 0; return st; }
 export const heard = st => st.events.map(e => e.e);

@@ -17,6 +17,9 @@ module.exports = function puppet() {
   const seen = { canvas: 0, sound: 0, sent: 0 }, frames = [], watch = { frame: -1, log: [] };
   const mix = (h, s) => { for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h; };
   const word = x => typeof x === 'number' ? String(Math.round(x * 1e6) / 1e6) : typeof x === 'string' ? x : x && x.__name ? x.__name : Array.isArray(x) ? '[' + x.map(word) + ']' : x && x.constructor ? x.constructor.name : String(x);
+  /* seas were numbers until they had ids. Both versions are written down in numbers, so that an id for a number is not a difference */
+  const SEAS = ['shallows', 'warrens', 'undertow', 'night-sea', 'heartwood'];
+  const byNumbers = text => text.replace(/(\\*)"sea\1":\1"([\w-]*)\1"/g, (_, q, id) => `${q}"idx${q}":${SEAS.indexOf(id)}`).replace(/(\\*)"(shallows|warrens|undertow|night-sea|heartwood)\1":/g, (_, q, id) => `${q}"${SEAS.indexOf(id)}${q}":`);
   const note = (what, text) => { seen[what] = mix(seen[what], text); if (watch.frame === frames.length) watch.log.push(what + ' ' + text); };
 
   /* the canvas: calls are written down and mostly not carried out, which is also much faster */
@@ -40,14 +43,14 @@ module.exports = function puppet() {
   /* the network: a Peer whose other end is the test */
   const listeners = () => { const on = {}; return { on(e, f) { (on[e] = on[e] || []).push(f); }, fire(e, x) { (on[e] || []).forEach(f => f(x)); } }; };
   const outbox = []; let peer = null;
-  const connection = () => { const c = Object.assign(listeners(), { open: true, peer: 'other', send(m) { const s = JSON.stringify(m); note('sent', s); outbox.push({ frame: frames.length, m: JSON.parse(s) }); }, close() { c.open = false; c.fire('close'); } }); return c; };
+  const connection = () => { const c = Object.assign(listeners(), { open: true, peer: 'other', send(m) { const s = JSON.stringify(m); note('sent', byNumbers(s)); outbox.push({ frame: frames.length, m: JSON.parse(s) }); }, close() { c.open = false; c.fire('close'); } }); return c; };
   Object.defineProperty(window, 'Peer', { set() {}, get: () => function () { peer = Object.assign(listeners(), { open: true, destroyed: false, disconnected: false, connect() { peer.last = connection(); window.setTimeout(() => peer.last.fire('open'), 5); return peer.last; }, destroy() { this.destroyed = true; }, reconnect() {}, call: () => null }); const p = peer; window.setTimeout(() => p.fire('open'), 5); return peer; } });
 
   /* the state, by the names it had before: a new name for the same thing is not a difference. Renamed something in the state? Add it here */
   const OLD_NAMES = { modeT: 'lungeT', swallowed: 'eng', swallowAngle: 'engA', station: 'st', status: 'st' }, WAS_V = ['mawOpen', 'bloomR', 'crawlT', 'chargeT', 'chargesAgain'];
   const byOldNames = (key, x) => {
     if (key === 'lv') return undefined; if (!x || typeof x !== 'object' || Array.isArray(x)) return x;
-    const old = {}; for (const k of Object.keys(x)) if (!WAS_V.includes(k)) old[OLD_NAMES[k] || k] = x[k];
+    const old = {}; for (const k of Object.keys(x)) if (!WAS_V.includes(k)) { if (k === 'sea') old.idx = SEAS.indexOf(x[k]); else old[SEAS.includes(k) ? SEAS.indexOf(k) : OLD_NAMES[k] || k] = x[k]; }
     if ('wob' in x && !('v' in x)) old.v = Number(x[WAS_V.find(k => x[k] !== undefined)] || 0);   // a shadow: these were all one number, called v
     return Object.fromEntries(Object.entries(old).sort(([p], [q]) => p < q ? -1 : 1));
   };

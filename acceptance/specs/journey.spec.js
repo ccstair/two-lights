@@ -3,17 +3,18 @@ const { test, expect } = require('../harness');
 /* The whole story on two phones: each sea from its first firefly to the arrival in the next, and the last one to the end screen.
    Each starts from the save the sea before it would have left, so the five can run side by side. The ship is carried from place to place and guardians are struck down by hand; everything
    that follows (the pickup, the rising, the ring, the fall, the nest, the scenes, the next sea) is the game's own doing. It is not a test of balance. */
+const IDS = ['shallows', 'warrens', 'undertow', 'night-sea', 'heartwood'];
 const SEAS = ['The Shallows', 'The Warrens', 'Undertow', 'The Night Sea', 'The Heart of the Dark'];
 
-const crossed = n => Object.fromEntries(SEAS.slice(0, n).map((_, i) => [i, { t: 600, h: 1, d: 0, s: 4, k: 20, x: 0, f: 9, n: 9, when: 1 }]));
-const saveAt = i => i ? { idx: i, lay: 2, gems: [null, null, null, null], hold: ['ember'], log: crossed(i), when: 1 } : undefined;
+const crossed = n => Object.fromEntries(SEAS.slice(0, n).map((_, i) => [IDS[i], { t: 600, h: 1, d: 0, s: 4, k: 20, x: 0, f: 9, n: 9, when: 1 }]));
+const saveAt = i => i ? { sea: IDS[i], lay: 2, gems: [null, null, null, null], hold: ['ember'], log: crossed(i), when: 1 } : undefined;
 
 for (let i = 0; i < SEAS.length; i++) test(`sea ${i + 1}, ${SEAS[i]}, ${i < 4 ? 'and on to the next' : 'and the end'}`, async ({ crew }) => {
   test.setTimeout(120_000);
   const { host, guest } = await crew.pair(saveAt(i));
   // a conversation, a scene between seas or the refit: tap past it, as an impatient player would
   await host.page.evaluate(() => { setInterval(() => { window.__ls.talkSkip(); for (const [s, b] of [['s-cut', 'btn-cut-skip'], ['s-refit', 'btn-refit-done']]) if (!document.getElementById(s).hidden) document.getElementById(b).click(); }, 200); });
-  await host.until((ls, n) => ls.state.idx === n && ls.state.introT <= 0, i);
+  await host.until((ls, sea) => ls.state.sea === sea && ls.state.introT <= 0, IDS[i]);
   await expect(guest.$('#hud-level')).toHaveText(`${i + 1} · ${SEAS[i]}`);
   await host.sim(ls => { const s = ls.state; s.ship.inv = 1e6; s.cages.forEach((c, k) => { c.open = true; const f = s.ff.find(z => z.cage === k); if (f && f.status === 3) f.status = 0; }); });
   // every firefly, one after another
@@ -33,18 +34,18 @@ for (let i = 0; i < SEAS.length; i++) test(`sea ${i + 1}, ${SEAS[i]}, ${i < 4 ? 
 
   if (i < 4) {
     await expect(guest.$('#hud-level')).toHaveText(`${i + 2} · ${SEAS[i + 1]}`, { timeout: 40_000 });
-    await host.until((ls, n) => ls.state.phase === 'play' && ls.state.introT <= 0 && ls.save.idx === n, i + 1);
+    await host.until((ls, sea) => ls.state.phase === 'play' && ls.state.introT <= 0 && ls.save.sea === sea, IDS[i + 1]);
   } else for (const p of [host, guest]) { await expect(p.$('#s-end')).toBeVisible({ timeout: 40_000 }); await expect(p.$('#end-log')).toContainText('5 seas'); }
 });
 
 test('the last guardian’s open heart is announced', async ({ crew }) => {
-  const p = await crew.solo(); await p.sim(ls => { ls.level(4); }); await p.calmSea();
+  const p = await crew.solo(); await p.sim(ls => { ls.level('heartwood'); }); await p.calmSea();
   await p.sim(ls => { ls.boss(); }); await p.until(ls => { const b = ls.state.enemies.find(e => e.type === 'boss'); if (!b) return false; if (!b.heart) b.hp = 0; ls.talkSkip(); return !!b.heart; });
   await p.until(ls => ls.titles.phase && ls.titles.phase.p === 'heart');
 });
 
 test('the Siren Mother opens her maw and pulls, and no message says what to do about it', async ({ crew }) => {
-  const p = await crew.solo(); await p.sim(ls => { ls.level(2); }); await p.calmSea(); await p.sim(ls => { ls.boss(); });
+  const p = await crew.solo(); await p.sim(ls => { ls.level('undertow'); }); await p.calmSea(); await p.sim(ls => { ls.boss(); });
   await p.page.evaluate(() => { window.__said = []; new MutationObserver(() => window.__said.push(document.querySelector('#toast').textContent)).observe(document.querySelector('#toast'), { childList: true, characterData: true, subtree: true }); });
   await p.until(ls => { const s = ls.state, b = s.enemies.find(e => e.type === 'boss'); if (b) { s.ship.x = b.x; s.ship.y = b.y + 300; s.ship.inv = 1e6; } ls.talkSkip(); return !!b && b.mode === 'open'; }, null, 20_000);
   await p.page.waitForTimeout(400);
@@ -52,7 +53,7 @@ test('the Siren Mother opens her maw and pulls, and no message says what to do a
 });
 
 test('a ship that went dark comes back to a Siren Mother asleep, not one marked to be hit', async ({ crew }) => {
-  const p = await crew.solo(); await p.sim(ls => { ls.level(2); }); await p.calmSea(); await p.sim(ls => { ls.boss(); });
+  const p = await crew.solo(); await p.sim(ls => { ls.level('undertow'); }); await p.calmSea(); await p.sim(ls => { ls.boss(); });
   await p.page.evaluate(() => { window.__drawn = []; const pen = window.CanvasRenderingContext2D.prototype, f = pen.fillText; pen.fillText = function (text, ...at) { window.__drawn.push(text); return f.call(this, text, ...at); }; });
   await p.sim(ls => { ls.state.ship.light = 0; }); await p.until(ls => ls.state.stats.dark === 1);
   // back in sight of her, but not yet inside the ring that wakes her

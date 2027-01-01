@@ -11,22 +11,22 @@ export const mini = $('mini'), mctx = mini.getContext('2d');
 
 let miniStatic = null, miniKey = '';   // dashPrime: how close the helm finger is to a ready dash, for the burner
 // fog of war: the minimap only shows where this ship has been. Cells near the ship are revealed as it flies; the host keeps the fog in the save
-export const fog = { idx: -1, cols: 0, rows: 0, seen: null, mask: null, dirty: true, pending: null };
+export const fog = { sea: '', cols: 0, rows: 0, seen: null, mask: null, dirty: true, pending: null };
 
 function fogReset(lv) {
-  fog.idx = lv.idx; fog.cols = lv.cols; fog.rows = lv.rows; fog.seen = new Uint8Array(lv.cols * lv.rows); fog.dirty = true;
-  if (fog.pending && fog.pending.idx === lv.idx) { try { const b = atob(fog.pending.s); for (let i = 0; i < fog.seen.length; i++) fog.seen[i] = (b.charCodeAt(i >> 3) >> (i & 7)) & 1; } catch (e) {} }
+  fog.sea = lv.sea; fog.cols = lv.cols; fog.rows = lv.rows; fog.seen = new Uint8Array(lv.cols * lv.rows); fog.dirty = true;
+  if (fog.pending && fog.pending.sea === lv.sea) { try { const b = atob(fog.pending.s); for (let i = 0; i < fog.seen.length; i++) fog.seen[i] = (b.charCodeAt(i >> 3) >> (i & 7)) & 1; } catch (e) {} }
   fog.pending = null;
 }
 
 export function fogPack() {
   if (!fog.seen) return undefined; const out = new Uint8Array((fog.seen.length + 7) >> 3);
   for (let i = 0; i < fog.seen.length; i++) if (fog.seen[i]) out[i >> 3] |= 1 << (i & 7);
-  let str = ''; for (let i = 0; i < out.length; i++) str += String.fromCharCode(out[i]); return { idx: fog.idx, s: btoa(str) };
+  let str = ''; for (let i = 0; i < out.length; i++) str += String.fromCharCode(out[i]); return { sea: fog.sea, s: btoa(str) };
 }
 
 function fogReveal(lv, x, y) {
-  if (fog.idx !== lv.idx || fog.cols !== lv.cols || fog.rows !== lv.rows) fogReset(lv);
+  if (fog.sea !== lv.sea || fog.cols !== lv.cols || fog.rows !== lv.rows) fogReset(lv);
   const R = Math.max(4, Math.round(470 / CELL)), cc = x / CELL, cr = y / CELL;
   for (let r = Math.max(0, Math.floor(cr - R)); r <= Math.min(lv.rows - 1, Math.ceil(cr + R)); r++) for (let c = Math.max(0, Math.floor(cc - R)); c <= Math.min(lv.cols - 1, Math.ceil(cc + R)); c++) {
     const i = r * lv.cols + c; if (fog.seen[i]) continue;
@@ -39,10 +39,10 @@ let miniT = 0;
 
 export function drawMini(v) {
   // its own small canvas, so it need not be repainted with every frame
-  const nowM = performance.now(); if (nowM - miniT < (guide.on ? 80 : 120) && miniKey && miniKey.startsWith(v.lv.idx + ':')) { fogReveal(v.lv, v.ship.x, v.ship.y); return; } miniT = nowM;
+  const nowM = performance.now(); if (nowM - miniT < (guide.on ? 80 : 120) && miniKey && miniKey.startsWith(v.lv.sea + ':')) { fogReveal(v.lv, v.ship.x, v.ship.y); return; } miniT = nowM;
   const lv = v.lv, M = TV ? 2.2 : 1, px = Math.min(150 * M / lv.cols, 110 * M / lv.rows), w = Math.ceil(lv.cols * px), h = Math.ceil(lv.rows * px);
   if (mini.width !== w * 2 || mini.height !== h * 2) { mini.width = w * 2; mini.height = h * 2; mini.style.width = w + 'px'; mini.style.height = h + 'px'; }
-  const key = lv.idx + ':' + w + ':' + DOOR_GROUPS.map(g => v.doorOpen[g] ? 1 : 0).join('');
+  const key = lv.sea + ':' + w + ':' + DOOR_GROUPS.map(g => v.doorOpen[g] ? 1 : 0).join('');
   if (key !== miniKey) {
     miniKey = key; miniStatic = document.createElement('canvas'); miniStatic.width = w * 2; miniStatic.height = h * 2;
     const g = miniStatic.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0);

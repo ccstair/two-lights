@@ -36,7 +36,7 @@ export function render(v, now, dt) {
   shipScreen.x = (s.x - cam.x) * screen.scale + screen.cssW / 2; shipScreen.y = (s.y - cam.y) * screen.scale + screen.cssH / 2;
 
   ctx.setTransform(screen.dpr, 0, 0, screen.dpr, 0, 0);
-  const P = palFor(lv.idx);
+  const P = palFor(lv.sea);
   drawForest(ctx, P, cam.x, cam.y, t, lv.dim);
 
   const S = screen.scale * screen.dpr;
