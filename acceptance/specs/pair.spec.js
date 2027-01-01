@@ -70,7 +70,7 @@ test('a conversation holds the sea until the guest taps it on', async ({ crew })
 
 test('a guest who drops can come back with the same code, and has the save', async ({ crew }) => {
   const { host, guest, code } = await crew.pair(); await host.calmSea();   // or the first conversation holds the sea, on a slow day before the end of the test
-  await guest.until(ls => ls.save && ls.save.idx === 0);
+  await guest.until(ls => ls.save && ls.save.sea === 'shallows');
   await guest.page.reload(); await expect(host.$('#s-wait')).toBeVisible(); await expect(host.$('#wait-code')).toHaveText(code);
   await expect(guest.$('#slots .slot').first()).toContainText('Sea 1');
   await guest.tap('#btn-join'); await guest.$('#join-code').fill(code); await guest.tap('#btn-join-go');
@@ -93,12 +93,12 @@ test('a new sea opens on the guest with the ship in the middle, not on the way t
     const was = document.querySelector('#intro .t').textContent, b = document.querySelector('#c').getBoundingClientRect(); window.__off = [];
     (function look() { if (document.querySelector('#intro .t').textContent !== was) { const s = window.__ls.shipScreen; window.__off.push(Math.hypot(s.x - b.width / 2, s.y - b.height / 2)); } requestAnimationFrame(look); })();
   });
-  await host.sim(ls => { ls.level(1); }); await guest.page.waitForFunction(() => window.__off.length > 30);
+  await host.sim(ls => { ls.level('warrens'); }); await guest.page.waitForFunction(() => window.__off.length > 30);
   expect(Math.max(...await guest.page.evaluate(() => window.__off.slice(2)))).toBeLessThan(150);
 });
 
 test('a door that opens shows the guest the way as well', async ({ crew }) => {
-  const { host, guest } = await crew.pair(); await host.sim(ls => ls.level(1)); await host.until(ls => ls.state.idx === 1); await host.calmSea();
+  const { host, guest } = await crew.pair(); await host.sim(ls => ls.level('warrens')); await host.until(ls => ls.state.sea === 'warrens'); await host.calmSea();
   await expect(guest.$('#hud-level')).toHaveText(/^2 · /);
   // the last bit of light a beacon needed, at a door that takes only the one
   await host.sim(ls => { const s = ls.state, B = s.lv.beacons, k = B.findIndex(b => !b.timed && B.filter(o => o.g === b.g).length === 1), b = B[k]; s.beacon[k] = .99; s.bullets.push({ id: s.nextId++, x: b.x, y: b.y, vx: 0, vy: 0, life: 1, a: 0, k: '', tier: 1, dmg: 1 }); });

@@ -2,7 +2,7 @@
 import { device } from '../../engine/device.js';
 import { $ } from '../../engine/dom.js';
 import { net } from '../../engine/net.js';
-import { LEVELS } from '../content/levels.js';
+import { seaDef, seaNumber } from '../content/journey.js';
 import { CREW_COLORS, SLOTS } from '../content/tuning.js';
 import { copilot } from '../rules/copilot.js';
 import { MUSIC, audio } from './audio.js';
@@ -36,7 +36,7 @@ export function tvLobbyRender() {
   const link = joinLink(); $('tv-url').textContent = link.replace(/^https?:\/\//, '').replace(/\?.*$/, '');
   if ($('tv-qr').dataset.code !== code && typeof qrcode === 'function') { try { const q = qrcode(0, 'M'); q.addData(link); q.make(); $('tv-qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); $('tv-qr').dataset.code = code; } catch (e) {} }
   [0, 1].forEach(i => { const el = $('tvp' + i); el.classList.toggle('on', net.has(i)); el.querySelector('span').textContent = net.has(i) ? 'aboard ✦' : 'waiting…'; });
-  const sv = loadSave(); $('tv-save').textContent = sv ? `Continuing from Sea ${sv.idx + 1} · ${LEVELS[sv.idx].name}` : 'A new journey, from the Shallows';
+  const sv = loadSave(); $('tv-save').textContent = sv ? `Continuing from Sea ${seaNumber(sv.sea)} · ${seaDef(sv.sea).name}` : 'A new journey, from the Shallows';
   $('tv-hint').textContent = !net.has(0) ? 'Scan the code with a phone camera, or open the address and tap Join with a code.' : net.has(1) ? 'Both aboard. Tap Set sail on a phone.' : 'One aboard. Set sail with a copilot, or wait for the second phone.';
 }
 

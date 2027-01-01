@@ -34,7 +34,7 @@ The word on the left is the one to use. Some of the code is older than the words
 
 ## The place
 
-**Sea**: one of the five levels. In code: `LEVELS`, `WORLDS`, `idx`; the intro card says "World". _Avoid_: level, world.
+**Sea**: one of the five levels. Its **id** (`night-sea`) is what the code, saves and messages call it; its number is only its place in the journey, `seaNumber()`. In code: `sea`, `LEVELS`, `WORLDS`; the intro card says "World". _Avoid_: level, world.
 **Field**: the wide open middle of a sea, laid out by `composeWorld()`.
 **Cave**: a small hand-drawn map stitched on to the field. In code: `POCKETS`. _Avoid_: pocket, level.
 **Nest**: where a sea ends, and where its guardian rises.

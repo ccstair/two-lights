@@ -5,7 +5,7 @@ import { newState } from '../../ship/rules/state.js';
 import { beaconAt, darkBeacons, doorMiddle } from '../../ship/rules/world.js';
 
 // the Warrens: the first sea with beacons and doors, and one door there takes three beacons
-const warrens = () => newState(1), groupsOf = lv => [...new Set(lv.beacons.map(b => b.g))];
+const warrens = () => newState('warrens'), groupsOf = lv => [...new Set(lv.beacons.map(b => b.g))];
 const threeBeaconDoor = lv => groupsOf(lv).find(g => lv.beacons.filter(b => b.g === g).length === 3);
 
 test('the middle of a door is in the gap the door closes', () => {

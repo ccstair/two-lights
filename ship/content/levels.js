@@ -536,19 +536,19 @@ const POCKETS = {
 // of its own: fly in from the field, work the puzzle, reach its heart, come back out. The field holds the nest and the
 // world's guardian. Pockets are stamped from the maps above, rotated so their entrance faces the field.
 const WORLDS = [
-  { name: 'The Shallows', act: 'Act I · The Last Light', seed: 1101, rock: .6, hubFF: 4, waves: 'wwwwbwwbw', gems: 'M', moss: 2, spores: 0, whirls: 0, carapace: 0, brood: 0, lurkers: 1, boss: 'queen', grade: 0, cageGuards: 2,
+  { id: 'shallows', name: 'The Shallows', act: 'Act I · The Last Light', seed: 1101, rock: .6, hubFF: 4, waves: 'wwwwbwwbw', gems: 'M', moss: 2, spores: 0, whirls: 0, carapace: 0, brood: 0, lurkers: 1, boss: 'queen', grade: 0, cageGuards: 2,
     hint: 'A wide field with five caves off it. Every cave hides fireflies; gather them all and the guardian will come for you.',
     pockets: [{ p: 'shallows', side: 'L', at: .24, reward: 'A' }, { p: 'hunters', side: 'L', at: .76 }, { p: 'run', side: 'T', at: .5 }, { p: 'spitter', side: 'R', at: .24, reward: 'E' }, { p: 'garden', side: 'R', at: .76 }] },
-  { name: 'The Warrens', act: 'Act II · Trials', seed: 2202, rock: .58, hubFF: 4, waves: 'wbbwpbwbp', gems: '', moss: 2, spores: 1, whirls: 0, carapace: 2, brood: 0, lurkers: 2, boss: 'king', grade: 1,
+  { id: 'warrens', name: 'The Warrens', act: 'Act II · Trials', seed: 2202, rock: .58, hubFF: 4, waves: 'wbbwpbwbp', gems: '', moss: 2, spores: 1, whirls: 0, carapace: 2, brood: 0, lurkers: 2, boss: 'king', grade: 1,
     hint: 'Honeycomb caves, tight tunnels, and at the bottom of them a guardian with a shell and a temper.',
     pockets: [{ p: 'warren', side: 'L', at: .24, reward: 'E' }, { p: 'longdark', side: 'L', at: .76 }, { p: 'tidelock', side: 'T', at: .5, reward: 'A' }, { p: 'hollow', side: 'R', at: .3 }, { p: 'run', side: 'R', at: .8 }] },
-  { name: 'Undertow', act: 'Act III · The Ordeal', seed: 3303, rock: .6, hubFF: 4, waves: 'bpbwpmbwp', gems: 'A', moss: 3, spores: 2, whirls: 3, carapace: 1, brood: 1, lurkers: 2, boss: 'mother', grade: 2,
+  { id: 'undertow', name: 'Undertow', act: 'Act III · The Ordeal', seed: 3303, rock: .6, hubFF: 4, waves: 'bpbwpmbwp', gems: 'A', moss: 3, spores: 2, whirls: 3, carapace: 1, brood: 1, lurkers: 2, boss: 'mother', grade: 2,
     hint: 'Currents, whirls and a mother of sirens in the deep. Her lair is by the nest; she wakes when the last firefly is yours.',
     pockets: [{ p: 'undertow', side: 'L', at: .24, reward: 'M' }, { p: 'weir', side: 'L', at: .76 }, { p: 'spitter', side: 'T', at: .5 }, { p: 'hunters', side: 'R', at: .24 }, { p: 'trench', side: 'R', at: .76, reward: 'A' }] },
-  { name: 'The Night Sea', act: 'Act IV · The Road Back', seed: 4404, rock: .58, hubFF: 4, waves: 'bbpmbpwbp', gems: '', moss: 4, spores: 3, whirls: 1, carapace: 2, brood: 1, lurkers: 3, boss: 'dark', grade: 3, dim: true, caged: true, cageGuards: 2,
+  { id: 'night-sea', name: 'The Night Sea', act: 'Act IV · The Road Back', seed: 4404, rock: .58, hubFF: 4, waves: 'bbpmbpwbp', gems: '', moss: 4, spores: 3, whirls: 1, carapace: 2, brood: 1, lurkers: 3, boss: 'dark', grade: 3, dim: true, caged: true, cageGuards: 2,
     hint: 'The Dark took your fireflies and most of your light. They are caged in these caves. Shoot the cages, mind what guards them, and hunt the moss.',
     pockets: [{ p: 'hollow', side: 'L', at: .3, reward: 'E' }, { p: 'garden', side: 'L', at: .8 }, { p: 'sporefield', side: 'T', at: .5 }, { p: 'warren', side: 'R', at: .24 }, { p: 'shallows', side: 'R', at: .76, reward: 'A' }] },
-  { name: 'The Heart of the Dark', act: 'Act V · The Return', seed: 5505, rock: .57, hubFF: 5, waves: 'pbpmbbpwbp', gems: 'E', moss: 3, spores: 4, whirls: 2, carapace: 2, brood: 2, lurkers: 4, boss: 'dark2', grade: 4,
+  { id: 'heartwood', name: 'The Heart of the Dark', act: 'Act V · The Return', seed: 5505, rock: .57, hubFF: 5, waves: 'pbpmbbpwbp', gems: 'E', moss: 3, spores: 4, whirls: 2, carapace: 2, brood: 2, lurkers: 4, boss: 'dark2', grade: 4,
     hint: 'Its lair. Every shadow it ever made lives here. Gather the last fireflies and finish it, together.',
     pockets: [{ p: 'longdark', side: 'L', at: .24, reward: 'M' }, { p: 'weir', side: 'L', at: .76 }, { p: 'tidelock', side: 'T', at: .5 }, { p: 'sporefield', side: 'R', at: .24, reward: 'A' }, { p: 'trench', side: 'R', at: .76 }] },
 ];

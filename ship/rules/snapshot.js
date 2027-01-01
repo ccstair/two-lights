@@ -14,7 +14,7 @@ export function snapshot(st, line, waiting) {
   const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
   const s = st.ship;
   return {
-    t: 's', idx: st.idx, ph: st.phase, ct: r1(st.completeT), it: r1(st.introT), tm: r2(st.time),
+    t: 's', sea: st.sea, ph: st.phase, ct: r1(st.completeT), it: r1(st.introT), tm: r2(st.time),
     sh: [r1(s.x), r1(s.y), r2(s.a), r1(s.vx), r1(s.vy), r2(s.shieldA), r2(s.lan[0].a), r2(s.lan[1].a), s.light, r2(s.inv), r2(s.mass), r2(s.dash), r2(shieldArc(st)), r2(s.pod ? s.pod.a : 0), r2(s.pod ? s.pod.len : 0), r1(podReach(st)), r1(s.drone ? s.drone.x : 0), r1(s.drone ? s.drone.y : 0), r1(s.drone ? s.drone.z : 0), r2(s.dashCool)],
     gm: st.gems.map(g => g ? [g.k, g.tier, g.mix || 0] : 0), hd: st.hold.slice(), gt: st.gemTaken.map(b => b ? 1 : 0).join(''),
     dp: st.drops.map(d => [d.id, r1(d.x), r1(d.y), d.k]), ck: st.chunks.map(c => [c.id, r1(c.x), r1(c.y), c.hot ? 1 : c.barb ? 2 : 0]), sl: st.slime.map(z => [z.id, r1(z.x), r1(z.y), r1(z.r), r2(z.life / z.life0), z.hot ? 2 : z.lit ? 3 : z.nap ? 1 : 0]),
@@ -46,7 +46,7 @@ export function guestView(remote, now) {
   const byId = (arr) => { const m = new Map(); arr.forEach(x => m.set(x[0], x)); return m; };
   const Ab = byId(A.bl), Ae = byId(A.en), Abb = byId(A.bb);
   return {
-    lv: remote.lv, talk: L.sc || null, idx: L.idx, phase: L.ph, completeT: L.ct, introT: L.it, time: lerp(A.tm, B.tm, u), shake: L.sk, hurtT: L.ht, nestOpen: !!L.no, bossDead: !!L.bd, arena: L.ar ? { x: L.ar[0], y: L.ar[1], r: L.ar[2] } : null, arenaClosed: !!(L.ar && L.ar[3]),
+    lv: remote.lv, talk: L.sc || null, sea: L.sea, phase: L.ph, completeT: L.ct, introT: L.it, time: lerp(A.tm, B.tm, u), shake: L.sk, hurtT: L.ht, nestOpen: !!L.no, bossDead: !!L.bd, arena: L.ar ? { x: L.ar[0], y: L.ar[1], r: L.ar[2] } : null, arenaClosed: !!(L.ar && L.ar[3]),
     ship: { x: lerp(A.sh[0], B.sh[0], u), y: lerp(A.sh[1], B.sh[1], u), a: lerpAngle(A.sh[2], B.sh[2], u), vx: B.sh[3], vy: B.sh[4], shieldA: lerpAngle(A.sh[5], B.sh[5], u), lan: [lerpAngle(A.sh[6], B.sh[6], u), lerpAngle(A.sh[7], B.sh[7], u)], light: L.sh[8], inv: L.sh[9], mass: L.sh[10], dash: L.sh[11], arc: L.sh[12], podA: L.sh[13], podLen: L.sh[14], reach: L.sh[15], dashCool: L.sh[19] || 0, drone: L.sh[18] > 0 ? { x: lerp(A.sh[16] || L.sh[16], L.sh[16], u), y: lerp(A.sh[17] || L.sh[17], L.sh[17], u), z: L.sh[18] } : null },
     gems: (L.gm || []).map(g => g ? { k: g[0], tier: g[1], mix: g[2] || undefined } : null), hold: L.hd || [], gemTaken: [...(L.gt || '')].map(c => c === '1'),
     drops: (L.dp || []).map(d => ({ id: d[0], x: d[1], y: d[2], k: d[3] })), chunks: (L.ck || []).map(c => ({ id: c[0], x: c[1], y: c[2], hot: c[3] === 1, barb: c[3] === 2 })), slime: (L.sl || []).map(z => ({ id: z[0], x: z[1], y: z[2], r: z[3], life: z[4], nap: z[5] === 1, hot: z[5] === 2, lit: z[5] === 3 })),
@@ -64,7 +64,7 @@ export function guestView(remote, now) {
 }
 
 export function hostView(st) {
-  return { lv: st.lv, talk: st.scene[0] || null, idx: st.idx, phase: st.phase, completeT: st.completeT, introT: st.introT, time: st.time, shake: st.shake, hurtT: st.hurtT, nestOpen: st.nestOpen, bossDead: st.bossDead, arena: st.arena, arenaClosed: st.arenaClosed,
+  return { lv: st.lv, talk: st.scene[0] || null, sea: st.sea, phase: st.phase, completeT: st.completeT, introT: st.introT, time: st.time, shake: st.shake, hurtT: st.hurtT, nestOpen: st.nestOpen, bossDead: st.bossDead, arena: st.arena, arenaClosed: st.arenaClosed,
     ship: { x: st.ship.x, y: st.ship.y, a: st.ship.a, vx: st.ship.vx, vy: st.ship.vy, shieldA: st.ship.shieldA, lan: [st.ship.lan[0].a, st.ship.lan[1].a], light: st.ship.light, inv: st.ship.inv, mass: st.ship.mass, dash: st.ship.dash, dashCool: st.ship.dashCool, arc: shieldArc(st), podA: st.ship.pod ? st.ship.pod.a : 0, podLen: st.ship.pod ? st.ship.pod.len : 0, reach: podReach(st), drone: st.ship.drone },
     crew: st.crew, bullets: st.bullets, blobs: st.blobs, gems: st.gems, hold: st.hold, gemTaken: st.gemTaken, drops: st.drops, chunks: st.chunks, slime: st.slime.map(z => ({ id: z.id, x: z.x, y: z.y, r: z.r, life: z.life / z.life0, nap: z.nap, hot: z.hot, lit: z.lit })),
     webs: st.webs.map(w => ({ id: w.id, x: w.x, y: w.y, life: w.life / w.life0 })), torches: st.torches.map(z => ({ id: z.id, x: z.x, y: z.y, life: z.life / z.life0 })),

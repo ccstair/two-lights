@@ -1,5 +1,6 @@
 /* What the soundtrack should be doing. */
 import { dist } from '../../engine/math.js';
+import { seaNumber } from '../content/journey.js';
 import { STATIC } from '../content/shadows.js';
 import { MUSIC, audio } from './audio.js';
 import { session } from './session.js';
@@ -20,7 +21,7 @@ export function updateMusic(v, now) {
       if (near >= 2) { m = 'combat'; musicQuietSince = now; }
       else m = (musicMood === 'combat' && now - musicQuietSince < 4000) ? 'combat' : 'explore';
     }
-    MUSIC.setWorld(v.idx, !!v.dim);
+    MUSIC.setWorld(seaNumber(v.sea) - 1, !!v.dim);
   } else MUSIC.setWorld(0, false);
   if (m !== musicMood) { musicMood = m; MUSIC.setMood(m); }
 }

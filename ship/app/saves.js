@@ -16,7 +16,7 @@ export function writeSave(d, i) { try { if (d) localStorage.setItem(slotKey(i), 
 export function selectSlot(i) { slot = clamp(i, 0, SLOTS - 1); try { localStorage.setItem('ls-slot', String(slot)); } catch (e) {} refreshSaveRow(); }
 export function persistSave(force) {
   if (!session.state || session.state.phase === 'end') return;
-  const d = saveData(session.state, fog.idx === session.state.idx ? fogPack() : undefined, Date.now()), was = JSON.stringify({ ...d, when: 0 }), j = JSON.stringify(d);   // the time alone is not news
+  const d = saveData(session.state, fog.sea === session.state.sea ? fogPack() : undefined, Date.now()), was = JSON.stringify({ ...d, when: 0 }), j = JSON.stringify(d);   // the time alone is not news
   if (was === session.lastSaveJson && !force) return; session.lastSaveJson = was;
   writeSave(j); if (device.mode === 'host') net.send({ t: 'save', d: j });
 }

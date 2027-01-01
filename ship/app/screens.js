@@ -1,6 +1,6 @@
 /* The screens over the sea, and short words to the player. */
 import { $ } from '../../engine/dom.js';
-import { LEVELS } from '../content/levels.js';
+import { SEA_COUNT, seaDef, seaNumber } from '../content/journey.js';
 import { session } from './session.js';
 import { MUSIC } from './audio.js';
 
@@ -14,8 +14,8 @@ export function showWait({ title, sub, code }) { $('wait-title').textContent = t
 
 export function toast(text, ms = 2200) { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
 
-export function showIntro(idx) {
-  if (session.introShownFor === idx) return; session.introShownFor = idx;
-  const el = $('intro'); el.querySelector('.n').textContent = LEVELS[idx].act || `World ${idx + 1} of ${LEVELS.length}`; el.querySelector('.t').textContent = LEVELS[idx].name; el.querySelector('.h').textContent = LEVELS[idx].hint;
+export function showIntro(sea) {
+  if (session.introShownFor === sea) return; session.introShownFor = sea; const def = seaDef(sea);
+  const el = $('intro'); el.querySelector('.n').textContent = def.act || `World ${seaNumber(sea)} of ${SEA_COUNT}`; el.querySelector('.t').textContent = def.name; el.querySelector('.h').textContent = def.hint;
   el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 5200);
 }

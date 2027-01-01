@@ -5,7 +5,7 @@ import { TAU, clamp } from '../../engine/math.js';
 import { ctx, screen, shipScreen } from '../../engine/screen.js';
 import { STICK_R, steering, stickKnob, touch } from '../../engine/stick.js';
 import { GEMS } from '../content/gems.js';
-import { LEVELS } from '../content/levels.js';
+import { nextSea, seaDef } from '../content/journey.js';
 import { BOSS_DEF } from '../content/shadows.js';
 import { FIREFLY, SHIELD_R, STATION, dashCooldown } from '../content/tuning.js';
 import { fmtT } from '../rules/log.js';
@@ -94,7 +94,7 @@ export function drawTally({ v, P }) {
     plaque(ctx, screen.cssW / 2 - pw / 2, top - 36 * UI, pw, 340 * UI, a);
     ctx.globalAlpha = a; ctx.fillStyle = '#fff3cf'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = `600 ${Math.round(28 * UI)}px ${SERIF}`; ctx.fillText('Safe in the nest', screen.cssW / 2, top);
-    ctx.font = `italic ${Math.round(14 * UI)}px ${SERIF}`; ctx.fillStyle = 'rgba(241,230,207,.75)'; ctx.fillText(LEVELS[v.idx].name + ' is behind you', screen.cssW / 2, top + 28 * UI);
+    ctx.font = `italic ${Math.round(14 * UI)}px ${SERIF}`; ctx.fillStyle = 'rgba(241,230,207,.75)'; ctx.fillText(seaDef(v.sea).name + ' is behind you', screen.cssW / 2, top + 28 * UI);
     rule(ctx, screen.cssW / 2, top + 47 * UI, 150 * UI, a);
     if (S) {
       const got = v.ff.filter(f => f.status === FIREFLY.ABOARD).length;
@@ -111,7 +111,7 @@ export function drawTally({ v, P }) {
       const va = clamp((age - 2.6) * 2.5, 0, 1); ctx.globalAlpha = a * va; ctx.textAlign = 'center'; ctx.font = `italic ${Math.round(14 * UI)}px ${SERIF}`; ctx.fillStyle = '#e9c67c'; ctx.fillText(verdict, screen.cssW / 2, top + (66 + rows.length * 27 + 12) * UI);
     }
     const oa = clamp((age - 3.4) * 2, 0, 1); ctx.globalAlpha = a * oa; ctx.textAlign = 'center'; ctx.font = `600 ${Math.round(13 * UI)}px ${SERIF}`; ctx.fillStyle = `rgba(${BRASS},.95)`;
-    ctx.fillText(v.idx + 1 < LEVELS.length ? 'Onward: ' + LEVELS[v.idx + 1].name : 'That was the last of it', screen.cssW / 2, top + (66 + 6 * 27 + 44) * UI);
+    ctx.fillText(nextSea(v.sea) ? 'Onward: ' + seaDef(nextSea(v.sea)).name : 'That was the last of it', screen.cssW / 2, top + (66 + 6 * 27 + 44) * UI);
     ctx.globalAlpha = 1;
   }
 }

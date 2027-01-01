@@ -24,7 +24,7 @@ const inRock = (st, o) => isSolid(st, Math.floor(o.x / CELL), Math.floor(o.y / C
 
 for (let idx = 0; idx < LEVELS.length; idx++) test(`sea ${idx + 1} survives careless play`, () => {
   for (let run = 0; run < 6; run++) {
-    const r = Math.random = dice(SEED * 1000 + idx * 100 + run), pick = xs => xs[Math.floor(r() * xs.length)], st = newState(idx), kinds = ['wisp', 'hunter', 'spitter', 'magpie'], push = [{ x: 0, y: 0, h: 0, d: 0 }, { x: 0, y: 0, h: 0, d: 0 }]; let stuck = 0;
+    const r = Math.random = dice(SEED * 1000 + idx * 100 + run), pick = xs => xs[Math.floor(r() * xs.length)], st = newState(LEVELS[idx].id), kinds = ['wisp', 'hunter', 'spitter', 'magpie'], push = [{ x: 0, y: 0, h: 0, d: 0 }, { x: 0, y: 0, h: 0, d: 0 }]; let stuck = 0;
     copilot.reset();
     for (let f = 0; f < 60 * 60; f++) {
       if (st.scene.length) sceneSkip(st);
@@ -48,16 +48,16 @@ for (let idx = 0; idx < LEVELS.length; idx++) test(`sea ${idx + 1} survives care
 });
 
 test('a guest draws the same sea as the host', () => {
-  Math.random = dice(SEED); const st = newState(2); for (let f = 0; f < 600; f++) { sceneSkip(st); step(st, [{ x: 1, y: .2, h: 1, d: 0 }, { x: 0, y: -1, h: 1, d: 0 }], 1 / 60); }
-  const wire = JSON.parse(JSON.stringify(snapshot(st, 0, 0))), host = hostView(st), guest = guestView({ lv: parseLevel(2), idx: 2, snaps: [{ t: 0, s: wire }] }, 1000);
+  Math.random = dice(SEED); const st = newState('undertow'); for (let f = 0; f < 600; f++) { sceneSkip(st); step(st, [{ x: 1, y: .2, h: 1, d: 0 }, { x: 0, y: -1, h: 1, d: 0 }], 1 / 60); }
+  const wire = JSON.parse(JSON.stringify(snapshot(st, 0, 0))), host = hostView(st), guest = guestView({ lv: parseLevel('undertow'), sea: 'undertow', snaps: [{ t: 0, s: wire }] }, 1000);
   assert.deepEqual(Object.keys(host).filter(k => k !== 'boss' && !(k in guest)), [], 'the host draws something a guest is never told');
-  for (const k of ['idx', 'phase', 'nestOpen', 'bossDead', 'dim']) assert.equal(guest[k] ?? null, host[k] ?? null, k);
+  for (const k of ['sea', 'phase', 'nestOpen', 'bossDead', 'dim']) assert.equal(guest[k] ?? null, host[k] ?? null, k);
   assert.ok(Math.abs(guest.ship.x - host.ship.x) < .1); assert.equal(guest.enemies.length, host.enemies.length); assert.equal(guest.ff.length, host.ff.length);
   assert.deepEqual(Object.keys(host.ship).filter(k => !(k in guest.ship)), []);
 });
 
 test('every pair of gems makes its combo, at every station', () => {
   assert.ok(Object.keys(COMBOS).length); for (let s = 0; s < 4; s++) for (const a of GEM_KINDS) for (const b of GEM_KINDS) {
-    const st = newState(0); st.hold = [a, b]; fitGem(st, a, s); fitGem(st, b, s); assert.ok(st.gems[s], `${a} + ${b} at station ${s}`); assert.equal(st.hold.length, 0); assert.equal(!!st.gems[s].mix, a !== b);
+    const st = newState('shallows'); st.hold = [a, b]; fitGem(st, a, s); fitGem(st, b, s); assert.ok(st.gems[s], `${a} + ${b} at station ${s}`); assert.equal(st.hold.length, 0); assert.equal(!!st.gems[s].mix, a !== b);
   }
 });

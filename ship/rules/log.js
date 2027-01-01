@@ -4,7 +4,7 @@ import { FIREFLY } from '../content/tuning.js';
 // the sea is crossed: close the tally and write it into the captain's log
 export function finishSea(st) {
   st.stats.time = st.time;
-  st.log[st.idx] = { t: Math.round(st.time), h: st.stats.hurt, d: st.stats.dark, s: st.stats.swaps, k: st.stats.kills, x: st.stats.dashes, f: st.ff.filter(f => f.status === FIREFLY.ABOARD).length, n: st.ff.length, when: Date.now() };
+  st.log[st.sea] = { t: Math.round(st.time), h: st.stats.hurt, d: st.stats.dark, s: st.stats.swaps, k: st.stats.kills, x: st.stats.dashes, f: st.ff.filter(f => f.status === FIREFLY.ABOARD).length, n: st.ff.length, when: Date.now() };
 }
 
 export const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

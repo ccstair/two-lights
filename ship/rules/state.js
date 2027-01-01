@@ -5,11 +5,11 @@ import { spawnEnemy } from './combat.js';
 import { parseLevel } from './sea.js';
 import { cueStory } from './story.js';
 
-export function newState(idx, keepCrew, keep) {
-  const lv = parseLevel(idx);
+export function newState(sea, keepCrew, keep) {
+  const lv = parseLevel(sea);
   keep = keep || {};
   const st = {
-    idx, lv, phase: 'play', time: 0, completeT: 0, introT: 3.2, nextId: 1,
+    sea, lv, phase: 'play', time: 0, completeT: 0, introT: 3.2, nextId: 1,
     ship: { x: lv.start.x, y: lv.start.y, vx: 0, vy: 0, a: -Math.PI / 2, shieldA: -Math.PI / 2, lan: [{ a: -Math.PI / 2, cool: 0 }, { a: Math.PI / 2, cool: 0 }], light: LIGHT_MAX, inv: 2, regen: 0, mass: 0, dash: 0, dashCool: 0, chaffT: 0, slimeT: 0 },
     gems: keep.gems ? keep.gems.map(g => g ? { k: g.k, tier: g.tier, mix: g.mix ? Object.assign({}, g.mix) : undefined } : null) : [null, null, null, null], hold: keep.hold ? keep.hold.slice() : [],
     drops: [], chunks: [], slime: [], webs: [], torches: [], gemTaken: lv.gems.map(() => false),
@@ -27,7 +27,7 @@ export function newState(idx, keepCrew, keep) {
   cueStory(st, 'start');
   lv.lurkers.forEach(l => { const e = spawnEnemy(st, 'lurker', l.x, l.y); e.mode = 'hide'; e.cool = 1; });
   lv.statics.forEach(sd => { const e = spawnEnemy(st, sd.type, sd.x, sd.y); e.husky = !!sd.husky; e.mode = sd.type === 'carapace' || sd.type === 'brood' ? 'sleep' : sd.type === 'siphon' ? 'closed' : ''; e.cool = sd.type === 'siphon' ? 4 : rnd(1, 2); e.face = -Math.PI / 2; });
-  if (keep.resume && keep.resume.idx === idx && keep.resume.lay === LAYOUT) {
+  if (keep.resume && keep.resume.sea === sea && keep.resume.lay === LAYOUT) {
     const r = keep.resume; if ((r.ff || []).some(Boolean) || (r.cps || []).some(Boolean)) st.cues.length = 0;   // picking a sea back up: the opening conversation has been had
     (r.cps || []).forEach((b, i) => { if (b && lv.checkpoints[i]) { st.cps[i] = true; st.cp = { x: lv.checkpoints[i].x, y: lv.checkpoints[i].y }; } });
     st.ship.x = st.cp.x; st.ship.y = st.cp.y;

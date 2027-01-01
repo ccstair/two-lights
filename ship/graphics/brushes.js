@@ -1,6 +1,7 @@
 /* Shared ways to paint: palettes, brass, wood, plaques, leaves, gems, wrapped text. */
 import { TAU, hash } from '../../engine/math.js';
 import { glow } from '../../engine/screen.js';
+import { seaNumber } from '../content/journey.js';
 import { GEMS } from '../content/gems.js';
 
 /* the Hollow: a flooded night forest, one palette per sea. sky top and bottom; bark body and its lit face; the rim light; moss; the far haze and the near canopy; the light shafts; the motes in the air; the darkness between lights; the water */
@@ -12,7 +13,7 @@ export const PAL = [
   { sky: ['#1a0909', '#070303'], bark: [50, 24, 18], lit: [136, 64, 42], rim: '255,176,124', moss: '244,126,64', haze: '120,50,40', canopy: '26,8,6', fg: '8,3,2', shaft: '255,156,106', mote: '255,186,126', dark: '6,2,2', water: '170,70,50' },
 ];
 
-export const palFor = idx => PAL[Math.min(PAL.length - 1, Math.max(0, idx | 0))];
+export const palFor = sea => PAL[seaNumber(sea) - 1] || PAL[0];
 export const SERIF = 'ui-rounded, "SF Pro Rounded", "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif';   // the name is older than the choice: it is a rounded sans now, the same as the page
 export const BRASS = '214,186,124';
 

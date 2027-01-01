@@ -12,7 +12,7 @@ import { newState } from '../../ship/rules/state.js';
 
 const SAVES = JSON.parse(readFileSync(new URL('fixtures/saves-v6.json', import.meta.url), 'utf8'));
 const NAMES = ['The Shallows', 'The Warrens', 'Undertow', 'The Night Sea', 'The Heart of the Dark'];
-const ABOARD = 1, resumed = text => { const sv = readSave(text); return newState(sv.idx, null, { gems: sv.gems, hold: sv.hold, resume: sv, log: sv.log }); };
+const ABOARD = 1, resumed = text => { const sv = readSave(text); return newState(sv.sea, null, { gems: sv.gems, hold: sv.hold, resume: sv, log: sv.log }); };
 
 SAVES.forEach((old, i) => test(`a journey saved in ${NAMES[i]} goes on from where it was`, () => {
   const st = resumed(JSON.stringify(old)), crystal = st.lv.checkpoints[1];

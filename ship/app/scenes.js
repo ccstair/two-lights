@@ -9,10 +9,10 @@ import { session } from './session.js';
 
 function sceneFor(id) {
   if (id === 'intro') return SCENES.intro();
-  if (id === 'nest1') return SCENES.nest1(session.state.log[0]);
-  if (id === 'nest2') return SCENES.nest2(session.state.log[1], session.state.gems);
+  if (id === 'nest1') return SCENES.nest1(session.state.log.shallows);
+  if (id === 'nest2') return SCENES.nest2(session.state.log.warrens, session.state.gems);
   if (id === 'theft') return SCENES.theft();
-  if (id === 'nest4') return SCENES.nest4(session.state.log[3]);
+  if (id === 'nest4') return SCENES.nest4(session.state.log['night-sea']);
   if (id === 'finale') return SCENES.finale(session.state.log);
   return null;
 }

@@ -1,4 +1,5 @@
 /* When people speak: conversations hold the sea still, asides do not. */
+import { seaNumber } from '../content/journey.js';
 import { SCRIPT } from '../content/script.js';
 
 // Two ways to talk. say() is an aside: a subtitle in the corner while the game carries on. scene() is a conversation: the sea holds still until the line is tapped on.
@@ -11,7 +12,7 @@ export function cue(st, lines) { let t = 0; lines.forEach(([dt, id]) => { t += d
 export function runCues(st, dt) { for (let i = st.cues.length - 1; i >= 0; i--) { st.cues[i].t -= dt; if (st.cues[i].t <= 0) { const id = st.cues[i].id; st.cues.splice(i, 1); if (Array.isArray(id)) scene(st, id); else say(st, id); } } }
 
 export function cueStory(st, when) {
-  const w = st.idx + 1, k = st.lv.bossKind;
+  const w = seaNumber(st.sea), k = st.lv.bossKind;
   if (when === 'start') {
     cue(st, [[3.7, { 1: ['w1a', 'w1b', 'w1c', 'w1d', 'w1e'], 2: ['w2a', 'w2b', 'w2c', 'w2d', 'w2e'], 3: ['w3a', 'w3b', 'w3c'], 4: ['w4a', 'w4b', 'w4c'], 5: ['w5a', 'w5b', 'w5c', 'w5d'] }[w] || []]]);
   }
