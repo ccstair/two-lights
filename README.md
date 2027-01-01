@@ -99,4 +99,4 @@ cd two-lights
 python3 -m http.server 8765
 ```
 
-then open `http://localhost:8765/`. To play on two phones you need it served over HTTPS somewhere (GitHub Pages works: `./deploy.sh`).
+then open `http://localhost:8765/ship/` for Lantern Ship (`http://localhost:8765/` is Two Lights: only the published site sends the front door to the ship). To play on two phones you need it served over HTTPS somewhere (GitHub Pages works: `./deploy.sh`).
