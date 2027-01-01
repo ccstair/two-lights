@@ -117,3 +117,35 @@ test('a rating nobody gave goes when the tally does, and is not left over the sc
   await expect(p.$('#s-cut')).toBeVisible({ timeout: 15_000 }); await expect(p.$('#rate')).toBeHidden({ timeout: 500 });
   await p.skipScene(); await p.until(ls => ls.state.idx === 1 && ls.state.phase === 'play'); await expect(p.$('#rate')).toBeHidden({ timeout: 500 });
 });
+
+// the Warrens, where the beacons and doors are, with nothing else going on
+const toTheWarrens = async p => { await p.sim(ls => ls.level(1)); await p.until(ls => ls.state.idx === 1); await p.calmSea(); };
+// the last bit of light a beacon needed: a shot arriving on it
+const lightBeacon = (ls, k) => { const s = ls.state, b = s.lv.beacons[k]; s.beacon[k] = .99; s.bullets.push({ id: s.nextId++, x: b.x, y: b.y, vx: 0, vy: 0, life: 1, a: 0, k: '', tier: 1, dmg: 1 }); };
+
+test('a door that opens has no letter for a name, and an arrow shows the way to it', async ({ crew }) => {
+  const p = await crew.solo(); await toTheWarrens(p);
+  const k = await p.sim(ls => { const B = ls.state.lv.beacons; return B.findIndex(b => !b.timed && B.filter(o => o.g === b.g).length === 1); });
+  await p.sim(lightBeacon, k);
+  await expect(p.$('#toast')).toHaveText('A door opened. Follow the arrow');
+  const far = await p.sim((ls, k) => { const { lv } = ls.state, g = lv.beacons[k].g, cell = lv.W / lv.cols, G = ls.guide; return G.on && G.kind === 'door' ? Math.min(...lv.doors.filter(d => d.g === g).map(d => Math.hypot((d.c + .5) * cell - G.x, (d.r + .5) * cell - G.y))) / cell : 99; }, k);
+  expect(far).toBeLessThan(1.5);
+  // and the arrow has done its work once the ship is at the door
+  await p.sim(ls => { ls.state.ship.x = ls.guide.x; ls.state.ship.y = ls.guide.y; ls.state.ship.vx = ls.state.ship.vy = 0; }); await p.until(ls => !ls.guide.on);
+});
+
+test('a door with beacons still dark says how many, and the arrow goes to the nearest of them', async ({ crew }) => {
+  const p = await crew.solo(); await toTheWarrens(p);
+  const k = await p.sim(ls => { const B = ls.state.lv.beacons; return B.findIndex(b => B.filter(o => o.g === b.g).length === 3); });
+  await p.sim(lightBeacon, k);
+  await expect(p.$('#toast')).toHaveText('Beacon lit. Two more to open the door');
+  expect(await p.sim((ls, k) => { const B = ls.state.lv.beacons, G = ls.guide; return G.on && G.kind === 'beacon' && B.some((b, i) => i !== k && b.g === B[k].g && b.x === G.x && b.y === G.y); }, k)).toBe(true);
+});
+
+test('hunters and magpies come unannounced', async ({ crew }) => {
+  const p = await crew.solo(); await p.calmSea();
+  for (const type of ['b', 'm']) {
+    await p.sim((ls, type) => { ls.state.events.push({ e: 'wave', type }); }, type); await p.until(ls => !ls.state.events.length);
+    await expect(p.$('#toast')).not.toHaveText(/hunter|magpie/i);
+  }
+});

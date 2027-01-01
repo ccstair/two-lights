@@ -84,3 +84,11 @@ test('a new sea opens on the guest with the ship in the middle, not on the way t
   await host.sim(ls => { ls.level(1); }); await guest.page.waitForFunction(() => window.__off.length > 30);
   expect(Math.max(...await guest.page.evaluate(() => window.__off.slice(2)))).toBeLessThan(150);
 });
+
+test('a door that opens shows the guest the way as well', async ({ crew }) => {
+  const { host, guest } = await crew.pair(); await host.sim(ls => ls.level(1)); await host.until(ls => ls.state.idx === 1); await host.calmSea();
+  await expect(guest.$('#hud-level')).toHaveText(/^2 · /);
+  // the last bit of light a beacon needed, at a door that takes only the one
+  await host.sim(ls => { const s = ls.state, B = s.lv.beacons, k = B.findIndex(b => !b.timed && B.filter(o => o.g === b.g).length === 1), b = B[k]; s.beacon[k] = .99; s.bullets.push({ id: s.nextId++, x: b.x, y: b.y, vx: 0, vy: 0, life: 1, a: 0, k: '', tier: 1, dmg: 1 }); });
+  for (const p of [host, guest]) { await expect(p.$('#toast')).toHaveText('A door opened. Follow the arrow'); await p.until(ls => ls.guide.on && ls.guide.kind === 'door'); }
+});

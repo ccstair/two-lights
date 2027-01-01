@@ -5,6 +5,7 @@ import { TAU, dist } from '../../engine/math.js';
 import { GEMS } from '../content/gems.js';
 import { CELL, DOOR_CH, DOOR_GROUPS, FIREFLY } from '../content/tuning.js';
 import { $ } from '../../engine/dom.js';
+import { guide, pingGuide } from './guide.js';
 
 export const mini = $('mini'), mctx = mini.getContext('2d');
 
@@ -38,7 +39,7 @@ let miniT = 0;
 
 export function drawMini(v) {
   // its own small canvas, so it need not be repainted with every frame
-  const nowM = performance.now(); if (nowM - miniT < 120 && miniKey && miniKey.startsWith(v.lv.idx + ':')) { fogReveal(v.lv, v.ship.x, v.ship.y); return; } miniT = nowM;
+  const nowM = performance.now(); if (nowM - miniT < (guide.on ? 80 : 120) && miniKey && miniKey.startsWith(v.lv.idx + ':')) { fogReveal(v.lv, v.ship.x, v.ship.y); return; } miniT = nowM;
   const lv = v.lv, M = TV ? 2.2 : 1, px = Math.min(150 * M / lv.cols, 110 * M / lv.rows), w = Math.ceil(lv.cols * px), h = Math.ceil(lv.rows * px);
   if (mini.width !== w * 2 || mini.height !== h * 2) { mini.width = w * 2; mini.height = h * 2; mini.style.width = w + 'px'; mini.style.height = h + 'px'; }
   const key = lv.idx + ':' + w + ':' + DOOR_GROUPS.map(g => v.doorOpen[g] ? 1 : 0).join('');
@@ -70,4 +71,5 @@ export function drawMini(v) {
   v.enemies.forEach(e => { if (e.mode !== 'hide' && (e.type === 'boss' || dist(e.x, e.y, v.ship.x, v.ship.y) < 900)) dot(e.x, e.y, 'rgba(220,120,255,0.8)', e.type === 'boss' ? 3 : 1); });
   fog.seen[Math.floor(v.ship.y / CELL) * lv.cols + Math.floor(v.ship.x / CELL)] = 1;
   dot(v.ship.x, v.ship.y, '#ffffff', 2.4);
+  pingGuide(g, v, px, nowM);
 }
