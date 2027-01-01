@@ -2,23 +2,14 @@
 import { $ } from '../../engine/dom.js';
 import { net } from '../../engine/net.js';
 import { stats } from '../../engine/stats.js';
-import { CAST, SCENES, portraitSVG } from '../content/cast.js';
+import { CAST, portraitSVG } from '../content/cast.js';
+import { SCENES } from '../content/script.js';
 import { audio } from './audio.js';
 import { hideScreens, show } from './screens.js';
 import { session } from './session.js';
 
-function sceneFor(id) {
-  if (id === 'intro') return SCENES.intro();
-  if (id === 'nest1') return SCENES.nest1(session.state.log.shallows);
-  if (id === 'nest2') return SCENES.nest2(session.state.log.warrens, session.state.gems);
-  if (id === 'theft') return SCENES.theft();
-  if (id === 'nest4') return SCENES.nest4(session.state.log['night-sea']);
-  if (id === 'finale') return SCENES.finale(session.state.log);
-  return null;
-}
-
 export function openCut(id, after) {
-  const sc = sceneFor(id); if (!sc || !sc.lines.length) { if (after) after(); return; }
+  const sc = SCENES[id] && SCENES[id](session.state); if (!sc || !sc.lines.length) { if (after) after(); return; }
   session.cut = { id, lines: sc.lines, place: sc.place, i: 0, shown: 0, remote: false }; session.cutAfter = after || null;
   cutRender(); show('s-cut');
 }

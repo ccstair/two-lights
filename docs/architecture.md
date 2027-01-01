@@ -50,7 +50,8 @@ Everything is a native ES module, so there is still no build step. The page list
 | To change | Look at |
 |---|---|
 | a number: speed, size, time | `ship/content/tuning.js` |
-| a map | `ship/content/levels.js`: caves as ASCII art, `composeWorld()` builds the sea |
+| a sea: its map, colours, tune, words, guardian | its folder in `ship/content/seas/`; which seas are out, `ship/content/journey.js` |
+| a cave | `ship/content/caves.js`, as ASCII art; `composeWorld()` in `ship/content/compose.js` builds the sea round them |
 | what gems and combos do | `ship/content/gems.js`, `fitGem()`, `helmProfile()` |
 | how a shadow behaves | `ship/rules/minds.js`; a guardian, `ship/rules/guardians.js` and `BOSS_DEF` |
 | how a shadow looks | `ship/graphics/shadows.js` |
@@ -59,7 +60,7 @@ Everything is a native ES module, so there is still no build step. The page list
 | joining and messages | `engine/net.js`, `onMessage()` |
 | the TV | `ship/app/tv.js`: `tvStart()`, `tvSync()` |
 | saves | `saveData()`, `persistSave()` |
-| what happens between seas | `loadLevel()`, `openCut()`; the words are in `ship/content/cast.js` |
+| what happens between seas | `loadLevel()`, `openCut()`; the scenes are in each sea's `story.js` |
 
 ### Decisions apart from the page
 

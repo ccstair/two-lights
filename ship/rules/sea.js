@@ -9,7 +9,7 @@ export function parseLevel(sea) {
   const def = seaDef(sea);
   const grid = def.map.map(r => [...r]);
   const rows = grid.length, cols = grid[0].length;
-  const lv = { sea, name: def.name, hint: def.hint, act: def.act || '', bossKind: def.boss || 'dark', dim: !!def.dim, cageGuards: def.cageGuards || 3, grid, rows, cols, W: cols * CELL, H: rows * CELL,
+  const lv = { sea, name: def.name, hint: def.hint, act: def.act || '', bossKind: def.guardian, dim: !!def.dim, cageGuards: def.cageGuards || 3, grid, rows, cols, W: cols * CELL, H: rows * CELL,
     start: null, nest: [], fireflies: [], checkpoints: [], waves: [], lurkers: [], beacons: [], doors: [], gems: [], boss: null, open: [], cages: [], moss: [], statics: [], spores: [], cur: new Map(), curCells: [] };
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const ch = grid[r][c], x = (c + .5) * CELL, y = (r + .5) * CELL;

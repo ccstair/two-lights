@@ -1,6 +1,6 @@
 /* A generative soundtrack, synthesized live in WebAudio. No audio files: driving drums, a growling detuned bass, plucked modal leads over a dark pad.
-   It listens to the game. The mood says what is happening (calm, explore, combat, boss, theft, victory) and the world picks the tune. makeMusic(tunes) gives a band
-   that plays them; the shape of a tune is in ship/content/tunes.js. */
+   It listens to the game. The mood says what is happening (calm, explore, combat, boss, theft, victory) and the world picks the tune. makeMusic(tunes), with a tune for
+   each world by name, gives a band that plays them; the shape of a tune is in ship/content/tunes.js. */
 
 export function makeMusic(W) {
   const MODES = {
@@ -22,8 +22,8 @@ export function makeMusic(W) {
   };
   const LEVEL = .19;  // the whole soundtrack sits under the sound effects
   let ctx = null, master, duckG, outG, comp, rev, revG, dly, dlyG, noiseBuf, layers = {}, timer = null;
-  let step = 0, nextT = 0, world = 0, mood = 'calm', wantMood = 'calm', dim = false, muted = false, enabled = true, barMood = 'calm';
-  const w = () => W[world] || W[0];
+  let step = 0, nextT = 0, world = Object.keys(W)[0], mood = 'calm', wantMood = 'calm', dim = false, muted = false, enabled = true, barMood = 'calm';
+  const w = () => W[world];
   const freq = (deg, oct = 0) => { const m = MODES[w().mode]; const o = Math.floor(deg / 7) + oct, d = ((deg % 7) + 7) % 7; return w().root * Math.pow(2, o + m[d] / 12); };
   const stepDur = () => 60 / w().bpm / 4;
 
@@ -149,7 +149,7 @@ export function makeMusic(W) {
     if (!MIX[m]) m = 'calm'; wantMood = m; if (!ctx) return; mood = m;
     const t = ctx.currentTime; for (const k of Object.keys(layers)) layers[k].gain.setTargetAtTime(MIX[m][k], t, now ? .05 : .9);
   }
-  function setWorld(i, isDim) { const changed = (i | 0) !== world; world = Math.max(0, Math.min(W.length - 1, i | 0)); dim = !!isDim; if (changed && ctx) { step = 0; nextT = ctx.currentTime + .05; } }
+  function setWorld(name, isDim) { const next = Object.hasOwn(W, name) ? name : Object.keys(W)[0], changed = next !== world; world = next; dim = !!isDim; if (changed && ctx) { step = 0; nextT = ctx.currentTime + .05; } }
   function duck(on) { if (ctx) duckG.gain.setTargetAtTime(on ? .35 : 1, ctx.currentTime, .4); }
   function setMute(m) { muted = m; if (ctx) outG.gain.setTargetAtTime(muted || !enabled ? 0 : LEVEL, ctx.currentTime, .1); }
   function setEnabled(e) { enabled = e; setMute(muted); }

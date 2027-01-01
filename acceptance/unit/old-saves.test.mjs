@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readSave } from '../../ship/app/save-data.js';
-import { LEVELS } from '../../ship/content/levels.js';
+import { JOURNEY } from '../../ship/content/journey.js';
 import { LAYOUT } from '../../ship/content/tuning.js';
 import { logLine } from '../../ship/rules/log.js';
 import { newState } from '../../ship/rules/state.js';
@@ -28,5 +28,5 @@ SAVES.forEach((old, i) => test(`a journey saved in ${NAMES[i]} goes on from wher
 test('the seas have the shape that saves were made in', () => {
   const shape = sea => createHash('sha256').update(sea.map.join('\n')).digest('hex').slice(0, 12);
   assert.equal(LAYOUT, 2);
-  assert.deepEqual(LEVELS.slice(0, 5).map(shape), ['a8a3a564ca8f', '9a48d4622072', 'da347f1f56f4', 'a171ef7068ca', '08dca4b9b504']);
+  assert.deepEqual(JOURNEY.slice(0, 5).map(shape), ['a8a3a564ca8f', '9a48d4622072', 'da347f1f56f4', 'a171ef7068ca', '08dca4b9b504']);
 });

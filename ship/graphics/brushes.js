@@ -1,19 +1,11 @@
 /* Shared ways to paint: palettes, brass, wood, plaques, leaves, gems, wrapped text. */
 import { TAU, hash } from '../../engine/math.js';
 import { glow } from '../../engine/screen.js';
-import { seaNumber } from '../content/journey.js';
+import { FIRST_SEA, seaDef } from '../content/journey.js';
 import { GEMS } from '../content/gems.js';
 
 /* the Hollow: a flooded night forest, one palette per sea. sky top and bottom; bark body and its lit face; the rim light; moss; the far haze and the near canopy; the light shafts; the motes in the air; the darkness between lights; the water */
-export const PAL = [
-  { sky: ['#0c1e21', '#050d0f'], bark: [36, 29, 18], lit: [112, 90, 54], rim: '222,196,140', moss: '126,206,110', haze: '70,130,120', canopy: '4,16,17', fg: '2,9,9', shaft: '190,236,206', mote: '222,255,170', dark: '3,8,8', water: '90,170,160' },
-  { sky: ['#1c130c', '#0a0605'], bark: [46, 32, 18], lit: [128, 92, 50], rim: '236,196,130', moss: '196,156,72', haze: '120,90,50', canopy: '20,12,7', fg: '8,5,3', shaft: '255,206,146', mote: '255,224,150', dark: '6,4,2', water: '170,130,70' },
-  { sky: ['#0b1822', '#040810'], bark: [30, 36, 42], lit: [88, 108, 120], rim: '176,214,232', moss: '96,186,206', haze: '70,110,130', canopy: '6,16,24', fg: '2,6,10', shaft: '166,214,242', mote: '196,242,255', dark: '2,5,9', water: '90,160,190' },
-  { sky: ['#120c26', '#050310'], bark: [38, 28, 52], lit: [98, 76, 134], rim: '206,176,255', moss: '156,116,226', haze: '80,60,130', canopy: '12,8,28', fg: '4,2,10', shaft: '176,146,246', mote: '216,196,255', dark: '3,2,8', water: '110,90,180' },
-  { sky: ['#1a0909', '#070303'], bark: [50, 24, 18], lit: [136, 64, 42], rim: '255,176,124', moss: '244,126,64', haze: '120,50,40', canopy: '26,8,6', fg: '8,3,2', shaft: '255,156,106', mote: '255,186,126', dark: '6,2,2', water: '170,70,50' },
-];
-
-export const palFor = sea => PAL[seaNumber(sea) - 1] || PAL[0];
+export const palFor = sea => (seaDef(sea) || seaDef(FIRST_SEA)).palette;
 export const SERIF = 'ui-rounded, "SF Pro Rounded", "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif';   // the name is older than the choice: it is a rounded sans now, the same as the page
 export const BRASS = '214,186,124';
 
