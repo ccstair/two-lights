@@ -47,6 +47,12 @@ The word on the left is the one to use. Some of the code is older than the words
 **Release**: what came out together, by number. In code: `RELEASES`, `RELEASE`.
 **Sea**: one of the levels. Its **id** (`night-sea`) is what the code, saves and messages call it; its number is only its place in the journey, `seaNumber()`. In code: `sea`, `seaDef()`; the intro card says "World". _Avoid_: level, world.
 **Field**: the wide open middle of a sea, laid out by `composeWorld()`.
+**Plan**: the whole shape of a sea. A **field** with caves off it (`composeWorld()`), or **gyres** round an eye (`composeGyres()`). In code: `plan` in a sea's `map.js`, `layOut()`.
+**Gyre**: a ring of current. Undertow has two, the outer one clockwise and the inner one the other way. _Avoid_: ring, which is the guardian's.
+**Track**: every cell of a gyre that is equally far out from the middle. A ship the stream carries stays in its track. _Avoid_: lane, which is a link's.
+**Shore**, **isle**, **eye**: the rock outside the outer gyre, the rock between the two, and the calm water in the middle, where the nest is. The **eye gate** is the eye's door.
+**Throat** and **Spout**: the two currents through the isle. The Throat takes the inside tracks of the outer gyre in; the Spout takes the outside tracks of the inner gyre out.
+**Pool**: a small hand-drawn calm water off a gyre's bank. In code: `POOLS`.
 **Cave**: a small hand-drawn map stitched on to the field. In code: `CAVES`. _Avoid_: pocket, level.
 **Nest**: where a sea ends, and where its guardian rises.
 **Ring**: the roots that close round the nest for the fight. In code: `arena`.

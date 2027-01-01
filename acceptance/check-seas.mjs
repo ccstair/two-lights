@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { ACTIONS } from '../ship/content/actions.js';
 import { CAST } from '../ship/content/cast.js';
 import { CAVES } from '../ship/content/caves.js';
-import { composeWorld } from '../ship/content/compose.js';
+import { POOLS } from '../ship/content/pools.js';
 import { GEMS, GEM_CH, GEM_KINDS, comboFor, stationKind } from '../ship/content/gems.js';
-import { JOURNEY } from '../ship/content/journey.js';
+import { JOURNEY, layOut } from '../ship/content/journey.js';
 import { RELEASES } from '../ship/content/releases.js';
 import { SCENES, SCRIPT } from '../ship/content/script.js';
 import { BOSS_DEF, STATIC_CH, WAVES } from '../ship/content/shadows.js';
@@ -16,11 +16,20 @@ const LEGEND = new Set(['#.SNfgcLBuvtxyzUVTXYZojOJ<>^_Fhd', ...Object.keys(GEM_C
 const PAINTS = ['sky', 'bark', 'lit', 'rim', 'moss', 'haze', 'canopy', 'fg', 'shaft', 'mote', 'dark', 'water'], MOMENTS = ['start', 'guardian', 'won', 'flee', 'heart', 'theft', 'victory'];
 const DOORS = 'uvtxyzoj', THINGS = { f: 'firefly', g: 'heart firefly', F: 'caged firefly', N: 'nest', B: 'guardian', c: 'crystal' };
 
-// what the ship can get to from the start, with every door open
-function reached(map) {
+// what the ship can get to from the start, with the doors of these letters shut and every other one open
+function reached(map, shut = '') {
   const row = map.findIndex(r => r.includes('S')), seen = new Set(), todo = [[map[row].indexOf('S'), row]];
-  while (todo.length) { const [c, r] = todo.pop(), at = `${c},${r}`; if (seen.has(at) || !map[r] || !map[r][c] || map[r][c] === '#') continue; seen.add(at); todo.push([c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]); }
+  while (todo.length) { const [c, r] = todo.pop(), at = `${c},${r}`; if (seen.has(at) || !map[r] || !map[r][c] || map[r][c] === '#' || shut.includes(map[r][c])) continue; seen.add(at); todo.push([c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]); }
   return seen;
+}
+
+// the doors nothing can open: every door starts shut, and one opens when all its beacons have been reached. Those left over are locked behind themselves
+function lockedForGood(map) {
+  let shut = [...DOORS].filter(d => map.join('').includes(d.toUpperCase())).join('').toUpperCase();
+  for (;;) {
+    const seen = reached(map, shut), lit = [...shut].filter(D => map.every((line, r) => [...line].every((ch, c) => ch !== D.toLowerCase() || seen.has(`${c},${r}`))));
+    if (!lit.length) return shut; shut = [...shut].filter(D => !lit.includes(D)).join('');
+  }
 }
 
 export function wrongWithMap(map) {
@@ -32,6 +41,7 @@ export function wrongWithMap(map) {
   if (!count('B')) wrong.push('the map has no place for the guardian');
   if (!count('f') && !count('g') && !count('F')) wrong.push('there are no fireflies to gather');
   for (const d of DOORS) if (!count(d) !== !count(d.toUpperCase())) wrong.push(`beacon '${d}' and door '${d.toUpperCase()}' need each other`);
+  for (const D of lockedForGood(map)) wrong.push(`door '${D}' can never be opened: one of its beacons is behind a door that is still shut`);
   const seen = reached(map);
   map.forEach((line, r) => [...line].forEach((ch, c) => { if (THINGS[ch] && !seen.has(`${c},${r}`)) wrong.push(`no way to the ${THINGS[ch]} at ${c},${r}`); }));
   return wrong;
@@ -57,8 +67,9 @@ export function wrongWithSea(sea, script = SCRIPT, scenes = SCENES) {
   for (const id of [before, after]) need(!id || Object.hasOwn(scenes, id), `there is no scene '${id}'`);
   for (const [id, [who]] of Object.entries(sea.lines)) need(Object.hasOwn(CAST, who), `'${id}' is said by '${who}', who is not in the cast`);
 
-  const lost = sea.map.caves.filter(c => !Object.hasOwn(CAVES, c.cave)).map(c => c.cave); lost.forEach(c => wrong.push(`there is no cave '${c}'`));
-  if (!lost.length) wrong.push(...wrongWithMap(composeWorld(sea.map)));
+  const lost = (sea.map.caves || []).filter(c => !Object.hasOwn(CAVES, c.cave)).map(c => c.cave); lost.forEach(c => wrong.push(`there is no cave '${c}'`));
+  for (const p of sea.map.pools || []) need(Object.hasOwn(POOLS, p.pool), `there is no pool '${p.pool}'`);
+  if (!wrong.some(w => /^there is no (cave|pool)/.test(w))) wrong.push(...wrongWithMap(layOut(sea.map)));
   return wrong;
 }
 

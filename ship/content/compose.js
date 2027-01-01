@@ -1,6 +1,6 @@
 /* A sea's map, built from its settings. A sea is one wide open field (the hub) with caves attached to its sides. Each cave is whole of its own: fly in from the field, work the
    puzzle, reach its heart, come back out. The field holds the nest and the guardian. Caves are stamped from caves.js, rotated so their entrance faces the field.
-   The same settings always give the same map. Saves count on that: a change here, or to a sea's map.js once it is out, needs a new LAYOUT.
+   The same settings always give the same map. Saves count on that: a change here needs a new LAYOUT, and a change to one sea's map.js once it is out needs a new `layout` there.
 
    seed              the dice for everything scattered        rock     how much of the field is open (less: more rock)
    grade             0 up: how much nastier the waves in its caves get                caged    fireflies are in cages, each with cageGuards about it
@@ -13,7 +13,7 @@ const HUB_W = 44, HUB_H = 48, POCKET_L = 41, POCKET_T = 27, PAD_B = 6;
 const DOOR_GROUPS = ['u', 'v', 't', 'x', 'y', 'z'], TIMED_GROUPS = ['o', 'j'];
 const CUR_ROT = { '^': '>', '>': '_', '_': '<', '<': '^' };
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function valueNoise(seed) {
+export function valueNoise(seed) {
   const h = (x, y) => { let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 97)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); n ^= n >>> 16; return (n >>> 0) / 4294967296; };
   const sm = u => u * u * (3 - 2 * u);
   return (x, y) => { const x0 = Math.floor(x), y0 = Math.floor(y), fx = sm(x - x0), fy = sm(y - y0); const a = h(x0, y0), b = h(x0 + 1, y0), c = h(x0, y0 + 1), d = h(x0 + 1, y0 + 1); return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy; };
