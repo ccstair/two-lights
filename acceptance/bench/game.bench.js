@@ -1,4 +1,4 @@
-const { test, expect } = require('../harness');
+const os = require('os'), { test, expect } = require('../harness');
 
 /* Four questions, each with a budget.
    frame    what one picture costs at full quality: script and drawing, 95th percentile. 60 a second leaves 16.7 ms
@@ -6,12 +6,14 @@ const { test, expect } = require('../harness');
    lag      from the guest's push to the first snapshot in which the ship answers. The guest's screen adds 80 ms of smoothing after that
    upload   what the host sends the guest
    Headless browsers draw without a graphics card, so these compare one version of the game with another on one computer. They do not predict a phone.
-   Budgets are the first measurements with room to spare: on 2026-12-30, an Apple laptop gave frame 6, slow 47, lag 68, upload 38 */
+   Budgets are the first measurements with room to spare: on 2026-12-30, an Apple laptop gave frame 6, slow 47, lag 68, upload 38.
+   Other programs at work are in the numbers: on 14 processors, `slow` was 44 to 49 with some 8 jobs running and 36 to 40 with some 15. How busy the computer was is printed with a miss */
 const BUDGET = { frame: 12, slow: 40, lag: 150, upload: 60 };
 
 const at = (xs, q) => [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) * q)];
 function report(what, value, unit, limit, atLeast) {
   console.log(`BENCH ${what.padEnd(24)} ${value.toFixed(1).padStart(6)} ${unit.padEnd(5)} (${atLeast ? 'at least' : 'under'} ${limit})`);
+  if (atLeast ? value <= limit : value >= limit) console.log(`      over budget, with ${os.loadavg()[0].toFixed(1)} jobs running on ${os.cpus().length} processors${os.loadavg()[0] > os.cpus().length / 2 ? ': this computer is busy, so try again when it is not' : ''}`);
   if (atLeast) expect.soft(value, what).toBeGreaterThan(limit); else expect.soft(value, what).toBeLessThan(limit);
 }
 const slower = async (d, rate) => { const cdp = await d.page.context().newCDPSession(d.page); await cdp.send('Emulation.setCPUThrottlingRate', { rate }); };
