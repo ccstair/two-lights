@@ -111,7 +111,7 @@ export function drawTally({ v, P }) {
       const va = clamp((age - 2.6) * 2.5, 0, 1); ctx.globalAlpha = a * va; ctx.textAlign = 'center'; ctx.font = `italic ${Math.round(14 * UI)}px ${SERIF}`; ctx.fillStyle = '#e9c67c'; ctx.fillText(verdict, screen.cssW / 2, top + (66 + rows.length * 27 + 12) * UI);
     }
     const oa = clamp((age - 3.4) * 2, 0, 1); ctx.globalAlpha = a * oa; ctx.textAlign = 'center'; ctx.font = `600 ${Math.round(13 * UI)}px ${SERIF}`; ctx.fillStyle = `rgba(${BRASS},.95)`;
-    ctx.fillText(nextSea(v.sea) ? 'Onward: ' + seaDef(nextSea(v.sea)).name : 'That was the last of it', screen.cssW / 2, top + (66 + 6 * 27 + 44) * UI);
+    ctx.fillText(v.visit ? 'Well sailed' : nextSea(v.sea) ? 'Onward: ' + seaDef(nextSea(v.sea)).name : 'That was the last of it', screen.cssW / 2, top + (66 + 6 * 27 + 44) * UI);
     ctx.globalAlpha = 1;
   }
 }

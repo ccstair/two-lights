@@ -5,7 +5,7 @@ import { clamp } from '../../engine/math.js';
 import { net } from '../../engine/net.js';
 import { SAVE_KEY, SLOTS } from '../content/tuning.js';
 import { fog, fogPack } from '../graphics/map.js';
-import { readSave, saveData, saveSummary, slotHtml } from './save-data.js';
+import { finishedSave, readSave, saveData, saveSummary, slotHtml } from './save-data.js';
 import { session } from './session.js';
 
 export let slot = 0;
@@ -15,11 +15,13 @@ export function loadSave(i) { try { return readSave(localStorage.getItem(slotKey
 export function writeSave(d, i) { try { if (d) localStorage.setItem(slotKey(i), typeof d === 'string' ? d : JSON.stringify(d)); else localStorage.removeItem(slotKey(i)); } catch (e) {} refreshSaveRow(); }
 export function selectSlot(i) { slot = clamp(i, 0, SLOTS - 1); try { localStorage.setItem('ls-slot', String(slot)); } catch (e) {} refreshSaveRow(); }
 export function persistSave(force) {
-  if (!session.state || session.state.phase === 'end') return;
+  if (!session.state || session.state.phase === 'end' || session.state.visit) return;   // a visit to one sea leaves the journey as it was
   const d = saveData(session.state, fog.sea === session.state.sea ? fogPack() : undefined, Date.now()), was = JSON.stringify({ ...d, when: 0 }), j = JSON.stringify(d);   // the time alone is not news
   if (was === session.lastSaveJson && !force) return; session.lastSaveJson = was;
   writeSave(j); if (device.mode === 'host') net.send({ t: 'save', d: j });
 }
+
+export function keepFinished() { const d = JSON.stringify(finishedSave(session.state, Date.now())); writeSave(d); if (device.mode === 'host') net.send({ t: 'save', d }); }
 
 let clearArmed = -1;
 

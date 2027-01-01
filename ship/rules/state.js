@@ -16,7 +16,7 @@ export function newState(sea, keepCrew, keep) {
   const lv = parseLevel(sea);
   keep = keep || {};
   const st = {
-    sea, lv, phase: 'play', time: 0, completeT: 0, introT: 3.2, nextId: 1,
+    sea, lv, visit: keep.visit, phase: 'play', time: 0, completeT: 0, introT: 3.2, nextId: 1,
     ship: { x: lv.start.x, y: lv.start.y, vx: 0, vy: 0, a: -Math.PI / 2, shieldA: -Math.PI / 2, lan: [{ a: -Math.PI / 2, cool: 0 }, { a: Math.PI / 2, cool: 0 }], light: LIGHT_MAX, inv: 2, regen: 0, mass: 0, dash: 0, dashCool: 0, chaffT: 0, slimeT: 0 },
     gems: keep.gems ? keep.gems.map(g => g ? { k: g.k, tier: g.tier, mix: g.mix ? Object.assign({}, g.mix) : undefined } : null) : [null, null, null, null], hold: keep.hold ? keep.hold.slice() : [],
     drops: [], chunks: [], slime: [], webs: [], torches: [], gemTaken: lv.gems.map(() => false),

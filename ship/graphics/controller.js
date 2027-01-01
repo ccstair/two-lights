@@ -124,7 +124,7 @@ function drawDashRing({ v, R, px, py, s, station, walking }) {
     ctx.strokeStyle = `rgba(${A.rgb},${ready ? .6 : .2})`; ctx.lineWidth = ready ? 2.5 : 1.5; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.arc(px, py, DR, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     if (!ready) { ctx.strokeStyle = `rgba(${A.rgb},.85)`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py, DR, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke(); }
     ctx.fillStyle = `rgba(${A.rgb},.9)`; ctx.font = `600 12px ${CTRL_FONT}`; ctx.textAlign = 'center';
-    ctx.fillText(!ready ? `${A.id === 'blaze' ? 'dash' : A.hint} in ${rest.toFixed(1)}` : 'tap a second finger to ' + A.hint, px, py + DR + 22); ctx.textAlign = 'left';
+    ctx.fillText(!ready ? `${A.hint} in ${rest.toFixed(1)}` : 'tap a second finger to ' + A.hint, px, py + DR + 22); ctx.textAlign = 'left';
   }
   actionButton(A, rest);
 }

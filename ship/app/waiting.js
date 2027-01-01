@@ -26,3 +26,9 @@ export function partnerWaitCard(why) {
 export function lostLinkCard(isHost) {
   return isHost ? { title: 'Your partner\'s light flickered…', sub: 'Waiting for them to come back. The code is still', code: true } : { title: 'Reconnecting to your partner…', sub: 'Hold on, trying to find them again.', code: false };
 }
+
+// the card when the two devices have different releases: whichever is older should reload. tv: one of them is a TV
+export function releaseCard({ mine, theirs, tv, isHost }) {
+  if (mine < theirs) return { title: 'This phone has an older version', sub: 'Reload to get the new one, then join again with the code. Your journey is kept.', code: false, reload: true };
+  return { title: tv ? 'The TV has an older version' : 'Your partner has an older version', sub: tv ? 'Reload the game on the TV, then join again.' : `Ask them to reload the game${isHost ? ' and join again. The code is still' : ', then join again.'}`, code: isHost, reload: false };
+}

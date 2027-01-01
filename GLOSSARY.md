@@ -34,7 +34,11 @@ The word on the left is the one to use. Some of the code is older than the words
 
 ## The place
 
-**Sea**: one of the five levels. Its **id** (`night-sea`) is what the code, saves and messages call it; its number is only its place in the journey, `seaNumber()`. In code: `sea`, `seaDef()`; the intro card says "World". _Avoid_: level, world.
+**Journey**: the seas in order, kept in one of three slots. In code: `JOURNEY`, `done` on a save once every sea is crossed.
+**Visit**: one sea picked from Choose a sea. It saves nothing. In code: `visit`.
+**Kit**: the gems a sea gives to a visit. In code: `kit` in its `sea.js`.
+**Release**: what came out together, by number. In code: `RELEASES`, `RELEASE`.
+**Sea**: one of the levels. Its **id** (`night-sea`) is what the code, saves and messages call it; its number is only its place in the journey, `seaNumber()`. In code: `sea`, `seaDef()`; the intro card says "World". _Avoid_: level, world.
 **Field**: the wide open middle of a sea, laid out by `composeWorld()`.
 **Cave**: a small hand-drawn map stitched on to the field. In code: `CAVES`. _Avoid_: pocket, level.
 **Nest**: where a sea ends, and where its guardian rises.

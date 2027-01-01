@@ -44,7 +44,7 @@ A flaky test is a finding: replay its seed and find the cause. Never add a retry
 - State that changes and is shared lives in an object (`session`, `device`, `screen`), because an imported `let` cannot be written.
 - Only the device that runs the sea calls `step()`. Guests and controllers send input and draw snapshots.
 - A new piece of state that guests must see goes in three places: `snapshot()`, `guestView()` and `hostView()`.
-- A change to the messages between devices needs a new `PEER_PREFIX`, so old and new versions never meet.
+- A change to the messages between devices, the rules or the content players share needs a new entry in `ship/content/releases.js`. Devices compare its number first, and two that differ say so and stop. `PEER_PREFIX` and the `hello` message stay as they are, or old and new cannot even say that.
 - A change to how seas are laid out needs a new `LAYOUT`. Old saves must still load.
 - After adding or removing a module, run `node acceptance/check-modules.js --write`. Without the list the first load is three times slower.
 - Usage counts stay anonymous: no cookies, no identifiers.

@@ -1,11 +1,13 @@
 /* Did a refactor change anything? Two versions of the game play the same scenarios on puppets, and every frame of one is held against the other.
    npm run same              the working tree against the last commit
-   npm run same -- v1.2      against any commit, tag or branch (or a folder) */
+   npm run same -- v1.2      against any commit, tag or branch (or a folder)
+   SAME_BUT=page npm run same    all but what is meant to differ, after adding a button */
 const { test, expect, devices } = require('@playwright/test');
 const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');
 const puppet = require('./puppet'), scenarios = require('./scenarios');
 
 const ROOT = path.resolve(__dirname, '../..'), AGAINST = process.env.SAME_AS || 'HEAD', COVER = process.env.SAME_COVERAGE, CHANNELS = ['canvas', 'sound', 'messages', 'state', 'page'];
+const BUT = (process.env.SAME_BUT || '').split(',').map(c => CHANNELS.indexOf(c)).filter(c => c >= 0);   // what is meant to differ: SAME_BUT=page after adding a button
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript' };
 let before;
 test.beforeAll(() => {
@@ -31,6 +33,7 @@ for (const sc of scenarios) test(sc.name, async ({ browser }) => {
   let given = null; if (sc.hears) { const from = await perform(browser, before, scenarios.find(s => s.name === sc.hears)); given = from.outbox; expect(given.length).toBeGreaterThan(100); }
   const [was, is] = await Promise.all([perform(browser, before, sc, given), perform(browser, ROOT, sc, given)]);
   expect(was.failed, 'the scenario itself broke').toBe('');
+  for (const r of [was, is]) for (const fr of r.frames) BUT.forEach(c => { fr[c] = 0; });
   const n = Math.max(was.frames.length, is.frames.length); let f = 0; while (f < n && String(was.frames[f]) === String(is.frames[f])) f++;
   if (f < n || is.failed) {
     const [w, i] = await Promise.all([perform(browser, before, sc, given, f), perform(browser, ROOT, sc, given, f)]); let k = 0; while (k < w.log.length && w.log[k] === i.log[k]) k++;
