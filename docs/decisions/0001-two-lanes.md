@@ -1,6 +1,6 @@
 # 1. Snapshots and pushes get a lane that never waits
 
-**Status: the first two steps are built, in release 4. The third is proposed.** Measured on 2027-01-01.
+**Status: built. The first two steps are release 4, the third is release 5.** Measured on 2027-01-01.
 
 ## The problem
 
@@ -28,9 +28,9 @@ These are headless browsers on one laptop, and the lost packets were evenly spre
 
 1. **Two lanes.** Snapshots and pushes go on a second channel, unordered and never sent again; a number on each lets the other side drop what is older than what it has. Events, commands, saves and `hello` stay on the channel there is now. A changed push is sent three times, since a lost one otherwise waits 400 ms for its repeat.
 2. **A snapshot in one packet**, about 1.1 KB, still as JSON. Leave out the parts that have not changed, and the zeros at the end of each shadow. What changes goes three times, and everything goes every tenth time, in two packets. With twelve shadows about, most snapshots are 0.8 to 1.1 KB; in the Warrens, where many lurkers hide, some are just over.
-3. **The guest's own hand answers at once.** Lights and shield turn on the guest's screen straight away, and the ship starts to move there before the host has agreed, then eases to where the host says it is. This is what takes away the last 200 ms. It is also the hardest, because the guess can be wrong at walls and in currents. Lights and shield first, since they cannot be wrong for long.
+3. **The guest's own hand answers at once.** Lights and shield turn on the guest's screen straight away, and the ship starts to move there before the host has agreed, then eases to where the host says it is. This is what takes away the wait for the host. It is also the hardest, because the guess can be wrong at walls and in currents. Lights and shield first, since they cannot be wrong for long.
 
-The first two are one release. The third is another, and is worth trying on two real phones first.
+The first two are one release and the third is another. With the third, at 40 ms each way, the guest's own ship moves on the guest's screen 22 ms after the thumb. It was 156.
 
 ## Looked at and left
 
@@ -40,4 +40,5 @@ The first two are one release. The third is another, and is worth trying on two 
 
 ## Still to find out
 
-- Phones that cannot reach each other directly go through PeerJS's free relays. Whether those are quick, or there at all, was not tested.
+- **A relay.** Phones that cannot reach each other directly were meant to go through PeerJS's free relays. Both are gone: `eu-0.turn.peerjs.com` and `us-0.turn.peerjs.com` have no address at any name service asked (2027-01-01, `node bench/relay.js`). So two players whose networks keep them apart, which is likeliest with one on mobile data, cannot play together today. The game now tells them. To let them play takes a relay of our own, or a paid one, and something that hands out passwords for it. Not decided.
+- How the guess feels next to a wall, in a current and in a fight, on two real phones.

@@ -41,7 +41,8 @@ function frame(now) {
   const work0 = performance.now();
   const dt = Math.min(.067, evenly(gap) / 1000); session.lastFrame = now;
   subTick(dt); cutTick(dt);
-  const view = runsTheSea() ? runSea(now, dt) : isRemote() ? followSea(now) : null;
+  const view = runsTheSea() ? runSea(now, dt) : isRemote() ? followSea(now, dt) : null;
+  session.view = view;
   talkTick(view, dt);
   render(view, now, dt);
   if (view && device.mode !== 'ctrl') rateShow(view);
@@ -83,6 +84,9 @@ function crewInputs(dt) {
 let untold = [];
 function tellEvents(ev) { handleEvents(ev); if (device.mode !== 'solo' && net.connected) untold.push(...ev); }
 
+// which of the guest's pushes this device had last, and how many ms ago: the guest reckons from it how long the trip is
+function lastHeard() { const g = session.guestInput; return device.mode === 'host' && g.n ? [g.n, Math.round(performance.now() - g.at)] : undefined; }
+
 const cutter = snapshotCutter();
 export const sendWholeSea = () => cutter.wholeNext();
 function sendSnapshot(now) {
@@ -90,14 +94,18 @@ function sendSnapshot(now) {
   if (device.mode === 'solo' || !net.connected || now - session.lastSnapSent < (device.mode === 'tv' ? TV_SNAP_MS : SNAP_MS)) return;
   session.lastSnapSent = now;
   if (untold.length) { net.send({ t: 'ev', ev: untold }); untold = []; }
-  net.sendNewest(cutter.cut(snapshot(session.state, sceneLine(), waitingFor()), session.state));
+  net.sendNewest(cutter.cut({ ...snapshot(session.state, sceneLine(), waitingFor()), ak: lastHeard() }, session.state));
 }
 
 // another device runs the sea: send it this player's push, and give what it last showed
-function followSea(now) {
+const standsAt = view => { const me = view.crew[device.me]; return !me || me.travel > 0 || session.partnerPaused ? -1 : me.station; };
+function followSea(now, dt) {
   const push = forced[device.me] || myInput(); steering.push = push;
-  if (pushIsDue(push, session.lastInput, now - session.lastInputSent, session.inputTold)) { session.lastInputSent = now; session.inputTold = timesTold(push, session.lastInput, session.inputTold); session.lastInput = push; net.sendNewest(pushMessage(push)); }
-  const view = guestView(session.remote, now); if (view) updateHud(view);
+  if (pushIsDue(push, session.lastInput, now - session.lastInputSent, session.inputTold)) { session.lastInputSent = now; session.inputTold = timesTold(push, session.lastInput, session.inputTold); session.lastInput = push; session.hand.said(net.sendNewest(pushMessage(push)), performance.now()); }
+  const view = guestView(session.remote, now); if (!view) return null;
+  // a controller's sea is on the TV, as the TV has it
+  if (device.mode === 'guest') session.hand.look(view, session.remote, { station: standsAt(view), push, now: performance.now(), dt });
+  updateHud(view);
   return view;
 }
 

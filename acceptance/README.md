@@ -51,7 +51,9 @@ The faults come from the harness, not from a tool. Gremlin and its kind break se
 
 [bench/game.bench.js](bench/game.bench.js) asks four questions: what a picture costs, whether a slow device still gets a smooth one, how long a guest's push takes to be answered, and how much the host uploads. Each has a budget, and going over it fails. Compare runs from one computer only.
 
-[bench/lossy-link.js](bench/lossy-link.js) plays two browsers over a link that loses packets, and says how often the guest's picture stood still: `node bench/lossy-link.js 3 40` for 3% lost and 40 ms each way. It has no budget yet.
+[bench/lossy-link.js](bench/lossy-link.js) plays two browsers over a link that loses packets, and says how often the guest's picture stood still: `node bench/lossy-link.js 3 40` for 3% lost and 40 ms each way. It also says how soon the guest's own ship answers on the guest's own screen. It has no budget yet.
+
+[bench/relay.js](bench/relay.js) asks whether the relays the game relies on are there. It is the one thing here that reaches the internet.
 
 ## What they cannot see
 
