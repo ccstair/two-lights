@@ -32,9 +32,20 @@ export function parseLevel(sea) {
       default: if (GEM_CH[ch]) lv.gems.push({ x, y, k: GEM_CH[ch] }); else if (WAVES[ch]) lv.waves.push({ x, y, type: ch }); else if (STATIC_CH[ch]) lv.statics.push({ x, y, type: STATIC_CH[ch], husky: ch === 'K' });
     }
   }
+  runOn(lv);
   const xs = lv.nest.map(n => n.c), ys = lv.nest.map(n => n.r);
   lv.nestC = { x: (Math.min(...xs) + Math.max(...xs) + 1) / 2 * CELL, y: (Math.min(...ys) + Math.max(...ys) + 1) / 2 * CELL, r: (Math.max(...xs) - Math.min(...xs) + 1) * CELL / 2 };
   return lv;
+}
+
+// A thing that lies in a stream does not still the water: between two cells that run the same way, its own cell runs that way too
+function runOn(lv) {
+  const { grid, cols } = lv, way = (c, r) => CUR_DIRS[(grid[r] || [])[c]];
+  for (let r = 0; r < lv.rows; r++) for (let c = 0; c < cols; c++) {
+    if ('#.'.includes(grid[r][c]) || CUR_DIRS[grid[r][c]] || DOOR_CH.includes(grid[r][c])) continue;
+    const d = way(c - 1, r) && way(c - 1, r) === way(c + 1, r) ? way(c - 1, r) : way(c, r - 1) && way(c, r - 1) === way(c, r + 1) ? way(c, r - 1) : null;
+    if (d) { lv.cur.set(r * cols + c, d); lv.curCells.push({ c, r, d }); }
+  }
 }
 
 export function isSolid(st, c, r) {

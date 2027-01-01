@@ -51,7 +51,8 @@ Everything is a native ES module, so there is still no build step. The page list
 |---|---|
 | a number: speed, size, time | `ship/content/tuning.js` |
 | a sea: its map, colours, tune, words, guardian | its folder in `ship/content/seas/`; which seas are out, `ship/content/journey.js` |
-| a cave | `ship/content/caves.js`, as ASCII art; `composeWorld()` in `ship/content/compose.js` builds the sea round them |
+| the whole shape of a sea | `plan` in its `map.js`: `layOut()` in `ship/content/journey.js` gives it to `composeWorld()` (a field with caves) or `composeGyres()` in `ship/content/gyres.js` (rings of current round an eye) |
+| a cave or a pool | `ship/content/caves.js` and `ship/content/pools.js`, as ASCII art; the plan builds the sea round them |
 | what gems and combos do | numbers, `ship/content/gems.js`; the rest, `ship/rules/gems.js`; fitting, `fitGem()` |
 | what a tap asks for | `ship/content/actions.js`, `ship/rules/actions.js` |
 | how a shadow behaves | `ship/rules/minds.js`; a guardian, `ship/rules/guardians.js` and `BOSS_DEF` |

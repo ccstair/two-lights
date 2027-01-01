@@ -62,3 +62,11 @@ test('a ship that went dark comes back to a Siren Mother asleep, not one marked 
   expect(await p.sim(ls => ls.state.enemies.find(e => e.type === 'boss').lurk)).toBe(true);
   expect(await p.page.evaluate(() => window.__drawn)).not.toContain('HIT IT');
 });
+
+// Undertow is two rings of current. On the left of the outer one the water runs up the map
+test('Undertow’s stream carries a ship nobody steers, and the guest sees it go', async ({ crew }) => {
+  const { host, guest } = await crew.pair(); await host.sim(ls => { ls.level('undertow'); }); await expect(guest.$('#hud-level')).toContainText('Undertow'); await host.calmSea();
+  const from = await host.sim(ls => { const s = ls.state, cell = s.lv.W / s.lv.cols, mid = s.lv.cols / 2; s.ship.x = (mid - 30) * cell; s.ship.y = mid * cell; s.ship.vx = s.ship.vy = 0; return { y: s.ship.y, cell }; });
+  await host.until((ls, { y, cell }) => ls.state.ship.y < y - 4 * cell, from);
+  await guest.until((ls, { y, cell }) => ls.view && ls.view.ship.y < y - 4 * cell, from);
+});
