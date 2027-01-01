@@ -1,6 +1,6 @@
 /* What the sea gives: fireflies, gems, crystals, doors, moss, and the nest. */
 import { dist, lerp } from '../../engine/math.js';
-import { seaNumber } from '../content/journey.js';
+import { seaDef } from '../content/journey.js';
 import { CELL, CP_R, FF_PICK_R, FIREFLY, HOLD_MAX, LIGHT_MAX, TIMED } from '../content/tuning.js';
 import { spawnEnemy } from './combat.js';
 import { finishSea } from './log.js';
@@ -19,9 +19,9 @@ export function gatherFireflies(st, { dt, ship }) {
     }
   });
   const got = st.ff.filter(f => f.status === FIREFLY.ABOARD).length;
-  if (got === 1 && !st.said.first) { st.said.first = 1; say(st, 'f' + seaNumber(st.sea)); }
+  if (got === 1 && !st.said.first) { st.said.first = 1; say(st, seaDef(st.sea).story.first); }
   if (got * 2 >= st.ff.length && st.ff.length && !st.said.half && got < st.ff.length) { st.said.half = 1; say(st, 'half'); }
-  if (got === st.ff.length && st.ff.length && !st.said.all) { st.said.all = 1; st.calm = { ids: ['all' + seaNumber(st.sea)], t: 0 }; }
+  if (got === st.ff.length && st.ff.length && !st.said.all) { st.said.all = 1; st.calm = { ids: [seaDef(st.sea).story.all], t: 0 }; }
   if (st.calm) { st.calm.t += dt; if (st.calm.t > .8 && (st.calm.t > 7 || !st.enemies.some(e => !e.lurk && e.hp > 0 && e.mode !== 'hide' && e.mode !== 'sleep' && e.mode !== 'closed' && dist(e.x, e.y, ship.x, ship.y) < 560))) { scene(st, st.calm.ids); st.calm = null; } }
   return got;
 }

@@ -29,7 +29,7 @@ function shadowFalls(st, e, i) {
       st.bossDead = true; st.arenaClosed = false; st.events.push({ e: 'bossdead', variant: e.variant, x: e.x, y: e.y }); st.shake = 1;
       if (e.variant === 'mother') { st.phase = 'theft'; st.completeT = 16; finishSea(st); st.enemies.forEach(z => { if (z !== e) z.hp = 0; }); st.blobs.length = 0; cueStory(st, 'theft'); }
       else if (e.variant === 'dark2') { st.phase = 'victory'; st.completeT = 14; finishSea(st); st.enemies.forEach(z => { if (z !== e) z.hp = 0; }); st.blobs.length = 0; cueStory(st, 'victory'); }
-      else cueStory(st, 'bossdead');
+      else cueStory(st, 'won');
     }
     const ks = GEM_KINDS;
     if (e.type === 'boss') for (let k = 0; k < 1; k++) st.drops.push({ id: st.nextId++, x: e.x + rnd(-40, 40), y: e.y + rnd(-40, 40), k: ks[Math.floor(Math.random() * 3)], t: 0 });
@@ -159,7 +159,7 @@ export function sendShadows(st, got, { dt, ship, lv }) {
       if (b && b.lurk && dist(ship.x, ship.y, A.x, A.y) < A.r - 150) {
         st.arenaClosed = true; const d = dist(ship.x, ship.y, A.x, A.y) || 1; A.ex = A.x + (ship.x - A.x) / d * (A.r + 150); A.ey = A.y + (ship.y - A.y) / d * (A.r + 150);
         b.lurk = false; b.roar = 1.1; b.tele = 0; if (b.variant === 'mother') { b.mode = 'closed'; b.cool = 2.5; }
-        st.events.push({ e: 'boss', variant: b.variant }); st.events.push({ e: 'gate', x: A.x, y: A.y }); st.shake = .8; cueStory(st, 'boss');
+        st.events.push({ e: 'boss', variant: b.variant }); st.events.push({ e: 'gate', x: A.x, y: A.y }); st.shake = .8; cueStory(st, 'guardian');
       }
     }
     st.ambientT -= dt;

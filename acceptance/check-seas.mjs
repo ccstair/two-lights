@@ -1,0 +1,68 @@
+/* Is every sea whole? Part of `npm run lint`: a name that leads nowhere, a line nobody wrote, a firefly nobody can reach. */
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { CAST } from '../ship/content/cast.js';
+import { CAVES } from '../ship/content/caves.js';
+import { composeWorld } from '../ship/content/compose.js';
+import { JOURNEY } from '../ship/content/journey.js';
+import { SCENES, SCRIPT } from '../ship/content/script.js';
+import { BOSS_DEF } from '../ship/content/shadows.js';
+
+const LEGEND = new Set('#.SNfgcwbpmLBuvtxyzUVTXYZojOJMEA<>^_FhkKCQHWd'), MODES = ['phrygian', 'phrygDom', 'aeolian', 'dorian', 'harmMinor'];
+const PAINTS = ['sky', 'bark', 'lit', 'rim', 'moss', 'haze', 'canopy', 'fg', 'shaft', 'mote', 'dark', 'water'], MOMENTS = ['start', 'guardian', 'won', 'flee', 'heart', 'theft', 'victory'];
+const DOORS = 'uvtxyzoj', THINGS = { f: 'firefly', g: 'heart firefly', F: 'caged firefly', N: 'nest', B: 'guardian', c: 'crystal' };
+
+// what the ship can get to from the start, with every door open
+function reached(map) {
+  const row = map.findIndex(r => r.includes('S')), seen = new Set(), todo = [[map[row].indexOf('S'), row]];
+  while (todo.length) { const [c, r] = todo.pop(), at = `${c},${r}`; if (seen.has(at) || !map[r] || !map[r][c] || map[r][c] === '#') continue; seen.add(at); todo.push([c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]); }
+  return seen;
+}
+
+export function wrongWithMap(map) {
+  const wrong = [], all = map.join(''), count = ch => all.split(ch).length - 1;
+  for (const ch of new Set(all)) if (!LEGEND.has(ch)) wrong.push(`'${ch}' on the map means nothing`);
+  if (new Set(map.map(r => r.length)).size > 1) wrong.push('the rows of the map differ in length');
+  if (count('S') !== 1) return [...wrong, `the map has ${count('S')} starts`];
+  if (!count('N')) wrong.push('the map has no nest');
+  if (!count('B')) wrong.push('the map has no place for the guardian');
+  if (!count('f') && !count('g') && !count('F')) wrong.push('there are no fireflies to gather');
+  for (const d of DOORS) if (!count(d) !== !count(d.toUpperCase())) wrong.push(`beacon '${d}' and door '${d.toUpperCase()}' need each other`);
+  const seen = reached(map);
+  map.forEach((line, r) => [...line].forEach((ch, c) => { if (THINGS[ch] && !seen.has(`${c},${r}`)) wrong.push(`no way to the ${THINGS[ch]} at ${c},${r}`); }));
+  return wrong;
+}
+
+// `sea` is what a folder in ship/content/seas exports
+export function wrongWithSea(sea, script = SCRIPT, scenes = SCENES) {
+  const wrong = [], need = (ok, text) => { if (!ok) wrong.push(text); };
+  need(/^[a-z]+(-[a-z]+)*$/.test(sea.id), `its id is '${sea.id}', not small-words-and-dashes`);
+  for (const k of ['name', 'act', 'hint']) need(sea[k], `it has no ${k}`);
+  need(Object.hasOwn(BOSS_DEF, sea.guardian), `no guardian is called '${sea.guardian}'`);
+  for (const p of PAINTS) need(sea.palette[p], `its palette has no ${p}`);
+  need(MODES.includes(sea.tune.mode), `no tune is in '${sea.tune.mode}'`); for (const k of ['root', 'bpm', 'prog', 'riff', 'A', 'B']) need(sea.tune[k], `its tune has no ${k}`);
+
+  const { before, after, first, all, ...cues } = sea.story, said = id => need(Object.hasOwn(script, id), `no one wrote the line '${id}'`);
+  said(first); said(all);
+  for (const [when, list] of Object.entries(cues)) { need(MOMENTS.includes(when), `nothing happens at '${when}'`); for (const [, ids] of list) [ids].flat().forEach(said); }
+  for (const id of [before, after]) need(!id || Object.hasOwn(scenes, id), `there is no scene '${id}'`);
+  for (const [id, [who]] of Object.entries(sea.lines)) need(Object.hasOwn(CAST, who), `'${id}' is said by '${who}', who is not in the cast`);
+
+  const lost = sea.map.caves.filter(c => !Object.hasOwn(CAVES, c.cave)).map(c => c.cave); lost.forEach(c => wrong.push(`there is no cave '${c}'`));
+  if (!lost.length) wrong.push(...wrongWithMap(composeWorld(sea.map)));
+  return wrong;
+}
+
+// two seas that use one name for different things would quietly take each other's
+export function sharedNames(seas) {
+  const wrong = [], seen = new Map();
+  for (const sea of seas) for (const name of [`sea ${sea.id}`, ...Object.keys(sea.lines).map(k => `line ${k}`), ...Object.keys(sea.scenes).map(k => `scene ${k}`)]) { if (seen.has(name)) wrong.push(`${sea.id} and ${seen.get(name)} both have the ${name}`); seen.set(name, sea.id); }
+  return wrong;
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const folders = await Promise.all(JOURNEY.map(async ({ id }) => (await import(`../ship/content/seas/${id}/sea.js`)).default));
+  const wrong = [...folders.flatMap(sea => wrongWithSea(sea).map(w => `${sea.id}: ${w}`)), ...sharedNames(folders)];
+  if (wrong.length) { console.error(wrong.join('\n')); process.exit(1); }
+  console.log(`seas ok (${folders.length})`);
+}

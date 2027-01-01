@@ -5,7 +5,7 @@ import { net } from '../../engine/net.js';
 import { cam, particles, resize, rings, screen } from '../../engine/screen.js';
 import { stats } from '../../engine/stats.js';
 import { touch } from '../../engine/stick.js';
-import { FIRST_SEA, nextSea, seaNumber } from '../content/journey.js';
+import { FIRST_SEA, nextSea, seaDef, seaNumber } from '../content/journey.js';
 import { copilot } from '../rules/copilot.js';
 import { logLine } from '../rules/log.js';
 import { newState } from '../rules/state.js';
@@ -45,12 +45,12 @@ function finishEnd() { session.state.phase = 'end'; $('end-log').textContent = l
 
 // on to a sea; with none to go to, to the end
 export function loadLevel(sea) {
-  const prev = session.state.phase;
-  if (!sea) { if (prev === 'victory') { session.state.phase = 'finale'; openCut('finale', finishEnd); } else finishEnd(); return; }
+  const prev = session.state.phase, from = session.state.sea;
+  if (!sea) { if (prev === 'victory') { session.state.phase = 'finale'; openCut(seaDef(from).story.after, finishEnd); } else finishEnd(); return; }
   const crew = session.state.crew.map(c => ({ station: c.station, travel: 0 }));
   session.state = newState(sea, crew, { gems: session.state.gems, hold: session.state.hold, log: session.state.log }); cam.init = false; showIntro(sea); stats.send(`/sea-${seaNumber(sea)}/start`); copilot.reset(); dlgReset(); session.state.events.push({ e: 'level', sea }); session.armed = null; persistSave(true);
   // a scene first, when there is one: the nest after a sea, the drift after the theft, the dock on a fresh start. Then the refit
-  const scene = prev === 'complete' ? { warrens: 'nest1', undertow: 'nest2', heartwood: 'nest4' }[sea] : prev === 'theft' ? 'theft' : prev === 'end' ? 'intro' : null;
+  const scene = (prev === 'complete' || prev === 'theft') && sea === nextSea(from) ? seaDef(from).story.after : prev === 'end' ? seaDef(sea).story.before : null;
   const refit = () => { if (sea !== FIRST_SEA && (session.state.gems.some(Boolean) || session.state.hold.length)) setTimeout(() => { if (session.running && session.state && session.state.sea === sea && $('s-menu').hidden && $('s-howto').hidden && $('s-wait').hidden && $('s-cut').hidden) openRefit(); }, scene ? 400 : 1200); };
   if (scene) openCut(scene, refit); else refit();
 }

@@ -1,7 +1,7 @@
 /* The rules on their own, without a browser: thousands of seconds of careless play in a few real ones. `npm run test:rules`, and RULES_SEED=7 for other dice */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS } from '../ship/content/levels.js';
+import { JOURNEY } from '../ship/content/journey.js';
 import { COMBOS, GEM_KINDS } from '../ship/content/gems.js';
 import { newState } from '../ship/rules/state.js';
 import { step } from '../ship/rules/step.js';
@@ -22,9 +22,9 @@ function badNumber(x, path = 'state', seen = new Set()) {
 }
 const inRock = (st, o) => isSolid(st, Math.floor(o.x / CELL), Math.floor(o.y / CELL));
 
-for (let idx = 0; idx < LEVELS.length; idx++) test(`sea ${idx + 1} survives careless play`, () => {
+for (let idx = 0; idx < JOURNEY.length; idx++) test(`sea ${idx + 1} survives careless play`, () => {
   for (let run = 0; run < 6; run++) {
-    const r = Math.random = dice(SEED * 1000 + idx * 100 + run), pick = xs => xs[Math.floor(r() * xs.length)], st = newState(LEVELS[idx].id), kinds = ['wisp', 'hunter', 'spitter', 'magpie'], push = [{ x: 0, y: 0, h: 0, d: 0 }, { x: 0, y: 0, h: 0, d: 0 }]; let stuck = 0;
+    const r = Math.random = dice(SEED * 1000 + idx * 100 + run), pick = xs => xs[Math.floor(r() * xs.length)], st = newState(JOURNEY[idx].id), kinds = ['wisp', 'hunter', 'spitter', 'magpie'], push = [{ x: 0, y: 0, h: 0, d: 0 }, { x: 0, y: 0, h: 0, d: 0 }]; let stuck = 0;
     copilot.reset();
     for (let f = 0; f < 60 * 60; f++) {
       if (st.scene.length) sceneSkip(st);

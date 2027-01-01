@@ -32,9 +32,9 @@ The word on the left is the one to use. Some of the code is older than the words
 
 ## The place
 
-**Sea**: one of the five levels. Its **id** (`night-sea`) is what the code, saves and messages call it; its number is only its place in the journey, `seaNumber()`. In code: `sea`, `LEVELS`, `WORLDS`; the intro card says "World". _Avoid_: level, world.
+**Sea**: one of the five levels. Its **id** (`night-sea`) is what the code, saves and messages call it; its number is only its place in the journey, `seaNumber()`. In code: `sea`, `seaDef()`; the intro card says "World". _Avoid_: level, world.
 **Field**: the wide open middle of a sea, laid out by `composeWorld()`.
-**Cave**: a small hand-drawn map stitched on to the field. In code: `POCKETS`. _Avoid_: pocket, level.
+**Cave**: a small hand-drawn map stitched on to the field. In code: `CAVES`. _Avoid_: pocket, level.
 **Nest**: where a sea ends, and where its guardian rises.
 **Ring**: the roots that close round the nest for the fight. In code: `arena`.
 **Crystal**: where the ship wakes after going dark. In code: `checkpoint`, `cps`.
@@ -83,4 +83,4 @@ The word on the left is the one to use. Some of the code is older than the words
 
 **Aside**: one line of subtitle while the game goes on. In code: `say()`.
 **Conversation**: lines that hold the sea still until tapped on. In code: `scene()`, `talk`.
-**Scene**: portraits on the dock or at a nest, between seas. In code: `SCENES`, `openCut()`, `cut`. The function `scene()` starts a conversation, not a scene.
+**Scene**: portraits on the dock or at a nest, between seas. In code: `SCENES`, `openCut()`, `cut`; a sea's own are in its `story.js`. The function `scene()` starts a conversation, not a scene.

@@ -1,4 +1,4 @@
-/* The cast of Lantern Ship: who they are, what they look like, and the scenes between the seas.
+/* The cast of Lantern Ship: who they are and what they look like.
  Portraits are drawn here as SVG so every face shares one hand: bird-people of the Hollow, in a brass medallion. */
 const BR0 = '#f3dc9c', BR1 = '#a8853f', BR2 = '#ecd08a', BR3 = '#7a5c24';
 export const CAST = {
@@ -75,76 +75,3 @@ export function portraitSVG(who, px) {
       ${[[50, 3], [97, 50], [50, 97], [3, 50]].map(([x, y]) => `<path d="M${x} ${y - 3} l 3 3 -3 3 -3 -3 z" fill="${BR2}"/>`).join('')}
     </svg>`;
 }
-
-/* ------------------------------------------------------------------ the scenes between the seas
-   Each takes what the crew just did and returns [who, line] pairs. L is the log of the sea just crossed:
-   { t time, h lights lost, d times dark, s swaps, k shadows, f fireflies, n of }. G is the gems fitted by station, H the hold. */
-const helmKind = G => { const g = G && G[0]; return g ? g.k : ''; };
-export const SCENES = {
-  intro() { return { place: "The Keeper's dock, at the edge of the Hollow", lines: [
-    ['keeper', "Come in, come in. Mind the step, it's wet. Everything here is wet. You're the two Pip found?"],
-    ['pip', "They were sitting on the bank sharing one candle. Very romantic. Very dim. I thought, those two will do."],
-    ['keeper', "I'm the Keeper of this forest. Linnet, if you like. I used to light the shrines of the Hollow. There were two of us. There have to be two."],
-    ['robin', "What happened to the other one?"],
-    ['keeper', "The forest went dark, and he went into it alone to put it right. He didn't come back. Now the Dark keeps the fireflies, and without them the Hollow can't remember itself."],
-    ['wren', "And you want us to go and get them."],
-    ['keeper', "I want you to take my lantern ship and bring every firefly home. And not do it alone, not for one minute. One of you carries the flame. The other keeps the wind off it. Promise me."],
-    ['robin', "Promise."], ['wren', "…Promise. Does the ship have a loo?"], ['keeper', "It's a lantern on an acorn, dear."],
-    ['pip', "I'll ride on the lantern. I'm good at being warm. It's my whole thing."],
-  ] }; },
-  nest1(L) { return { place: 'The nest at the Shallows', lines: [
-    ['keeper', "You made it. The Heron will carry the ship deeper, the way they always have. They don't talk. Don't take it personally. Sixty years I've known them, and I've had two nods."],
-    ['moth', "Oh. Oh, I'm awake. Was that your light? It was warm. I haven't been warm since… what year is it?"],
-    ['pip', "The Hollow Mother is a moth! She's lovely. Nobody tell her I called her brood goo."],
-    ['moth', "I carried the lantern of the Shallows once, before the Dark hollowed me out. I'll tend this nest while you're gone. Bring me news of the others. And a cardigan, if you see one."],
-    !L || L.d === undefined ? ['keeper', "Your lantern went out, and you got up. That's the job."] : L.d === 0 ? ['keeper', "And your lantern never went out. Not once. I'm very proud of you."] : L.d >= 3 ? ['keeper', "Your lantern went out more than once. I counted. And every time, you two got up. That's the only part that matters."] : ['keeper', "Your lantern went out, and you got up. That's the job."],
-    ...(L && L.s >= 15 ? [['wren', "We swapped stations about a hundred times."], ['robin', "Ninety. I counted."], ['wren', "He counted."]] : [['robin', "We hardly swapped at all. Should we have?"], ['keeper', "You'll know when. The ship tells you. Usually by catching fire."]]),
-    ['keeper', "Now. There's an old shellback in the Warrens who used to mend the shrine lamps. Be gentle with him. He bites. And he complains, which is worse."],
-  ] }; },
-  nest2(L, G) { const hk = helmKind(G); return { place: 'The nest at the Warrens', lines: [
-    ['king', "Ow. My shell. Who— oh. You're the ones with the lantern. You shoot like someone told you it's rude to miss."],
-    ['keeper', "Horace. You charged them four times."],
-    ['king', "I was hollow, Linnet! You know what that's like. Everything looks like something to crush. Even you. Especially you."],
-    hk === 'metal' ? ['king', "A Stone helm. Good. You'll want the weight where you're going. Also handy for sitting on."] : hk === 'ember' ? ['king', "An Ember helm. Quick. Don't dash into anything with a face. I say that as a face."] : hk === 'mire' ? ['king', "A Flytrap helm? That dew gets everywhere. It suits you, somehow. Don't ask me how."] : hk ? ['king', "A mixed helm. Clever. Clever is how you get hurt, but it's clever."] : ['king', "No helm gem at all? Brave. Or broke. Or both, which is how most legends start."],
-    ['king', "I'll come to the nests from here on and mind your gems. Tap a gem, then tap a station. Don't make me say it twice. I've a headache the size of a cave, and I've been in the cave, so I'd know."],
-    L && L.h >= 12 ? ['king', "And stop hitting the bark. I felt every one of those."] : ['king', "Not a scratch on my tunnels, either. Thank you. Linnet, I like these two. Don't tell them."],
-    ['keeper', "Undertow next, loves. Lean into the current. And listen for singing."],
-    ['pip', "I like singing."], ['keeper', "Not this singing, pet."], ['pip', "I like most singing."],
-  ] }; },
-  theft() { return { place: 'Adrift, somewhere in the Night Sea', lines: [
-    ['wren', "Robin? Robin, say something."],
-    ['robin', "I'm here. The lantern's nearly out."],
-    ['keeper', "Lantern Ship. Thank the stars. Listen to me. It took the fireflies and most of your light. It did not take you."],
-    ['wren', "It took Pip."],
-    ['keeper', "I know. Pip is braver than any of us, and louder. Wherever Pip is, the Dark is getting an earful."],
-    ['keeper', "There's something I didn't tell you at the dock. The Dark isn't a monster. It's what the forest became when the lamps went out. It hoards warm things because it's cold."],
-    ['keeper', "And I think it still remembers how to be something else."],
-    ['robin', "How can you know that?"],
-    ['keeper', "Because I know who went into it. Fly dim. Shoot the cages open. Find the moss. I'm with you the whole way."],
-  ] }; },
-  nest4(L) { return { place: 'The nest at the Night Sea', lines: [
-    ['pip', "I'm back! Did you miss me? Don't answer. I could tell. The Dark, by the way: terrible host. No snacks."],
-    ['siren', "That song I sang at you wasn't mine. The Dark put it in my throat. My own is quieter. You'll hear it on the water from now on. It's mostly about fish."],
-    ['keeper', "Robin. Wren. Sit down a moment. I owe you a name."],
-    ['keeper', "The other keeper was Wick. A nightjar, the kind that sings at dusk. We lit the shrines together for forty years."],
-    ['keeper', "The night the lamps went out, I was afraid and he wasn't. So he went alone."],
-    ['keeper', "What waits in the Heartwood is what's left of him, wrapped in every cold thing the forest had. When it spoke to you in the Warrens, that was his voice. I'd know it anywhere."],
-    ...(L && L.d === 0 ? [['robin', "We didn't go dark once in there."], ['keeper', "I saw. I had my wings over my eyes half the time, but I saw."]] : [['wren', "We went dark in there. More than once."], ['keeper', "And you got up. You always get up. That's why it's you."]]),
-    ['wren', "So we're not going to kill it."],
-    ['keeper', "No, love. You're going to light it. Carry the lantern into its heart. One flies, one keeps the wind off. The thing he couldn't do alone, and I couldn't do at all."],
-    ['pip', "And then Linnet gets Wick back, the forest remembers, and I get a very long nap. In that order, or I'm renegotiating."],
-  ] }; },
-  finale(all) { const dark = Object.values(all || {}).reduce((a, l) => a + (l.d || 0), 0); return { place: "The Keeper's dock, in the morning", lines: [
-    ['heron', "…Well done."],
-    ['pip', "THE HERON TALKS?"],
-    ['keeper', "Only when it matters. Hello, Wick."],
-    ['wick', "Hello, Linnet. You've gone grey."], ['keeper', "You've gone forty years. Sit down."],
-    ['wick', "I thought one of us could do it alone. I was wrong about that, and about most things. Not about you."],
-    ['keeper', "You were wrong about the kettle, too."], ['wick', "The kettle was fine."],
-    ['king', "If you two are finished, there's a lamp on every shrine in this forest wanting lit, and I've only got the one shell."],
-    ['heron', "…"], ['pip', "He's doing it again."],
-    dark === 0 ? ['wick', "Not once dark, Linnet says. In forty years I never managed that."] : ['keeper', "Every time it went out, you lit it again. I counted. I'll always count."],
-    ['keeper', "Robin. Wren. You carried a light through the whole dark and never set it down. That's all a keeper is. Go home and sleep. Come back when the fireflies are restless."],
-    ['pip', "One small ship."], ['keeper', "That's how every light starts."],
-  ] }; },
-};
