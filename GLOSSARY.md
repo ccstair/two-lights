@@ -30,6 +30,8 @@ The word on the left is the one to use. Some of the code is older than the words
 **Content**, **rules**, **graphics**, **app**: the four layers of Lantern Ship. What there is, what happens, what it looks like, and what this device has to do with it.
 **Mind**: what a shadow does with itself. In code: `MINDS`. _Avoid_: AI.
 **View**: the sea as `render()` wants it, from `hostView()` or `guestView()`.
+**Own hand**: what a guest does at its station, drawn at once and not when the host has answered. In code: `handAhead()`.
+
 **Lane**: one of the two ways a link carries messages. The first is complete and in order; the newest lane never waits for a lost message. In code: `send()`, `sendNewest()`. _Avoid_: channel, except for the browser's own.
 
 **Push**: where a thumb asks a station to go or point. In code: `x`, `y`, `h`, `d`.

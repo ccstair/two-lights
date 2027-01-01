@@ -112,7 +112,7 @@ function partnerMic(on) {
 // a phone said hello, so its link carries words now: say hello back, whatever its release, so it can tell whether we may play
 function greet(who) { if (net.role === 'tv') greetCtrl(who); else net.send({ t: 'hello', r: RELEASE }); }
 
-function takePush(d, who) { const push = readPushMessage(d, performance.now()); if (net.role === 'tv') ctl.in[who] = push; else session.guestInput = push; }
+function takePush(d, who) { const push = readPushMessage(d, performance.now()); if (net.role === 'tv') ctl.in[who] = push; else session.guestInput = { ...push, n: d.n | 0 }; }
 
 // what a guest or a controller may ask for. `who` is their place in the crew
 const COMMANDS = {
@@ -165,6 +165,7 @@ const NEWS = {
 function begin(mode) { if (!session.running) { startGame(mode); show('s-howto'); } }
 
 function takeSnapshot(d) {
+  if (d.ak) session.hand.heard(d.ak, performance.now());
   cutRemote(d.cu);
   followWait(d.pz | 0);
   keepSnapshot(session.remote, d);

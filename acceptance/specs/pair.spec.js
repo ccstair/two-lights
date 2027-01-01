@@ -111,3 +111,12 @@ test('what happens in the sea is heard once on each phone', async ({ crew }) => 
   for (let i = 0; i < 3; i++) { await host.sim(ls => { ls.state.events.push({ e: 'beep' }); }); await host.page.waitForTimeout(200); }
   for (const p of [guest, host]) expect(await p.page.evaluate(() => window.__beeps), p.name).toBe(3);
 });
+
+test('the guest’s ship answers the thumb before the host has heard of it', async ({ crew }) => {
+  const { host, guest } = await crew.pair(); await host.calmSea(); await host.tap('.st[data-st="3"]'); await host.until(ls => ls.state.crew[0].station === 3);
+  await guest.tap('.st[data-st="0"]'); await guest.until(ls => ls.view && ls.view.crew[1].station === 0 && !(ls.view.crew[1].travel > 0)); await guest.link({ delay: 1000 }); await guest.page.waitForTimeout(1500);
+  const x0 = await host.sim(ls => ls.state.ship.x);
+  await guest.push(1, 0, async () => { await guest.until(ls => ls.view.ship.vx > 20, null, 5000); expect(await host.sim(ls => ls.state.ship.x)).toBeCloseTo(x0, 0); await host.until((ls, x) => ls.state.ship.x > x + 60, x0); });
+  // and when all is still again, both have it in the same place
+  await host.until(ls => Math.hypot(ls.state.ship.vx, ls.state.ship.vy) < 1); await guest.page.waitForTimeout(600); const at = await host.sim(ls => ls.state.ship.x); expect(Math.abs(await guest.sim(ls => ls.view.ship.x) - at)).toBeLessThan(3);
+});

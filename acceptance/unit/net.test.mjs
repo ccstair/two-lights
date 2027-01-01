@@ -57,3 +57,11 @@ test('a link that drops is called again', t => {
   first.open = false; first.fire('close'); t.mock.timers.tick(1500);
   assert.equal(calls.length, 2); assert.equal(net.conn, calls[1]);
 });
+
+test('two phones that cannot reach each other are told so, until one answers', t => {
+  const said = []; net.on.status = (s, isError) => said.push([s, !!isError]); t.after(() => { net.on.status = () => {}; });
+  ringing(t); assert.match(said.at(-1)[0], /Looking for ABCD/);
+  t.mock.timers.tick(12_100); assert.equal(calls.length, 2); assert.match(said.at(-1)[0], /same Wi-Fi/); assert.equal(said.at(-1)[1], true);
+  net.peer.fire('error', { type: 'peer-unavailable' }); t.mock.timers.tick(2600); assert.match(said.at(-1)[0], /Looking for ABCD/, 'nobody there is another matter');
+  t.mock.timers.tick(12_100); answer(calls.at(-1)); assert.equal(said.at(-1)[0], 'Connected');
+});

@@ -78,6 +78,18 @@ export function moveShip(st, dt, held) {
   regenLight(st, dt);
 }
 
+// What a hand at a station does to the ship and nothing else: no shots, no harm, nothing said. For a guest that cannot wait to hear it from the host (ship/app/ahead.js)
+export function handsAhead(st, s, push, dt) {
+  const { ship } = st, mag = Math.min(1, Math.hypot(push.x, push.y));
+  if (s === STATION.SHIELD) { if (mag > .15) turnShield(ship, push, dt); return; }
+  if (s !== STATION.HELM) { if (mag > .15 || push.h) aimLight(ship, s, push, mag, dt); return; }
+  const held = steerHelm(st, push, mag, dt); if (push.d) act(st, s, push, mag);
+  ship.dash = Math.max(0, ship.dash - dt); restActions(ship, dt);
+  const sp = easeSpeed(ship, helmProfile(st.gems[STATION.HELM]), dt, held);
+  ship.x += ship.vx * dt; ship.y += ship.vy * dt;
+  carryShip(st, dt); bounce(st); if (sp > 25) comeRound(ship, dt, false); holdInRing(st, { ship });
+}
+
 // the bow comes round to the way the ship is going. A shield nobody is turning comes round with it, so it stays on the side it was put
 function comeRound(ship, dt, shieldHeld) {
   const was = ship.a; ship.a = lerpAngle(ship.a, Math.atan2(ship.vy, ship.vx), Math.min(1, dt * 5));

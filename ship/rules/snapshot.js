@@ -37,6 +37,12 @@ export function snapshot(st, line, waiting) {
   };
 }
 
+// the ship in the newest snapshot, in the rules' own shape, and when it came. guestView() blends it with the one before, which is later by a little
+export function newestShip(remote) {
+  const { t, s } = remote.snaps[remote.snaps.length - 1], h = s.sh;
+  return { at: t, ship: { x: h[0], y: h[1], a: h[2], vx: h[3], vy: h[4], shieldA: h[5], lan: [{ a: h[6] }, { a: h[7] }], light: h[8], inv: h[9], mass: h[10], dash: h[11], dashCool: h[19] || 0, rests: s.rs ? s.rs.slice() : undefined } };
+}
+
 export function guestView(remote, now) {
   const sn = remote.snaps; if (!sn.length || !remote.lv) return null;
   const rt = now - SNAP_MS * 1.6;

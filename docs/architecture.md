@@ -73,6 +73,7 @@ Most of `ship/app/` works the page, the link or the sound, and only a browser ca
 | File | Decides | Used by |
 |---|---|---|
 | `ship/app/push.js` | whether a push is safe, still held, or due to be sent | `frame()`, `onMessage()` |
+| `ship/app/ahead.js` | where the guest's own ship, light or shield will be | `followSea()` |
 | `ship/app/parts.js` | which parts of a snapshot are sent, and how the others make it whole | `sendSnapshot()`, `NEWS` |
 | `ship/app/waiting.js` | why the sea is held, and what the card says | `frame()`, `tvSync()`, `setPartnerPaused()` |
 | `ship/app/save-data.js` | what a save holds, whether it can be played, how it reads in a list | `persistSave()`, `loadSave()`, the TV's lobby |
@@ -130,7 +131,7 @@ These hold at every moment, and the rules see to them:
 
 ## 4. Flow: one push by the guest at the helm
 
-The guest asks and the host decides. The guest's ship moves only after the push has gone to the host and come back.
+The guest asks and the host decides. The guest does not wait to see it, though: see [the guest's own hand](#the-guests-own-hand).
 
 ```mermaid
 sequenceDiagram
@@ -149,6 +150,17 @@ sequenceDiagram
   Note over G: guestView() blends two snapshots, 80 ms behind
   G->>T: render() draws the ship
 ```
+
+### The guest's own hand
+
+The host's answer is on the guest's screen about a sixth of a second after the thumb moved. So the guest works out for itself where the host will have the ship, the light or the shield it is holding, and draws that (`handAhead()` in `ship/app/ahead.js`).
+
+- **From where:** the newest snapshot. It says which of the guest's pushes the host had heard (`ak`), and from that the guest knows how long a trip there and back takes.
+- **How:** it plays its own pushes since then on top, with the host's own functions (`handsAhead()` in `ship/rules/ship.js`). A change to steering changes both.
+- **What it leaves out:** whirls, open maws and harm. The next snapshot puts that right, and the picture eases over to it in about a tenth of a second.
+- **What it never does:** decide anything. Shots, hits and fireflies are the host's, and come when the host says so. Shadows are still drawn a little behind, so at full speed the guest's ship is some 50 units nearer to them than the host's rules have it.
+
+Only for a guest, and only at a station. A controller's sea is on the TV.
 
 ### Two lanes
 
@@ -178,6 +190,8 @@ stateDiagram-v2
 ```
 
 When a link opens, the phone that called says `hello` first, and again every second until it is answered (`sayHello()`). The device that runs the sea answers with its own (`greet()`), and a phone begins when it hears that. The order matters: Chrome now and then loses what the side that answered a call sends in the very turn its link opens.
+
+Two phones whose networks will not let them through to each other get no link at all. PeerJS names two relays for that, and on 2027-01-01 neither was there any more (`node bench/relay.js` asks again). The phone that called says so after one call with no answer, and that the same Wi-Fi helps.
 
 A guest makes one call at a time (`dial()`), however often it is asked to: by the matchmaker coming back, by the page coming to the front, by a retry. A call nobody answers in 12 s is hung up and made again.
 
