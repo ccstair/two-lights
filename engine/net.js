@@ -8,8 +8,10 @@ function closeWhenLost(c) {
   const pc = c.peerConnection; if (!pc) return; let timer = 0;
   pc.addEventListener('iceconnectionstatechange', () => { clearTimeout(timer); if (/disconnected|failed/.test(pc.iceConnectionState)) timer = setTimeout(() => { try { c.close(); } catch (e) {} }, LOST_MS); });
 }
+// A guest's call that has not been answered in RING_MS is hung up and made again. A TV keeps a seat for a call for 10 s, and has let go of it by then
+const RING_MS = 12000;
 export const net = {
-  peer: null, conn: null, conns: [null, null], code: null, role: null, wantReconnect: false, retryT: null,
+  peer: null, conn: null, conns: [null, null], code: null, role: null, wantReconnect: false, retryT: null, rangAt: 0,
   prefix: '',   // goes before every code, so games and versions that cannot talk never meet
   // what a game hears: status(text, isError), light('ok' | 'warn'), code(letters), open(), joined(), left(), message(data, seat), call(mediaCall), ended(), and for a TV padJoined(seat), padLeft(seat)
   on: {},
@@ -50,18 +52,28 @@ export const net = {
     p.on('disconnected', () => { if (this.peer === p && this.wantReconnect) setTimeout(() => { try { if (this.peer === p && !p.destroyed) p.reconnect(); } catch (e) {} }, 800); });
     p.on('error', err => {
       if (this.peer !== p) return;
-      if (err.type === 'peer-unavailable') { this.status('No game with that code yet. Is your partner on the "Your code" screen? If it is, reload both phones: one may have an older version. Trying again…', true); this.scheduleDial(2500); return; }
+      if (err.type === 'peer-unavailable') { this.status('No game with that code yet. Is your partner on the "Your code" screen? If it is, reload both phones: one may have an older version. Trying again…', true); this.hangUp(); this.scheduleDial(2500); return; }
       this.status(friendlyError(err), true); this.on.light('warn');
     });
   },
-  dial() { if (!this.peer || this.peer.destroyed || this.role !== 'guest') return; this.status('Looking for ' + this.code + '…'); const c = this.peer.connect(this.prefix + this.code, { serialization: 'json', reliable: true }); if (c) this.attach(c); },
+  // A guest makes one call at a time, however often it is asked to: by the matchmaker coming back, the page coming to the front, a retry. A second call
+  // takes a second seat at a TV or is refused by a host, and this side would listen to it and no longer to the link that works
+  dial() {
+    if (!this.peer || this.peer.destroyed || this.role !== 'guest' || this.connected) return;
+    if (this.conn) { const left = RING_MS - (Date.now() - this.rangAt); if (left > 0) { this.scheduleDial(left); return; } this.hangUp(); }
+    this.status('Looking for ' + this.code + '…'); this.rangAt = Date.now();
+    const c = this.peer.connect(this.prefix + this.code, { serialization: 'json', reliable: true }); if (c) this.attach(c);
+    this.scheduleDial(RING_MS);
+  },
   scheduleDial(ms) { clearTimeout(this.retryT); if (this.wantReconnect) this.retryT = setTimeout(() => this.dial(), ms); },
+  // give up a call that was never answered, and hear no more of it. A link that is up is left alone
+  hangUp() { const c = this.conn; if (!c || c.open) return; this.conn = null; try { c.close(); } catch (e) {} },
   attach(c) {
     this.conn = c;
     c.on('open', () => { if (this.conn !== c) return; closeWhenLost(c); this.on.light('ok'); this.status('Connected'); this.on.joined(); });
     c.on('data', d => { if (this.conn === c) this.on.message(d); });
     c.on('close', () => { if (this.conn !== c) return; this.conn = null; this.on.light('warn'); this.on.left(); if (this.role === 'guest') this.scheduleDial(1200); });
-    c.on('error', () => { if (this.conn !== c) return; this.on.light('warn'); if (this.role === 'guest') this.scheduleDial(2000); });
+    c.on('error', () => { if (this.conn !== c) return; this.on.light('warn'); if (this.role === 'guest') { this.hangUp(); this.scheduleDial(2000); } });
   },
   send(msg) { if (this.role === 'tv') { this.conns.forEach(c => { if (c && c.open) { try { c.send(msg); } catch (e) {} } }); return; } const c = this.conn; if (c && c.open) { try { c.send(msg); } catch (e) {} } },
   get connected() { return this.role === 'tv' ? this.conns.some(c => c && c.open) : !!(this.conn && this.conn.open); },

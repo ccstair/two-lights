@@ -18,6 +18,8 @@ The word on the left is the one to use. Some of the code is older than the words
 **Journey**: one crew's way through the five seas, from the dock to the end.
 **Save**: a journey as it is kept on a device. A device has three **slots** for them.
 **Log**: how each sea of a journey went. In code: `log`.
+**Link**: the direct connection between two devices, over which they send each other messages. In code: `conn`. _Avoid_: socket.
+**Call**: a phone's try at a link to the device that runs the sea. It rings until it is answered, and a phone makes one at a time. In code: `dial()`.
 **Snapshot**: the sea as it is at one moment, sent to the devices that do not run it. _Avoid_: frame, update.
 **Event**: something that just happened in the rules, for the app to show or sound.
 **Held**: the sea stands still because someone is in a menu, reading, refitting or gone. In code: `WAIT` says why. Not the **hold**, where gems are.
