@@ -63,6 +63,8 @@ test('two phones on different releases are told which one to reload, and it can 
   await host.tap('#btn-host'); await expect(host.$('#host-status')).toHaveText('Waiting for your partner…'); const code = await host.$('#host-code').textContent();
   const join = async () => { await guest.tap('#btn-join'); await guest.$('#join-code').fill(code); await guest.tap('#btn-join-go'); };
   await join(); await expect(guest.$('#wait-title')).toHaveText('This phone has an older version'); await expect(host.$('#wait-title')).toHaveText('Your partner has an older version'); await expect(host.$('#wait-code')).toHaveText(code);
-  await guest.page.unroute('**/releases.js', old); await guest.tap('#btn-wait-reload'); await expect(guest.$('#s-title')).toBeVisible();
+  await guest.page.unroute('**/releases.js', old);
+  // the title is on the page before its buttons do anything, so a tap as soon as it shows is lost: the game has to have loaded
+  await Promise.all([guest.page.waitForEvent('load'), guest.tap('#btn-wait-reload')]); await expect(guest.$('#s-title')).toBeVisible();
   await join(); await expect(host.$('#s-howto')).toBeVisible(); await expect(guest.$('#s-howto')).toBeVisible();
 });
