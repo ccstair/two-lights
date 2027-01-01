@@ -6,6 +6,7 @@ import { CELL, FIREFLY, SHIP_MAX } from '../content/tuning.js';
 import { palFor } from './brushes.js';
 import { renderCtrl } from './controller.js';
 import { drawCanopy, drawForest } from './forest.js';
+import { drawGuide } from './guide.js';
 import { drawMini } from './map.js';
 import { drawGuardianBar, drawHurt, drawStick, drawTally, drawTheft, drawTitleCard, drawVictory, drawVignette } from './overlay.js';
 import { drawBeacons, drawBlobs, drawCages, drawChunks, drawCrystals, drawCurrents, drawDarkness, drawDoors, drawFly, drawGems, drawMoss, drawNest, drawRing, drawSlime, drawSparks, drawTorches, drawWebs } from './sea.js';
@@ -83,6 +84,7 @@ export function render(v, now, dt) {
   drawVignette();
   drawCanopy(ctx, P, cam.x, cam.y, t);
   drawHurt(f);
+  drawGuide(f);
   drawGuardianBar(f);
   drawTitleCard(f);
   drawTheft(f);

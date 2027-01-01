@@ -114,8 +114,6 @@ export function drawBeacons({ v, lv, t, seen }) {
     ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b.x, b.y, 34, 0, TAU); ctx.stroke();
     if (!lit || b.timed) { ctx.strokeStyle = b.timed && lit ? '#9ff3ec' : '#c9b8ff'; ctx.beginPath(); ctx.arc(b.x, b.y, 34, -Math.PI / 2, -Math.PI / 2 + TAU * ch); ctx.stroke(); }
     if (b.timed) { ctx.strokeStyle = 'rgba(159,243,236,0.5)'; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(b.x, b.y, 34, -Math.PI / 2, -Math.PI / 2 + TAU * .6); ctx.stroke(); ctx.setLineDash([]); }
-    const label = b.g.toUpperCase();
-    ctx.fillStyle = lit ? 'rgba(255,230,170,0.9)' : 'rgba(201,184,255,0.8)'; ctx.font = '700 12px -apple-system, "Segoe UI", Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, b.x, b.y + 48);
   });
 }
 

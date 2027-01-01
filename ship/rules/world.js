@@ -43,6 +43,21 @@ export function workDoors(st, { dt, ship, lv }) {
   Object.keys(TIMED).forEach(tg => { const any = lv.beacons.some(bc => bc.g === tg); if (!any) return; const o = lv.beacons.some((bc, k) => bc.g === tg && st.beacon[k] >= .6); if (o !== st.doorOpen[tg]) { st.doorOpen[tg] = o; st.events.push({ e: o ? 'door' : 'doorshut', g: tg }); } });
 }
 
+// the middle of the door that those beacons open, or null when there is no such door
+export function doorMiddle(lv, g) {
+  const cells = lv.doors.filter(d => d.g === g); if (!cells.length) return null;
+  return { x: (cells.reduce((s, d) => s + d.c, 0) / cells.length + .5) * CELL, y: (cells.reduce((s, d) => s + d.r, 0) / cells.length + .5) * CELL };
+}
+
+// which beacon stands there, or -1
+export function beaconAt(lv, x, y) { return lv.beacons.findIndex(b => dist(b.x, b.y, x, y) < CELL / 2); }
+
+// the other beacons of the same door as beacon `lit` that are still dark, the nearest to `from` first. charge: how lit each beacon is, 0 to 1
+export function darkBeacons(lv, charge, lit, from) {
+  const g = lv.beacons[lit].g;
+  return lv.beacons.filter((b, i) => i !== lit && b.g === g && !(charge[i] >= 1)).sort((a, b) => dist(a.x, a.y, from.x, from.y) - dist(b.x, b.y, from.x, from.y));
+}
+
 export function wakeGrowths(st, { dt, ship, lv }) {
   lv.moss.forEach((m, i) => { st.moss[i] = Math.max(0, st.moss[i] - dt); if (st.moss[i] <= 0 && ship.light < LIGHT_MAX && dist(m.x, m.y, ship.x, ship.y) < 70) { st.moss[i] = 28; ship.light++; ship.regen = 0; st.events.push({ e: 'moss', x: m.x, y: m.y }); } });
   lv.spores.forEach((sp, i) => { if (!st.spores[i] && dist(sp.x, sp.y, ship.x, ship.y) < 280) { st.spores[i] = true; const e = spawnEnemy(st, 'spore', sp.x, sp.y); e.mode = 'beep'; e.cool = 3.2; st.events.push({ e: 'beep', x: sp.x, y: sp.y }); } });
