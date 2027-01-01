@@ -56,16 +56,17 @@ export function drawFly(g, f, i, t, dt, v) {
 }
 
 export function drawCurrents({ lv, t, c0, c1, r0, r1 }) {
-  // currents
+  // every arrow on the screen in one path: in a sea that is all stream there are hundreds of them
+  const ph = (t * 1.1) % 1; ctx.strokeStyle = 'rgba(159,243,236,0.22)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath();
   lv.curCells.forEach(cc => {
     if (cc.r < r0 || cc.r > r1 || cc.c < c0 || cc.c > c1) return;
-    const x = cc.c * CELL, y = cc.r * CELL, [dx, dy] = cc.d, ph = ((t * 1.1) % 1);
-    ctx.strokeStyle = 'rgba(159,243,236,0.22)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    const x = cc.c * CELL, y = cc.r * CELL, [dx, dy] = cc.d, px = -dy, py = dx;
     for (let i = 0; i < 3; i++) {
-      const u = ((i / 3 + ph) % 1), cx = x + CELL / 2 + dx * (u - .5) * CELL, cy = y + CELL / 2 + dy * (u - .5) * CELL, px = -dy, py = dx;
-      ctx.beginPath(); ctx.moveTo(cx - dx * 7 + px * 12, cy - dy * 7 + py * 12); ctx.lineTo(cx + dx * 5, cy + dy * 5); ctx.lineTo(cx - dx * 7 - px * 12, cy - dy * 7 - py * 12); ctx.stroke();
+      const u = ((i / 3 + ph) % 1), cx = x + CELL / 2 + dx * (u - .5) * CELL, cy = y + CELL / 2 + dy * (u - .5) * CELL;
+      ctx.moveTo(cx - dx * 7 + px * 12, cy - dy * 7 + py * 12); ctx.lineTo(cx + dx * 5, cy + dy * 5); ctx.lineTo(cx - dx * 7 - px * 12, cy - dy * 7 - py * 12);
     }
   });
+  ctx.stroke();
 }
 
 export function drawMoss({ v, lv, t, seen }) {
