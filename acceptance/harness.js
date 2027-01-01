@@ -11,24 +11,32 @@ const TV = { engine: 'chromium', screen: { viewport: { width: 1920, height: 1080
 const { defaultBrowserType, ...pixel } = devices['Pixel 7'], GUEST = { engine: defaultBrowserType, screen: pixel };
 const LOCAL_RTC = ['--disable-features=WebRtcHideLocalIpsWithMdns'];   // headless pages on one machine find each other by address
 
-/* Runs in every page before the game does: seeded dice; a link that can be made slow or frozen, or made to lose its first words, for what this device sends;
-   and a stopwatch on each frame */
+/* Runs in every page before the game does: seeded dice; a link that can be made slow, frozen, lossy or stuck, or made to lose its first words, for what this device sends; and a stopwatch on each frame */
 function instruments(seed) {
   let a = seed; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const link = window.__link = { delay: 0, jitter: 0, frozen: false, lostAtOpen: false, bytes: 0 }, waiting = [], send = RTCDataChannel.prototype.send;
+  const link = window.__link = { delay: 0, jitter: 0, frozen: false, stuck: false, lose: 0, lostAtOpen: false, bytes: 0 }, send = RTCDataChannel.prototype.send; let waiting = [];
+  // lose: the share of messages that never arrive, on a channel that does not send them again. stuck: a channel that does is waiting for one, and holds all behind it
+  const sentAgain = channel => channel.maxRetransmits !== 0;
   RTCDataChannel.prototype.send = function (d) {
     // Chrome now and then loses what the side that answered a call sends in the very turn its link opens. With lostAtOpen it always does
     const now = window.event; if (link.lostAtOpen && now && now.type === 'open' && now.target === this) return;
     link.bytes += d.byteLength || d.size || d.length || 0;
-    if (!link.delay && !link.jitter && !link.frozen && !waiting.length) return send.call(this, d);
+    if (link.lose && !sentAgain(this) && Math.random() < link.lose) return;
+    if (!link.delay && !link.jitter && !link.frozen && !link.stuck && !waiting.length) return send.call(this, d);
     waiting.push({ channel: this, d, at: performance.now() + link.delay + Math.random() * link.jitter });   // in order, as the real channel is
   };
-  setInterval(() => { while (waiting.length && !link.frozen && waiting[0].at <= performance.now()) { const m = waiting.shift(); try { send.call(m.channel, m.d); } catch (e) {} } }, 4);
+  setInterval(() => {
+    const held = new Set(), now = performance.now();
+    waiting = waiting.filter(m => {
+      if (held.has(m.channel) || link.frozen || (link.stuck && sentAgain(m.channel)) || m.at > now) { held.add(m.channel); return true; }
+      try { send.call(m.channel, m.d); } catch (e) {} return false;
+    });
+  }, 4);
   const frames = window.__frames = [], raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = f => raf(now => { const t = performance.now(); f(now); frames.push(performance.now() - t); if (frames.length > 5000) frames.shift(); });
 }
-// WebKit reports this from inside PeerJS when a link drops with a snapshot half sent. The game carries on and reconnects
-const HARMLESS = /^Error sending binary data through RTCDataChannel\.$/;
+// WebKit reports this when a link drops with a snapshot half sent: binary data on the first lane, a string on the newest. The game carries on and reconnects
+const HARMLESS = /^Error sending (binary data|string) through RTCDataChannel\.$/;
 
 class Device {
   constructor(name, page) { this.name = name; this.page = page; }

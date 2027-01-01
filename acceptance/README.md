@@ -45,7 +45,7 @@ It runs about 93% of the game's code. Of 16 small random sabotages it noticed al
 
 ## Chaos
 
-The faults come from the harness, not from a tool. Gremlin and its kind break servers, and there is no server here; Toxiproxy handles TCP, and the phones talk over WebRTC, which is UDP. `device.link({ delay, jitter, frozen, lostAtOpen })` spoils what one device sends (`lostAtOpen` loses what it sends in the turn a link opens, as Chrome now and then does to the side that answered the call), and `world.matchmaker.stop()` takes the matchmaking service away.
+The faults come from the harness, not from a tool. Gremlin and its kind break servers, and there is no server here; Toxiproxy handles TCP, and the phones talk over WebRTC, which is UDP. `device.link({ delay, jitter, frozen, lostAtOpen, lose, stuck })` spoils what one device sends (`lostAtOpen` loses what it sends in the turn a link opens, as Chrome now and then does to the side that answered the call; `lose` and `stuck` are the two things a lost packet does to the two lanes), and `world.matchmaker.stop()` takes the matchmaking service away.
 
 ## Benchmarks
 

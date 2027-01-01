@@ -14,6 +14,8 @@ import { audio } from './audio.js';
 import { handleEvents } from './events.js';
 import { applyCommand, setSail, startGame } from './flow.js';
 import { setConn, voiceButton } from './hud.js';
+import { sendWholeSea } from './frame.js';
+import { makeWhole } from './parts.js';
 import { readPushMessage } from './push.js';
 import { openRefit } from './refit.js';
 import { selectSlot, writeSave } from './saves.js';
@@ -85,6 +87,7 @@ function meet(d, seat) {
   if (net.role === 'guest') clearInterval(helloT); else greet(seat);
   if (net.role !== 'tv') { if (met) return; met = true; }
   session.apart = d.r !== RELEASE && net.role !== 'tv';
+  sendWholeSea();
   if (net.role === 'tv') { tvNotice(d.r === RELEASE ? '' : `${(d.r | 0) < RELEASE ? 'A phone' : 'This TV'} has an older version of the game. Reload it, then join again`); return; }
   if (session.apart) { partWays(releaseCard({ mine: RELEASE, theirs: d.r | 0, tv: !!d.tv, isHost: net.role === 'host' })); return; }
   if (session.running) hideScreens();   // one of us found the way back
@@ -155,7 +158,8 @@ const NEWS = {
   lobby(d) { if (session.running) ctrlToLobby(d); else ctrlLobbyRender(d); },
   go() { begin('ctrl'); },
   save(d) { writeSave(d.d); },
-  s(d) { if (session.remote) takeSnapshot(d); },
+  ev(d) { if (session.remote && Array.isArray(d.ev)) handleEvents(d.ev); },
+  s(d) { const snap = session.remote && makeWhole(session.remote.last, d); if (snap) takeSnapshot(session.remote.last = snap); },
 };
 
 function begin(mode) { if (!session.running) { startGame(mode); show('s-howto'); } }
@@ -164,7 +168,6 @@ function takeSnapshot(d) {
   cutRemote(d.cu);
   followWait(d.pz | 0);
   keepSnapshot(session.remote, d);
-  if (d.ev && d.ev.length) handleEvents(d.ev);
   if (d.ph === 'end') showEnd({ visit: !!d.vi, sea: d.sea }, d.jl || ''); else if (!$('s-end').hidden) hideScreens();
 }
 
@@ -179,5 +182,5 @@ function followWait(why) {
 function keepSnapshot(remote, d) {
   remote.snaps.push({ t: performance.now(), s: d }); if (remote.snaps.length > 6) remote.snaps.shift();
   // a new sea, or this one again: nothing to blend with from before, and the camera starts on the ship
-  if (d.sea !== remote.sea || (d.ev || []).some(e => e.e === 'level')) { remote.snaps.splice(0, remote.snaps.length - 1); remote.sea = d.sea; remote.lv = parseLevel(d.sea); cam.init = false; showIntro(d.sea); }
+  if (d.lap !== remote.lap) { remote.snaps.splice(0, remote.snaps.length - 1); remote.lap = d.lap; remote.sea = d.sea; remote.lv = parseLevel(d.sea); cam.init = false; showIntro(d.sea); }
 }

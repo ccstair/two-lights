@@ -34,7 +34,6 @@ export function snapshot(st, line, waiting) {
     bi: (() => { const b = st.enemies.find(e => e.type === 'boss'); return b ? [r1(b.cool), r1(b.modeT || 0), b.mode || '', b.variant, b.exposed > 0 ? 1 : 0, b.crack > 0 ? 1 : 0, r2(gauge(b)), r2(b.roar || 0)] : 0; })(),
     sc: st.scene[0] || 0,
     sk: r2(st.shake), ht: r2(st.hurtT), pz: waiting,
-    ev: st.events.splice(0),
   };
 }
 

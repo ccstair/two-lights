@@ -24,7 +24,7 @@ const q = (a, p) => { const b = [...a].sort((x, y) => x - y); return b[Math.floo
   await guest.waitForTimeout(1500); live = true;
   const r = await guest.evaluate(async () => {
     const net = __ls.net, was = net.on.message, gaps = [], lags = []; let last = 0, waiting = null, frozen = 0, frames = 0, run = 0, worst = 0, on = true;
-    net.on.message = (d, i) => { if (d.t === 's') { const t = performance.now(); if (last) gaps.push(t - last); last = t; if (waiting && waiting.ok(d.sh)) { waiting.done(t); waiting = null; } } return was(d, i); };
+    net.on.message = (d, i) => { if (d.t === 's') { const t = performance.now(); if (last) gaps.push(t - last); last = t; if (waiting && d.sh && waiting.ok(d.sh)) { waiting.done(t); waiting = null; } } return was(d, i); };
     (function tick() { const t = performance.now(); frames++; if (last && t - 80 > last) { frozen++; run = t - 80 - last; worst = Math.max(worst, run); } if (on) requestAnimationFrame(tick); })();
     const until = (ok, ms = 4000) => new Promise(done => { waiting = { ok, done }; setTimeout(() => done(null), ms); });
     const end = performance.now() + 40000; let i = 0;

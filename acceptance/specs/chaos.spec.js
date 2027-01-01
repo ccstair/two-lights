@@ -81,3 +81,26 @@ test('a guest whose link freezes lets go of the helm', async ({ crew }) => {
     await host.until(ls => Math.hypot(ls.state.ship.vx, ls.state.ship.vy) < 40, null, 5000);
   });
 });
+
+// the guest at the helm, the host at the front light
+const guestFlies = async ({ host, guest }) => {
+  await host.calmSea(); await host.tap('.st[data-st="3"]'); await host.until(ls => ls.state.crew[0].station === 3); await guest.tap('.st[data-st="0"]'); await host.until(ls => ls.state.crew[1].station === 0 && !(ls.state.crew[1].travel > 0));
+};
+const shipOnFirefly = host => host.sim(ls => { const s = ls.state, f = s.ff.find(z => z.status === 0); s.ship.x = f.x; s.ship.y = f.y; });
+
+test('while a lost message is sent again, the guest still flies the ship and sees the sea move', async ({ crew }) => {
+  const { host, guest } = await crew.pair(); await guestFlies({ host, guest });
+  for (const p of [host, guest]) await p.link({ stuck: true });
+  await guest.push(1, 0, () => host.until(ls => ls.state.ship.vx > 100, null, 5000));
+  await shipOnFirefly(host); await expect(guest.$('#hud-ff')).toHaveText(/✦ [1-9]/, { timeout: 5000 });
+  for (const p of [host, guest]) await p.link({ stuck: false });
+  await guest.tap('.st[data-st="1"]'); await host.until(ls => ls.state.crew[1].station === 1);
+});
+
+test('a link that loses one message in three: the guest flies, dashes, and ends up seeing what the host sees', async ({ crew }) => {
+  const { host, guest } = await crew.pair({ sea: 'warrens', lay: 2, gems: [{ k: 'ember', tier: 1 }, null, null, null], hold: [], log: {}, when: 1 }); await guestFlies({ host, guest });
+  for (const p of [host, guest]) await p.link({ lose: .33 });
+  await guest.push(1, 0, async () => { await host.until(ls => ls.state.ship.vx > 60); await guest.page.keyboard.press('Space'); await host.until(ls => ls.state.stats.dashes > 0, null, 5000); });
+  await shipOnFirefly(host); await expect(host.$('#hud-ff')).toHaveText(/✦ [1-9]/); await expect(guest.$('#hud-ff')).toHaveText(await host.$('#hud-ff').textContent());
+  await host.sim(ls => ls.level('undertow')); await expect(guest.$('#hud-level')).toHaveText(await host.$('#hud-level').textContent());
+});
