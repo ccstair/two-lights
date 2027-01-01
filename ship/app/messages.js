@@ -55,9 +55,17 @@ function onConnected() {
   session.partnerPaused = false;
   if (net.role === 'host') { if (!session.running) { startGame('host'); show('s-howto'); } else hideScreens(); return; }
   if (session.running) hideScreens();   // a guest or controller that found its way back; a fresh one starts when the other side says hello
-  // The phone that called speaks first, and the device that runs the sea answers (greet, below). That device answered the call, and what the side
-  // that answered sends in the very turn its link opens, Chrome now and then loses: the phone then said "Connected" and stayed on the join screen
-  net.send({ t: 'hello', v: 2 });
+  sayHello();
+}
+
+// The phone that called speaks first, and the device that runs the sea answers (greet, below). That device answered the call, and what the side
+// that answered sends in the very turn its link opens, Chrome now and then loses: the phone then said "Connected" and stayed on the join screen.
+// The phone says hello until it is answered, so a hello lost on its own way costs a second and no more
+const HELLO_MS = 1000;
+let helloT = 0;
+function sayHello() {
+  const say = () => { if (net.connected) net.send({ t: 'hello', v: 2 }); else clearInterval(helloT); };
+  clearInterval(helloT); helloT = setInterval(say, HELLO_MS); say();
 }
 
 function onDisconnected() { if (session.running) showWait(lostLinkCard(net.role === 'host')); }
@@ -122,7 +130,7 @@ function takeStation(who, s) {
 /* ---- a guest or a controller hears ---- */
 
 const NEWS = {
-  hello(d) { if (d.tv) ctrlHello(d); else begin('guest'); },
+  hello(d) { clearInterval(helloT); if (d.tv) ctrlHello(d); else begin('guest'); },
   lobby(d) { if (session.running) ctrlToLobby(d); else ctrlLobbyRender(d); },
   go() { begin('ctrl'); },
   save(d) { writeSave(d.d); },

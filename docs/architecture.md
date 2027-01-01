@@ -145,7 +145,7 @@ stateDiagram-v2
   Dialing --> Dialing: no such code, retry in 2.5 s
 ```
 
-When a link opens, the phone that called says `hello` first and the device that runs the sea answers with its own (`greet()`); a phone begins when it hears that. The order matters: Chrome now and then loses what the side that answered a call sends in the very turn its link opens.
+When a link opens, the phone that called says `hello` first, and again every second until it is answered (`sayHello()`). The device that runs the sea answers with its own (`greet()`), and a phone begins when it hears that. The order matters: Chrome now and then loses what the side that answered a call sends in the very turn its link opens.
 
 A guest makes one call at a time (`dial()`), however often it is asked to: by the matchmaker coming back, by the page coming to the front, by a retry. A call nobody answers in 12 s is hung up and made again.
 
