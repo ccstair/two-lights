@@ -60,6 +60,7 @@ Everything is a native ES module, so there is still no build step. The page list
 | how it gets there | `engine/net.js`: `send()` for what must arrive, `sendNewest()` for what is soon out of date |
 | controls | `engine/stick.js`, `myInput()` |
 | joining and messages | `engine/net.js`, `onMessage()` |
+| how much time a picture stands for | `evenClock()` in `engine/clock.js` |
 | the TV | `ship/app/tv.js`: `tvStart()`, `tvSync()` |
 | saves | `saveData()`, `persistSave()` |
 | starting a journey or a visit | `setSail()`; what a slot holds, `savedJourney()` |

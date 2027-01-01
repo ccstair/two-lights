@@ -1,4 +1,5 @@
 /* Sixty times a second: read the thumbs, run the rules or ask for them, draw, listen. */
+import { evenClock } from '../../engine/clock.js';
 import { device, isRemote } from '../../engine/device.js';
 import { $ } from '../../engine/dom.js';
 import { net } from '../../engine/net.js';
@@ -39,13 +40,14 @@ function quietSync() {
   else { session.quietShown = false; if (!$('s-wait').hidden && net.connected) hideScreens(); }
 }
 
+const evenly = evenClock();
 function frame(now) {
   if (!session.running) return;
   requestAnimationFrame(frame);
   // never more than 60 pictures a second (some screens offer 120), 30 with Cool running on or on a phone that is only a TV's controller
   const gap = now - session.lastFrame; if (gap < (quality.cool || device.mode === 'ctrl' ? 30 : 14)) return;
   const work0 = performance.now();
-  const dt = Math.min(.067, gap / 1000); session.lastFrame = now;
+  const dt = Math.min(.067, evenly(gap) / 1000); session.lastFrame = now;
   if (device.mode === 'host' || isRemote()) quietSync();
   subTick(dt); cutTick(dt);
   const view = runsTheSea() ? runSea(now, dt) : isRemote() ? followSea(now, dt) : null;
@@ -74,7 +76,7 @@ function playOn(dt) {
   const inputs = crewInputs(dt); steering.push = device.mode === 'tv' ? null : inputs[0];
   if (screen.hitStop > 0) { screen.hitStop -= dt; return; }
   session.acc += dt;
-  while (session.acc >= 1 / 60) {
+  while (session.acc >= 1 / 60 - 1e-6) {   // sixtieths do not add up exactly
     session.acc -= 1 / 60;
     if (step(session.state, inputs, 1 / 60) === 'next') { loadLevel(seaAfter(session.state)); if (session.state.phase === 'end') break; }
   }
