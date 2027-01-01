@@ -9,6 +9,14 @@ test('practice alone: the thumbstick steers and the copilot takes another statio
   await p.until(ls => ls.state.crew[1].station > 0);
 });
 
+test('a shield left at the bow is still at the bow after the ship turns', async ({ crew }) => {
+  const p = await crew.solo(); await p.calmSea();
+  const apart = ls => { const s = ls.state.ship, turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); return { bow: turn(s.a, 0), shield: turn(s.shieldA, s.a) }; };
+  expect((await p.sim(apart)).shield).toBeLessThan(.05);   // it starts at the bow, which points up the screen
+  await p.push(1, 0, () => p.until(ls => { const s = ls.state.ship, turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); return turn(s.a, 0) < .1; }));
+  expect((await p.sim(apart)).shield).toBeLessThan(.05);
+});
+
 test('a light shoots down a shadow', async ({ crew }) => {
   const p = await crew.solo(); await p.calmSea();
   await p.tap('.st[data-st="1"]'); await expect(p.$('.st[data-st="1"]')).toHaveClass(/mine/);
