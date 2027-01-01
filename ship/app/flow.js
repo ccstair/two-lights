@@ -65,7 +65,7 @@ export function loadLevel(sea) {
   session.state = newState(sea, crew, { visit, gems: session.state.gems, hold: session.state.hold, log: session.state.log }); cam.init = false; showIntro(sea); stats.send(`/sea-${seaNumber(sea)}/start`); copilot.reset(); dlgReset(); session.state.events.push({ e: 'level', sea }); session.armed = null; persistSave(true);
   // a scene first, when there is one: the nest after a sea, the drift after the theft, the dock on a fresh start. Then the refit
   const scene = crossed && sea === nextSea(from) ? seaDef(from).story.after : prev === 'end' && !visit ? seaDef(sea).story.before : null;
-  const refit = () => { if (sea !== FIRST_SEA && (session.state.gems.some(Boolean) || session.state.hold.length)) setTimeout(() => { if (session.running && session.state && session.state.sea === sea && $('s-menu').hidden && $('s-howto').hidden && $('s-wait').hidden && $('s-cut').hidden) openRefit(); }, scene ? 400 : 1200); };
+  const st = session.state, refit = () => { if (sea !== FIRST_SEA && (session.state.gems.some(Boolean) || session.state.hold.length)) setTimeout(() => { if (session.running && session.state === st && st.phase === 'play' && $('s-menu').hidden && $('s-howto').hidden && $('s-wait').hidden && $('s-cut').hidden) openRefit(); }, scene ? 400 : 1200); };
   if (scene) openCut(scene, refit); else refit();
 }
 

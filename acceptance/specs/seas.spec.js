@@ -19,6 +19,12 @@ test('a player can start any sea that is out, alone, with the gems it gives, and
   await skipSea(p); await p.tap('#btn-end-leave'); await expect(p.$('#s-title')).toBeVisible(); expect(await saved(p)).toBe(before);
 });
 
+test('the refit does not open over the last screen', async ({ crew }) => {
+  const p = await crew.phone('Solo'); await p.tap('#btn-seas'); await pick(p, 'The Night Sea'); await p.tap('#btn-seas-solo'); await p.readHowto(); await skipSea(p); await expect(p.$('#s-end')).toBeVisible();
+  await p.page.evaluate(() => { document.getElementById('btn-again').click(); document.getElementById('btn-menu').click(); document.getElementById('btn-skip').click(); });   // again, and straight out of it
+  await p.page.waitForTimeout(1800); await expect(p.$('#s-refit')).toBeHidden(); await expect(p.$('#s-end')).toBeVisible();
+});
+
 test('two phones sail a sea one of them picked, and neither journey is touched', async ({ crew }) => {
   const host = await crew.phone('Host'), guest = await crew.guest(); await withSave(guest, journey); const before = await saved(guest);
   await host.tap('#btn-seas'); await pick(host, 'Undertow'); await host.tap('#btn-seas-host'); await expect(host.$('#host-status')).toHaveText('Waiting for your partner…');
