@@ -1,6 +1,6 @@
 /* What the guardians do. They take the same four things as the minds of other shadows. */
 import { TAU, clamp, dist, rnd } from '../../engine/math.js';
-import { BOSS_DEF } from '../content/shadows.js';
+import { kindOf } from '../content/shadows.js';
 import { LIGHT_MAX } from '../content/tuning.js';
 import { bossSpot, hurtShip, seek, spawnEnemy, spawnRing } from './combat.js';
 import { los, solidAt } from './sea.js';
@@ -33,7 +33,7 @@ export function guardianBlink(st, e, go, { dt, openSide }) {
   go.tx = go.ty = 0; go.lock = true; e.tele = 0; e.modeT -= dt;
   if (e.modeT > .5) e.sink = Math.min(1, (e.sink || 0) + dt * 2.6);
   else {
-    if (!e.blinked) { e.blinked = true; const p = bossSpot(st, e, openSide, e.variant === 'queen' ? 300 : 230); if (p) { e.x = p[0]; e.y = p[1]; } e.vx = e.vy = 0; st.events.push({ e: 'blink', x: e.x, y: e.y }); }
+    if (!e.blinked) { e.blinked = true; const p = bossSpot(st, e, openSide, kindOf(e).blinkTo); if (p) { e.x = p[0]; e.y = p[1]; } e.vx = e.vy = 0; st.events.push({ e: 'blink', x: e.x, y: e.y }); }
     e.sink = Math.max(0, (e.sink || 0) - dt * 2.6);
   }
   if (e.modeT <= 0) { e.mode = ''; e.sink = 0; e.cool = Math.max(e.cool, .9); }
@@ -42,7 +42,7 @@ export function guardianBlink(st, e, go, { dt, openSide }) {
 function queenMind(st, e, go, { dt, ship, openSide }) {
   // the Hollow Mother: hangs back on the open side, lays goo that bursts into wisps, calls her brood. She will not sit in a beam: stung
   // enough she darts aside. Wounded, every third spit is a swoop straight through the ship instead (block it and she reels, wide open)
-  const wounded = e.hp < BOSS_DEF.queen.hp / 2;
+  const D = kindOf(e), wounded = e.hp < D.hp * D.wounded;
   if (e.mode === 'stun') { go.tx = go.ty = 0; e.tele = 0; e.modeT -= dt; if (e.modeT <= 0) { e.mode = ''; e.cool = 1.6; } }
   else if (e.mode === 'windup') { go.tx = go.ty = 0; e.tele = 1; e.modeT -= dt; if (e.modeT <= 0) { e.mode = 'charge'; e.modeT = .8; e.dvx = go.ux; e.dvy = go.uy; e.tele = 0; st.events.push({ e: 'lunge', x: e.x, y: e.y }); } }
   else if (e.mode === 'charge') { go.tx = e.dvx; go.ty = e.dvy; go.speed = 430; go.lock = true; e.modeT -= dt; if (e.modeT <= 0) { e.mode = ''; e.cool = 1.4; } }
@@ -65,14 +65,14 @@ function queenMind(st, e, go, { dt, ship, openSide }) {
     }
   }
   }
-  if (wounded) say(st, 'queenp2');
+  if (wounded) say(st, D.lines.wounded);
 }
 
 function kingMind(st, e, go, { dt, ship }) {
   /* the Shell King: armoured all round. He prowls a ring round the ship instead of walking at it, and has four moves, never the same twice running:
      a charge (block it and the shell cracks); a scuttle sideways and a charge from the new angle; a burrow that comes up under the ship
      (get clear and he lands on his back, cracked); and thrown clods when the ship keeps its distance. Run him head-first into the bark and that cracks him too */
-  const wounded = e.hp < BOSS_DEF.king.hp / 2;
+  const D = kindOf(e), wounded = e.hp < D.hp * D.wounded;
   e.crack = Math.max(0, e.crack - dt); e.tele = 0;
   if (!e.dir) e.dir = e.id % 2 ? 1 : -1;
   if (e.mode === 'stun') e.mode = 'stunned';
@@ -91,7 +91,7 @@ function kingMind(st, e, go, { dt, ship }) {
       e.mouth = .5; st.events.push({ e: 'spit', x: e.x, y: e.y }); e.mode = ''; e.cool = wounded ? 1 : 1.5;
     }
   }
-  else if (e.mode === 'sink') { go.tx = go.ty = 0; go.lock = true; e.sink = Math.min(1, (e.sink || 0) + dt * 2.6); if (e.sink >= 1) { e.mode = 'burrow'; e.modeT = wounded ? 1.7 : 2.3; st.events.push({ e: 'burrow', x: e.x, y: e.y }); say(st, 'king_burrow'); } }
+  else if (e.mode === 'sink') { go.tx = go.ty = 0; go.lock = true; e.sink = Math.min(1, (e.sink || 0) + dt * 2.6); if (e.sink >= 1) { e.mode = 'burrow'; e.modeT = wounded ? 1.7 : 2.3; st.events.push({ e: 'burrow', x: e.x, y: e.y }); say(st, D.lines.burrow); } }
   else if (e.mode === 'burrow') {
     // under the ground and after the ship; nothing touches him. The mound shows where he is
     go.tx = go.ty = 0; go.lock = true; e.sink = 1; e.vx = e.vy = 0; e.modeT -= dt;
@@ -104,7 +104,7 @@ function kingMind(st, e, go, { dt, ship }) {
     if (e.modeT <= 0) {
       e.sink = 0; st.shake = Math.max(st.shake, .7); st.events.push({ e: 'erupt', x: e.x, y: e.y }); e.face = Math.atan2(go.uy, go.ux);
       if (go.d < 112) { hurtShip(st, -go.ux, -go.uy, 380); e.mode = ''; e.cool = 1.5; }
-      else if (e.aimed) { e.mode = 'stunned'; e.modeT = 2.5; e.crack = 4; st.events.push({ e: 'crack', x: e.x, y: e.y }); say(st, 'king_crack', true); }
+      else if (e.aimed) { e.mode = 'stunned'; e.modeT = 2.5; e.crack = 4; st.events.push({ e: 'crack', x: e.x, y: e.y }); say(st, D.lines.crack, true); }
       else { e.mode = ''; e.cool = .8; }
     }
   }
@@ -130,12 +130,12 @@ function kingMind(st, e, go, { dt, ship }) {
       else e.modeT = .55;
     }
   }
-  if (wounded) say(st, 'kingp2');
+  if (wounded) say(st, D.lines.wounded);
 }
 
 function motherMind(st, e, go, { dt, ship }) {
   // the Siren Mother: rooted to her lair; opens her maw to drag the ship in and seed mines; shoot her while she is open
-  const wounded = e.hp < BOSS_DEF.mother.hp / 2;
+  const D = kindOf(e), wounded = e.hp < D.hp * D.wounded;
   go.tx = go.ty = 0; e.cool -= dt;
   if (e.mode !== 'open' && e.mode !== 'closed') { e.mode = 'closed'; e.cool = 3; }
   if (e.mode === 'closed') { e.mawOpen = Math.max(0, (e.mawOpen || 0) - dt * 2); if (e.cool <= 0 && go.d < 900) { e.mode = 'open'; e.cool = wounded ? 5 : 4.2; st.events.push({ e: 'bossmaw', x: e.x, y: e.y }); } }
@@ -147,12 +147,12 @@ function motherMind(st, e, go, { dt, ship }) {
   }
   e.farT = go.d > 560 || !los(st, e.x, e.y, ship.x, ship.y) ? (e.farT || 0) + dt : 0;
   if (e.farT > 5) { e.farT = 0; if (st.enemies.filter(z => z.type === 'hunter').length < 3) spawnRing(st, 'hunter', 2, .4); }
-  if (wounded) say(st, 'motherp2');
+  if (wounded) say(st, D.lines.wounded);
 }
 
-export function darkMind(st, e, go, { dt, ship, openSide }) {
-  const DK = BOSS_DEF[e.variant] || BOSS_DEF.dark, final = e.variant === 'dark2', wounded = e.hp < DK.hp * (final ? .62 : .5), desperate = final && e.hp < DK.hp * .3;
-  if (e.variant === 'dark' && wounded && e.mode !== 'flee') { e.mode = 'flee'; e.modeT = 3; e.exposed = 0; st.events.push({ e: 'bossflee' }); cueStory(st, 'flee'); st.bossDead = true; st.dim = false; ship.light = LIGHT_MAX; }
+function darkMind(st, e, go, { dt, ship, openSide }) {
+  const D = kindOf(e), wounded = e.hp < D.hp * D.wounded, desperate = e.hp < D.hp * (D.desperate || 0);
+  if (D.flees && wounded && e.mode !== 'flee') { e.mode = 'flee'; e.modeT = 3; e.exposed = 0; st.events.push({ e: 'bossflee' }); cueStory(st, 'flee'); st.bossDead = true; st.dim = false; ship.light = LIGHT_MAX; }
   if (e.mode === 'flee') { go.tx = -go.ux; go.ty = -go.uy; go.speed = 520; go.lock = true; e.modeT -= dt; if (e.modeT <= 0) { e.hp = 0; e.faded = true; } }
   else {
   const want = openSide + Math.sin(e.wob * .5) * .9;
@@ -171,8 +171,8 @@ export function darkMind(st, e, go, { dt, ship, openSide }) {
   // second half: it rears up and charges; block the charge with the shield to leave it reeling
   e.exposed = Math.max(0, e.exposed - dt);
   if (wounded) {
-    if (!st.said[final ? 'dark2p2' : 'darkp2']) { say(st, final ? 'dark2p2' : 'darkp2'); if (final) cue(st, [[3.5, 'dark2p2b']]); }
-    if (desperate) say(st, 'dark2p3');
+    if (!st.said[D.lines.wounded]) { say(st, D.lines.wounded); if (D.lines.reply) cue(st, [[3.5, D.lines.reply]]); }
+    if (desperate) say(st, D.lines.desperate);
     e.chargeT = (e.chargeT || 0) - dt * (desperate ? 1.5 : 1);
     if (e.mode === 'windup') { go.tx = go.ty = 0; e.modeT -= dt; if (e.modeT <= 0) { e.mode = 'charge'; e.modeT = .7; e.dvx = go.ux; e.dvy = go.uy; st.events.push({ e: 'lunge', x: e.x, y: e.y }); } }
     else if (e.mode === 'charge') { go.tx = e.dvx; go.ty = e.dvy; go.speed = desperate ? 520 : 470; go.lock = true; e.modeT -= dt; if (e.modeT <= 0) { e.mode = ''; e.chargeT = 6; } }
@@ -182,19 +182,19 @@ export function darkMind(st, e, go, { dt, ship, openSide }) {
   }
 }
 
-export const GUARDIAN_MINDS = { queen: queenMind, king: kingMind, mother: motherMind };
+export const GUARDIAN_MINDS = { queen: queenMind, king: kingMind, mother: motherMind, dark: darkMind, dark2: darkMind };
 
 export function guardianFindsAWay(st, e, go, { dt, ship }) {
   /* a guardian that cannot get at the ship does something about it. Out of sight for a few seconds, pushing at the bark and getting nowhere,
-     or left far behind: the Shell King goes under the ground and comes up at the ship; the others melt into the dark and step out of it close by */
-  if (e.type === 'boss' && !e.lurk && !e.heart && e.variant !== 'mother' && e.mode !== 'flee' && !(e.roar > 0)) {
+     or left far behind: one goes under the ground and comes up at the ship; the others melt into the dark and step out of it close by */
+  if (e.type === 'boss' && !e.lurk && !e.heart && kindOf(e).unstuck && e.mode !== 'flee' && !(e.roar > 0)) {
     e.blind = los(st, e.x, e.y, ship.x, ship.y) ? Math.max(0, (e.blind || 0) - dt * 2) : (e.blind || 0) + dt;
     e.farT = go.d > 640 ? (e.farT || 0) + dt : 0;
     e.chk = (e.chk || 0) + dt;
     if (e.chk >= 1.5) { e.jam = !e.mode && go.d > 400 && dist(e.x, e.y, e.jx === undefined ? e.x + 99 : e.jx, e.jy === undefined ? e.y : e.jy) < 26 ? (e.jam || 0) + 1 : 0; e.jx = e.x; e.jy = e.y; e.chk = 0; }
     if (!e.mode && e.stun <= 0 && (e.blind > 2.4 || e.jam >= 2 || e.farT > 2.5)) {
       e.blind = 0; e.jam = 0; e.farT = 0;
-      if (e.variant === 'king') { e.mode = 'sink'; e.sink = 0; e.last = 'sink'; }
+      if (kindOf(e).unstuck === 'burrow') { e.mode = 'sink'; e.sink = 0; e.last = 'sink'; }
       else { e.mode = 'blink'; e.modeT = 1; e.blinked = false; }
     }
   }

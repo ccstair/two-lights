@@ -21,6 +21,8 @@ test('a light shoots down a shadow', async ({ crew }) => {
   const p = await crew.solo(); await p.calmSea();
   await p.tap('.st[data-st="1"]'); await expect(p.$('.st[data-st="1"]')).toHaveClass(/mine/);
   await p.sim(ls => { ls.setInput(1, 0, 0, 0, 0); ls.state.queue.push({ type: 'wisp', t: 0 }); });   // the copilot sits this one out
+  // it comes from wherever the dice say, and one time in eighty that is behind rock it never gets round: put it in open water beside the ship
+  await p.until(ls => { const s = ls.state, e = s.enemies.find(z => z.type === 'wisp'); if (e) { e.x = s.ship.x + 300; e.y = s.ship.y; } return !!e; });
   await p.until(ls => {
     const s = ls.state, e = s.enemies.find(z => z.type === 'wisp'); if (s.stats.kills > 0) return true;
     if (e) { const d = Math.hypot(e.x - s.ship.x, e.y - s.ship.y); ls.setInput(0, (e.x - s.ship.x) / d, (e.y - s.ship.y) / d, 1, 0); s.ship.a = Math.atan2(e.y - s.ship.y, e.x - s.ship.x); }

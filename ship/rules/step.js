@@ -1,5 +1,6 @@
 /* A sixtieth of a second. Only the device that runs the sea calls this. */
 import { adiff, dist, norm } from '../../engine/math.js';
+import { ETYPES } from '../content/shadows.js';
 import { gTier } from '../content/gems.js';
 import { FIREFLY, SHIELD_R, STATION } from '../content/tuning.js';
 import { magpiesCarry, moveShadows, sendShadows } from './shadows.js';
@@ -36,7 +37,7 @@ export function step(st, inputs, dt) {
   ship.mass = Math.max(0, ship.mass - dt * .03);
   const shipSpeed = Math.hypot(ship.vx, ship.vy);
   // what the flytrap can swallow
-  const eatable = e => (shieldGem === 'mire' || shieldGem === 'gut') && e.mode !== 'hide' && e.hp > 0 && e.swallowed <= 0 && (e.type === 'wisp' || e.type === 'hunter' || (e.type === 'magpie' && shieldTier >= 2) || (e.type === 'spitter' && shieldTier >= 3));
+  const eatable = e => (shieldGem === 'mire' || shieldGem === 'gut') && e.mode !== 'hide' && e.hp > 0 && e.swallowed <= 0 && shieldTier >= ETYPES[e.type].eatenAt;
   const near = { dt, ship, lv, openSide, shielded, hunters, followers, shieldGem, shieldTier, arc, shipSpeed, eatable };
 
   driftHazards(st, near);

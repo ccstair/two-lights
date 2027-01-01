@@ -4,7 +4,7 @@ import { TAU, adiff, dist, lerp, lerpAngle, rnd } from '../../engine/math.js';
 import { ETYPES } from '../content/shadows.js';
 import { CELL, FIREFLY } from '../content/tuning.js';
 import { bossPhase, hurtShip, lightNear, seek, spawnEnemy } from './combat.js';
-import { GUARDIAN_MINDS, darkMind, guardianAsleep, guardianBlink, guardianHeart, guardianRoar } from './guardians.js';
+import { GUARDIAN_MINDS, guardianAsleep, guardianBlink, guardianHeart, guardianRoar } from './guardians.js';
 import { isSolid, los, rockAdj } from './sea.js';
 
 function wispMind(st, e, go, { ship }) {
@@ -159,5 +159,5 @@ export function mindOf(st, e) {
   if (e.heart) return guardianHeart;
   if (e.roar > 0 || bossPhase(st, e)) return guardianRoar;
   if (e.mode === 'blink') return guardianBlink;
-  return GUARDIAN_MINDS[e.variant] || darkMind;
+  return GUARDIAN_MINDS[e.variant];
 }

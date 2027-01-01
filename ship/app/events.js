@@ -2,6 +2,7 @@
 import { device } from '../../engine/device.js';
 import { $, buzz } from '../../engine/dom.js';
 import { ring, screen, spawnParticles } from '../../engine/screen.js';
+import { seaDef } from '../content/journey.js';
 import { COMBOS, GEMS } from '../content/gems.js';
 import { BOSS_DEF } from '../content/shadows.js';
 import { HELM_FEEL, SHIP_R, STATION, STATIONS, TIMED } from '../content/tuning.js';
@@ -67,7 +68,7 @@ export function handleEvents(evs) {
       case 'wave': audio.wave(); break;
       case 'boss': audio.boss(); MUSIC.stinger('boss'); titles.guardian = { t: performance.now(), variant: ev.variant }; screen.hitStop = Math.max(screen.hitStop, .12); break;
       case 'phase': audio.rear(); audio.boss(); titles.phase = { t: performance.now(), variant: ev.variant, p: ev.p }; screen.hitStop = Math.max(screen.hitStop, .22); screen.kick = .12; ring(ev.x, ev.y, 30, 260, .7, 'rgba(230,200,255,.9)', 4); break;
-      case 'bossdead': if (ev.variant === 'mother') MUSIC.stinger('theft'); if (ev.variant === 'dark2') MUSIC.stinger('victory'); if (ev.variant !== 'mother' && ev.variant !== 'dark2') toast((BOSS_DEF[ev.variant] || BOSS_DEF.dark).name.replace(/^the /, 'The ') + ' is gone ✦', 3000); else audio.boss(); break;
+      case 'bossdead': { const { ending, name } = BOSS_DEF[ev.variant]; if (ending) { MUSIC.stinger(ending.phase); audio.boss(); } else toast(name.replace(/^the /, 'The ') + ' is gone ✦', 3000); break; }
       case 'bossflee': audio.boss(); toast('It flees… and your light comes back', 3200); break;
       case 'theftblow': audio.dark(); break;
       case 'maw': audio.spit(); break;
@@ -117,7 +118,7 @@ export function handleEvents(evs) {
       case 'blink': audio.dive(); ring(ev.x, ev.y, 110, 20, .45, 'rgba(196,150,255,.8)', 3); spawnParticles(ev.x, ev.y, '#c496ff', 14, 90, 2, .6); break;
       case 'rising': audio.boss(); toast('Something stirs at the nest. Fly in when you are ready.', 3600); break;
       case 'gate': audio.maw(); toast('The roots close. Face the guardian.', 3000); ring(ev.x, ev.y, 520, 560, .8, 'rgba(196,150,255,.7)', 6); break;
-      case 'bossheart': audio.nest(); MUSIC.stinger('victory'); titles.phase = { t: performance.now(), variant: 'dark2', p: 'heart' }; screen.hitStop = Math.max(screen.hitStop, .25); ring(ev.x, ev.y, 40, 520, 1.4, 'rgba(255,224,170,.9)', 4); break;
+      case 'bossheart': audio.nest(); MUSIC.stinger('victory'); titles.phase = { t: performance.now(), variant: seaDef((session.state || session.remote).sea).guardian, p: 'heart' }; screen.hitStop = Math.max(screen.hitStop, .25); ring(ev.x, ev.y, 40, 520, 1.4, 'rgba(255,224,170,.9)', 4); break;
       case 'bossmaw': audio.maw(); break;
       case 'wake': audio.rear(); break;
       case 'doorshut': audio.door(); doorShut(ev); break;

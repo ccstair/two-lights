@@ -2,7 +2,7 @@
 import { clamp, dist, lerp } from '../../engine/math.js';
 import { GEM_CH } from '../content/gems.js';
 import { seaDef } from '../content/journey.js';
-import { STATIC_CH } from '../content/shadows.js';
+import { STATIC_CH, WAVES } from '../content/shadows.js';
 import { CELL, CUR_DIRS, DOOR_CH } from '../content/tuning.js';
 
 export function parseLevel(sea) {
@@ -20,7 +20,6 @@ export function parseLevel(sea) {
       case 'f': lv.fireflies.push({ x, y }); break;
       case 'g': lv.fireflies.push({ x, y, heart: true }); break;
       case 'c': lv.checkpoints.push({ x, y }); break;
-      case 'w': case 'b': case 'p': case 'm': lv.waves.push({ x, y, type: ch }); break;
       case 'L': lv.lurkers.push({ x, y }); break;
       case 'u': case 'v': case 't': case 'x': case 'y': case 'z': lv.beacons.push({ x, y, g: ch }); break;
       case 'o': case 'j': lv.beacons.push({ x, y, g: ch, timed: true }); break;
@@ -28,10 +27,10 @@ export function parseLevel(sea) {
       case '<': case '>': case '^': case '_': lv.cur.set(r * cols + c, CUR_DIRS[ch]); lv.curCells.push({ c, r, d: CUR_DIRS[ch] }); break;
       case 'F': lv.cages.push({ x, y }); break;
       case 'h': lv.moss.push({ x, y }); break;
-      case 'k': case 'K': case 'C': case 'Q': case 'H': case 'W': lv.statics.push({ x, y, type: STATIC_CH[ch], husky: ch === 'K' }); break;
       case 'd': lv.spores.push({ x, y }); break;
       case 'B': lv.boss = { x, y }; break;
       case 'M': case 'E': case 'A': lv.gems.push({ x, y, k: GEM_CH[ch] }); break;
+      default: if (WAVES[ch]) lv.waves.push({ x, y, type: ch }); else if (STATIC_CH[ch]) lv.statics.push({ x, y, type: STATIC_CH[ch], husky: ch === 'K' });
     }
   }
   const xs = lv.nest.map(n => n.c), ys = lv.nest.map(n => n.r);

@@ -1,6 +1,6 @@
 /* Everything in flight or adrift: bullets, blobs, stone chunks, slime, and what the bramble and the flytrap do. */
 import { TAU, adiff, clamp, dist, lerp, lerpAngle } from '../../engine/math.js';
-import { STATIC } from '../content/shadows.js';
+import { ETYPES, STATIC, kindOf } from '../content/shadows.js';
 import { BEACON_HIT, BEACON_R, FIREFLY, SHIELD_ARC, SHIELD_R, SHIP_R } from '../content/tuning.js';
 import { addTorch, addWeb, burst, damageEnemy, flakShards, hurtShip, igniteNear, igniteSlime, spawnEnemy, spawnRing } from './combat.js';
 import { solidAt } from './sea.js';
@@ -31,7 +31,7 @@ function endBullet(st, b, dt) {
 // each of these says whether the bullet hit, and is used up
 function hitShadow(st, b) {
   const e = st.enemies.find(z => z.mode !== 'hide' && !(z.sink > .5) && dist(b.x, b.y, z.x, z.y) < z.r + (HIT_ROOM[b.k] || 5)); if (!e) return false;
-  if ((e.type === 'carapace' || e.variant === 'king') && e.crack <= 0) { hitArmour(st, b, e); return true; }
+  if (kindOf(e).shell && e.crack <= 0) { hitArmour(st, b, e); return true; }
   damageEnemy(st, e, b.dmg || 1, b.x, b.y); e.vx += b.vx * .08; e.vy += b.vy * .08;
   gemStrikes(st, b, e);
   return true;
@@ -47,7 +47,7 @@ function hitArmour(st, b, e) {
 function gemStrikes(st, b, e) {
   if (b.k === 'ember') burst(st, b.x, b.y, 70 + 22 * b.tier, 2, e);
   else if (b.k === 'net') { addWeb(st, e.x, e.y, b.tier); e.stuck = Math.max(e.stuck || 0, e.type === 'boss' ? .25 : .9); e.webT = b.tier; }
-  else if (b.k === 'flare') { if (e.type === 'boss' || e.type === 'carapace' || e.type === 'siphon' || e.type === 'whirl') addTorch(st, b.x, b.y, b.tier); else { e.flare = 3.5 + b.tier; e.flareCt = b.tier; st.events.push({ e: 'lantern', x: e.x, y: e.y }); } }
+  else if (b.k === 'flare') { if (ETYPES[e.type].heavy) addTorch(st, b.x, b.y, b.tier); else { e.flare = 3.5 + b.tier; e.flareCt = b.tier; st.events.push({ e: 'lantern', x: e.x, y: e.y }); } }
   else if (b.k === 'flak') { flakShards(st, b, b.x, b.y); e.burn = Math.max(e.burn, 1); }
   else if (b.k === 'mire') { const R = 100 + 30 * b.tier; st.enemies.forEach(o => { if (o !== e && o.mode !== 'hide' && dist(o.x, o.y, e.x, e.y) < R) { o.slow = Math.max(o.slow, 2.2); if (b.tier >= 3) damageEnemy(st, o, 1); } }); e.slow = Math.max(e.slow, 2.5 + .5 * b.tier); st.events.push({ e: 'glob', x: b.x, y: b.y, r: R }); }
 }

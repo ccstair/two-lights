@@ -1,7 +1,7 @@
 /* What every shadow looks like. A new kind needs a line in PORTRAITS. */
 import { TAU, clamp, dist, hash } from '../../engine/math.js';
 import { ctx, glow } from '../../engine/screen.js';
-import { BOSS_DEF, ETYPES } from '../content/shadows.js';
+import { BOSS_DEF, ETYPES, kindOf } from '../content/shadows.js';
 import { SERIF, blobPath, leafPath } from './brushes.js';
 
 export function eyes(g, x, y, dx, dy, r, col = '#efe6ff') { g.fillStyle = col; g.beginPath(); g.arc(x - dx, y + dy, r, 0, TAU); g.fill(); g.beginPath(); g.arc(x + dx, y + dy, r, 0, TAU); g.fill(); }
@@ -234,7 +234,7 @@ function drawEnemy(g, e, t, shipx, shipy) {
   if (e.sink > .02) {
     // going under, or gone: the King leaves a travelling mound, the others just thin into the dark
     const k = 1 - e.sink;
-    if (e.variant === 'king' && e.sink > .4) {
+    if (kindOf(e).unstuck === 'burrow' && e.sink > .4) {
       const a = clamp((e.sink - .4) / .6, 0, 1), rr = r * .85, rum = e.mode === 'rumble';
       g.save(); g.globalAlpha *= a;
       g.fillStyle = 'rgba(46,32,20,.9)'; g.beginPath(); g.ellipse(e.x, e.y + 4, rr, rr * .6, 0, 0, TAU); g.fill();
@@ -294,7 +294,7 @@ export function drawShadows({ v, s, t, seen }) {
       if (pr > 0) { ctx.strokeStyle = '#fff3cf'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(e.x, e.y, rr + 9, -Math.PI / 2, -Math.PI / 2 + TAU * pr); ctx.stroke(); }
       ctx.fillStyle = '#fff3cf'; ctx.font = `700 13px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pr > 0 ? 'HOLD' : 'FLY IN', e.x, e.y - rr - 18);
     }
-    if (e.type === 'boss' && !(e.roar > 0) && !(e.sink > .3) && (e.exposed || e.crack || ((e.variant === 'mother') && e.mawOpen > .5))) {
+    if (e.type === 'boss' && !(e.roar > 0) && !(e.sink > .3) && (e.exposed || e.crack || (kindOf(e).maw && e.mawOpen > .5))) {
       // the weak point is open: a turning reticle and a word
       const rr = e.r + 22 + 3 * Math.sin(t * 8); ctx.strokeStyle = `rgba(255,154,192,${.6 + .3 * Math.sin(t * 8)})`; ctx.lineWidth = 2.5; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 60; ctx.beginPath(); ctx.arc(e.x, e.y, rr, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
       for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + t * 1.5; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * (rr - 6), e.y + Math.sin(a) * (rr - 6)); ctx.lineTo(e.x + Math.cos(a) * (rr + 8), e.y + Math.sin(a) * (rr + 8)); ctx.stroke(); }

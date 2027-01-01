@@ -1,6 +1,6 @@
 /* What the ship and the shadows do to each other: harm, traps, light, and new shadows. */
 import { TAU, dist, rnd } from '../../engine/math.js';
-import { BOSS_DEF, ETYPES } from '../content/shadows.js';
+import { BOSS_DEF, ETYPES, kindOf } from '../content/shadows.js';
 import { CELL, INVUL } from '../content/tuning.js';
 import { los, solidAt } from './sea.js';
 
@@ -9,8 +9,8 @@ export function igniteNear(st, x, y, extra, ct) { for (const sl of st.slime) if 
 
 export function damageEnemy(st, e, dmg, x, y) {
   if (e.mode === 'hide' || e.hp <= 0 || e.heart || e.lurk || e.sink > .5) return;   // nothing hurts an open heart, a guardian still sunk in the nest, or one gone under
-  if ((e.type === 'carapace' || e.variant === 'king') && e.crack <= 0) dmg *= .12;          // armoured until a blocked charge cracks it
-  if ((e.type === 'siphon' || e.variant === 'mother') && e.mode !== 'open') dmg *= .25;       // tough while the maw is shut
+  if (kindOf(e).shell && e.crack <= 0) dmg *= .12;          // armoured until a blocked charge cracks it
+  if (kindOf(e).maw && e.mode !== 'open') dmg *= .25;       // tough while the maw is shut
   if (e.type === 'spore' && e.mode === 'bloom') return;            // too late once it has bloomed
   if (e.type === 'boss' && e.exposed > 0) dmg *= 3;
   if (e.stuck > 0) dmg *= e.type === 'boss' ? 1.25 : 1.8;                         // wrapped in web: everything bites deeper
@@ -44,7 +44,7 @@ export function spawnRing(st, type, n, delay) { for (let i = 0; i < n; i++) st.q
 // the guardian rises at the nest and waits there, half-sunk and untouchable, until the ship comes into the ring
 export function riseBoss(st) {
   const { lv } = st, kind = lv.bossKind, D = BOSS_DEF[kind];
-  const e = spawnEnemy(st, 'boss', lv.boss.x, lv.boss.y); e.variant = kind; e.r = D.r; e.hp = D.hp; e.lurk = true; e.phase = 1; if (kind === 'mother') { e.mode = 'closed'; e.cool = 3; }
+  const e = spawnEnemy(st, 'boss', lv.boss.x, lv.boss.y); e.variant = kind; e.r = D.r; e.hp = D.hp; e.lurk = true; e.phase = 1; if (D.maw) { e.mode = 'closed'; e.cool = 3; }
   st.arena = { x: lv.boss.x, y: lv.boss.y - 90, r: 720, ex: lv.boss.x, ey: lv.boss.y + 900 }; st.arenaClosed = false;
   return e;
 }
@@ -101,8 +101,7 @@ export function lightNear(st, x, y, R) { return st.torches.some(tc => dist(tc.x,
 
 // a guardian crosses into a new phase: it roars, shrugs the ship off, and for a breath nothing hurts it
 export function bossPhase(st, e) {
-  const D = BOSS_DEF[e.variant] || BOSS_DEF.dark, final = e.variant === 'dark2', f = e.hp / D.hp;
-  const ph = final && f < .3 ? 3 : f < (final ? .62 : .5) ? 2 : 1;
+  const D = kindOf(e), f = e.hp / D.hp, ph = f < D.desperate ? 3 : f < D.wounded ? 2 : 1;
   if (ph <= (e.phase || 1)) return false;
   e.phase = ph; e.roar = 1.1; e.exposed = 0; e.tele = 0; if (e.mode === 'charge' || e.mode === 'windup') { e.mode = ''; e.modeT = 0; }
   st.shake = Math.max(st.shake, .9); st.events.push({ e: 'phase', variant: e.variant, p: ph, x: e.x, y: e.y });
