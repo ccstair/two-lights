@@ -1,6 +1,12 @@
 const { test, expect } = require('../harness');
 
 /* Things that go wrong between two sofas. The game should bend and come back. */
+// the matchmaking service goes away and comes back, and each of these devices has lost it and found it again
+const matchmakerBlinks = async (world, ...devices) => {
+  await world.matchmaker.stop(); for (const d of devices) await d.until(ls => !ls.net.peer.open);
+  await world.matchmaker.start(); for (const d of devices) await d.until(ls => ls.net.peer.open);
+  await devices[0].page.waitForTimeout(1500);   // long enough for a second call to be made and answered, if one were
+};
 const sailing = async host => { const t = await host.sim(ls => ls.state.time); await host.until((ls, was) => ls.state.time > was + .5, t); };
 
 test('a slow, uneven link: the guest can still fly, and both see the same sea', async ({ crew }) => {
@@ -27,6 +33,23 @@ test('the matchmaker dies mid-game: play goes on, and once it is back a dropped 
   await world.matchmaker.start();
   await guest.page.reload(); await guest.tap('#btn-join'); await guest.$('#join-code').fill(code); await guest.tap('#btn-join-go');
   await guest.readHowto(); await sailing(host);
+});
+
+// When the matchmaker came back, a phone that was already aboard called again. The new call took a second seat, or was refused, and the phone
+// listened to it and no longer to the link that worked
+test('the matchmaker goes and comes back, and a guest who stayed still flies the ship', async ({ crew, world }) => {
+  const { host, guest } = await crew.pair(); await host.calmSea();
+  await matchmakerBlinks(world, host, guest);
+  await host.tap('.st[data-st="3"]'); await expect(guest.$('.st[data-st="3"]')).toHaveClass(/partner/); await guest.tap('.st[data-st="0"]');
+  const x0 = await host.sim(ls => ls.state.ship.x);
+  await guest.push(1, 0, () => host.until((ls, x) => ls.state.ship.x > x + 40, x0));
+});
+
+test('the matchmaker goes and comes back, and a phone in a TV’s lobby keeps its one seat and can still set sail', async ({ crew, world }) => {
+  const { tv, pads: [one] } = await crew.tvLobby(1);
+  await matchmakerBlinks(world, tv, one);
+  await expect(tv.$('.tvp.on')).toHaveCount(1); await expect(one.$('#ctrl-badge')).toHaveText('Player 1');
+  await one.tap('#btn-ctrl-start'); await one.readHowto();
 });
 
 test('fifteen seconds of mashing everything, on both phones', async ({ crew }) => {

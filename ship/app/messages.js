@@ -20,7 +20,7 @@ import { selectSlot, writeSave } from './saves.js';
 import { closeCut, cutAdvance, cutRemote } from './scenes.js';
 import { hideScreens, show, showEnd, showIntro, showWait, toast } from './screens.js';
 import { ctl, session } from './session.js';
-import { ctrlHello, ctrlLobbyRender, ctrlToLobby, onCtrlConnected, onCtrlDisconnected, sendLobby, tvLobby, tvLobbyRender, tvStart } from './tv.js';
+import { ctrlHello, ctrlLobbyRender, ctrlToLobby, greetCtrl, onCtrlConnected, onCtrlDisconnected, sendLobby, tvLobby, tvLobbyRender, tvStart } from './tv.js';
 import { WAIT, lostLinkCard, partnerWaitCard, releaseCard } from './waiting.js';
 
 net.prefix = PEER_PREFIX;
@@ -55,14 +55,25 @@ function setPartnerPaused(on, why) {
 function onConnected() {
   voice.reconnected();
   session.partnerPaused = false;
-  net.send({ t: 'hello', r: RELEASE });   // nothing starts until the other side has said the same
+  met = false;
+  if (net.role === 'guest') sayHello();   // nothing starts until both sides have said the same
+}
+
+// The phone that called speaks first, and the device that runs the sea answers (greet, below). That device answered the call, and what the side
+// that answered sends in the very turn its link opens, Chrome now and then loses: the phone then said "Connected" and stayed on the join screen.
+// The phone says hello until it is answered, so a hello lost on its own way costs a second and no more
+const HELLO_MS = 1000;
+let helloT = 0, met = false;   // met: the other side of this link has said hello. Said again, it is answered and nothing more
+function sayHello() {
+  const say = () => { if (net.connected) net.send({ t: 'hello', r: RELEASE }); else clearInterval(helloT); };
+  clearInterval(helloT); helloT = setInterval(say, HELLO_MS); say();
 }
 
 function onDisconnected() { if (session.running && !session.apart) showWait(lostLinkCard(net.role === 'host')); }
 
 function onMessage(d, seat) {
   if (!d || typeof d !== 'object') return;
-  if (d.t === 'hello') { meet(d); return; }
+  if (d.t === 'hello') { meet(d, seat | 0); return; }
   if (session.apart) return;
   if (d.t === 'voice') partnerMic(!!d.on);
   else if (net.role === 'host' || net.role === 'tv') { const who = net.role === 'tv' ? (seat | 0) : 1; if (d.t === 'in') takePush(d, who); else if (d.t === 'cmd') obey(d, who); }
@@ -70,7 +81,9 @@ function onMessage(d, seat) {
 }
 
 // the first thing said on any link. Two releases may not understand each other, so they go no further
-function meet(d) {
+function meet(d, seat) {
+  if (net.role === 'guest') clearInterval(helloT); else greet(seat);
+  if (net.role !== 'tv') { if (met) return; met = true; }
   session.apart = d.r !== RELEASE && net.role !== 'tv';
   if (net.role === 'tv') { tvNotice(d.r === RELEASE ? '' : `${(d.r | 0) < RELEASE ? 'A phone' : 'This TV'} has an older version of the game. Reload it, then join again`); return; }
   if (session.apart) { partWays(releaseCard({ mine: RELEASE, theirs: d.r | 0, tv: !!d.tv, isHost: net.role === 'host' })); return; }
@@ -92,6 +105,9 @@ function partnerMic(on) {
 }
 
 /* ---- the device that runs the sea hears ---- */
+
+// a phone said hello, so its link carries words now: say hello back, whatever its release, so it can tell whether we may play
+function greet(who) { if (net.role === 'tv') greetCtrl(who); else net.send({ t: 'hello', r: RELEASE }); }
 
 function takePush(d, who) { const push = readPushMessage(d, performance.now()); if (net.role === 'tv') ctl.in[who] = push; else session.guestInput = push; }
 

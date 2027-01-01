@@ -37,3 +37,15 @@ test('a third phone finds no seat', async ({ crew }) => {
   await three.page.waitForTimeout(2000); await expect(three.$('#s-ctrl')).toBeHidden();
   await expect(tv.$('.tvp.on')).toHaveCount(2);
 });
+
+// Chrome now and then loses what a TV sends in the instant a phone's link opens. So the phone says hello first, and the TV answers
+test('a phone gets its seat though the TV’s first words to it are lost', async ({ crew }) => {
+  const { pads: [one] } = await crew.tvLobby(2, { lostAtOpen: true });
+  await expect(one.$('#ctrl-partner')).toHaveText('Player 2 is aboard ✦');
+});
+
+test('a phone that joins a sea under way gets its controls though the TV’s first words to it are lost', async ({ crew }) => {
+  const { tv, code } = await crew.tvSail(1, { lostAtOpen: true }); await tv.calmSea();
+  const two = await crew.phone('Player 2', `?join=${code}`); await two.readHowto();
+  await two.tap('.st[data-st="3"]'); await tv.until(ls => ls.state.crew[1].station === 3);
+});

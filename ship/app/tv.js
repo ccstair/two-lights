@@ -47,8 +47,10 @@ export function sendLobby() { if (net.role === 'tv' && !session.running) net.sen
 export function tvStart(visit = '') { if (session.running || !net.has(0)) return; ctl.in = [null, null]; ctl.ready = [false, false]; ctl.paused = [false, false]; ctl.holdKey = null; setSail('tv', visit); net.send({ t: 'go' }); if (session.opening) { const scene = session.opening; session.opening = ''; openCut(scene); } }
 export function tvLobby() { teardown(); ctl.holdKey = null; ctl.hold = false; refreshSaveRow(); show('s-tv'); tvLobbyRender(); net.send(lobbyMsg()); }
 
+// a controller said hello: tell it its seat and whether the sea is under way, and show it the lobby if that is where everyone is
+export function greetCtrl(i) { net.sendTo(i, { t: 'hello', r: RELEASE, tv: true, p: i, go: session.running }); if (!session.running) net.sendTo(i, lobbyMsg()); }
+
 export function onCtrlConnected(i) {
-  net.sendTo(i, { t: 'hello', r: RELEASE, tv: true, p: i, go: session.running });
   if (session.running) { ctl.ready[i] = true; ctl.paused[i] = false; ctl.in[i] = null; if (i === 1) toast('Player 2 is aboard', 2200); }
   else { tvLobbyRender(); sendLobby(); }
 }

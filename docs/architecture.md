@@ -159,6 +159,10 @@ stateDiagram-v2
   Dialing --> Dialing: no such code, retry in 2.5 s
 ```
 
+When a link opens, the phone that called says `hello` first, and again every second until it is answered (`sayHello()`). The device that runs the sea answers with its own (`greet()`), and a phone begins when it hears that. The order matters: Chrome now and then loses what the side that answered a call sends in the very turn its link opens.
+
+A guest makes one call at a time (`dial()`), however often it is asked to: by the matchmaker coming back, by the page coming to the front, by a retry. A call nobody answers in 12 s is hung up and made again.
+
 A link counts as closed when the other side says so, or when it has been silent for a few seconds (`closeWhenLost()`): a flat battery says no goodbye. A link that is up but stuck is a separate case. Every device repeats its push at least every 400 ms, and one not heard from for 1.2 s has let go of its station.
 
 ## 6. Part: the acceptance tests
