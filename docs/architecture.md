@@ -75,6 +75,7 @@ Most of `ship/app/` works the page, the link or the sound, and only a browser ca
 |---|---|---|
 | `ship/app/push.js` | whether a push is safe, still held, or due to be sent | `frame()`, `onMessage()` |
 | `ship/app/ahead.js` | where the guest's own ship, light or shield will be | `followSea()` |
+| `engine/seats.js` | which place a phone that calls gets | `net.seat()` |
 | `ship/app/parts.js` | which parts of a snapshot are sent, and how the others make it whole | `sendSnapshot()`, `NEWS` |
 | `ship/app/waiting.js` | why the sea is held, and what the card says | `frame()`, `tvSync()`, `setPartnerPaused()` |
 | `ship/app/save-data.js` | what a save holds, whether it can be played, how it reads in a list | `persistSave()`, `loadSave()`, the TV's lobby |
@@ -196,7 +197,9 @@ Two phones whose networks will not let them through to each other get no link at
 
 A guest makes one call at a time (`dial()`), however often it is asked to: by the matchmaker coming back, by the page coming to the front, by a retry. A call nobody answers in 12 s is hung up and made again.
 
-A link counts as closed when the other side says so, or when it has been silent for a few seconds (`closeWhenLost()`): a flat battery says no goodbye. A link that is up but stuck is a separate case. Every device repeats its push at least every 400 ms, and one not heard from for 1.2 s has let go of its station.
+A link counts as closed when the other side says so, or when it has been silent for a few seconds (`closeWhenLost()`): a flat battery says no goodbye. A link that is up with nothing coming over it is a separate case: the phone is locked, shows another app, has just died, or its network is stuck. Every device says at least a beat twice a second while its page is in front. One not heard from for 2 s is **quiet** (`net.quiet()`): the sea is held and the other player is told, and it sails on with the first word heard. Only Player 2 at a TV is not waited for: the copilot stands in. Before that, a push not repeated for 1.2 s has let go of its station.
+
+A phone that died is back sooner than its dead link is noticed. So a call carries a **pass**, a word the phone made up for this code and keeps (`passFor()`), and `placeFor()` in `engine/seats.js` gives the caller its own place again once the old link has missed two beats. A phone without one gets a free place, or that of a quiet phone if there is none. The pass goes through the matchmaker, and says nothing about the player.
 
 ## 6. Part: the acceptance tests
 

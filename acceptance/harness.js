@@ -2,6 +2,7 @@
 const base = require('@playwright/test');
 const { devices } = base;
 const { startWorld } = require('./server');
+const { QUIET_BROWSER, noLoudspeaker } = require('./silence');
 const { expect } = base;
 
 const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -33,7 +34,10 @@ function instruments(seed) {
     });
   }, 4);
   const frames = window.__frames = [], raf = window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = f => raf(now => { const t = performance.now(); f(now); frames.push(performance.now() - t); if (frames.length > 5000) frames.shift(); });
+  // a phone that is locked, or showing another app: the page draws nothing and knows it is not in front, and its link stays up
+  let away = false; const held = [];
+  window.__putAway = on => { away = on; Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => away ? 'hidden' : 'visible' }); document.dispatchEvent(new Event('visibilitychange')); if (!on) held.splice(0).forEach(f => window.requestAnimationFrame(f)); };
+  window.requestAnimationFrame = f => away ? held.push(f) : raf(now => { const t = performance.now(); f(now); frames.push(performance.now() - t); if (frames.length > 5000) frames.shift(); });
 }
 // WebKit reports this when a link drops with a snapshot half sent: binary data on the first lane, a string on the newest. The game carries on and reconnects
 const HARMLESS = /^Error sending (binary data|string) through RTCDataChannel\.$/;
@@ -55,6 +59,7 @@ class Device {
     try { await body(); } finally { await m.up(); }
   }
   link(faults) { return this.page.evaluate(f => { Object.assign(window.__link, f); }, faults); }
+  putAway(on) { return this.page.evaluate(on => window.__putAway(on), on); }
   // the how-to cards, then the opening scene, by their buttons
   async readHowto() { await expect(this.$('#s-howto')).toBeVisible(); await this.tap('#btn-howto-skip'); await expect(this.$('#s-howto')).toBeHidden(); }
   async skipScene() { await expect(this.$('#s-cut')).toBeVisible(); await this.tap('#btn-cut-skip'); await expect(this.$('#s-cut')).toBeHidden(); }
@@ -69,12 +74,12 @@ const test = base.test.extend({
 
   crew: async ({ world, playwright, browserName, contextOptions, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch }, use, info) => {
     const browsers = {}, contexts = [], trouble = [];
-    const browser = async engine => browsers[engine] = browsers[engine] || await playwright[engine].launch({ headless: info.project.use.headless !== false, args: engine === 'chromium' ? LOCAL_RTC : [] });
+    const browser = async engine => browsers[engine] = browsers[engine] || await playwright[engine].launch({ headless: info.project.use.headless !== false, args: engine === 'chromium' ? [...LOCAL_RTC, ...QUIET_BROWSER] : [] });
     const PHONE = { engine: browserName, screen: { ...contextOptions, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } };
     const open = async (name, path, { engine, screen }) => {
       const b = await browser(engine), ctx = await b.newContext(screen); contexts.push(ctx);
       await ctx.route(u => u.protocol.startsWith('http') && u.hostname !== '127.0.0.1', r => { trouble.push(`${name} reached for the internet: ${r.request().url()}`); return r.abort(); });
-      await ctx.addInitScript(instruments, hash([process.env.ACCEPTANCE_SEED, info.titlePath.join('/'), name].join('|')));
+      await ctx.addInitScript(noLoudspeaker); await ctx.addInitScript(instruments, hash([process.env.ACCEPTANCE_SEED, info.titlePath.join('/'), name].join('|')));
       const page = await ctx.newPage(); page.on('pageerror', e => HARMLESS.test(e.message) || trouble.push(`${name}: ${e.stack || e.message}`));
       await page.goto(world.url + path);
       const d = new Device(name, page); d.isTv = screen === TV.screen; return d;
@@ -83,6 +88,8 @@ const test = base.test.extend({
       phone: (name, path = '') => open(name, path, PHONE),
       guest: (path = '') => open('Guest', path, GUEST),
       tv: () => open('TV', 'tv', TV),
+      // a phone that died, started again: the same phone, a new page. A closed page says no goodbye
+      async restarted(d, path = '') { const ctx = d.page.context(); await d.page.close(); const page = await ctx.newPage(); page.on('pageerror', e => HARMLESS.test(e.message) || trouble.push(`${d.name}: ${e.stack || e.message}`)); await page.goto(world.url + path); return new Device(d.name, page); },
       // alone with the copilot, past the cards and the opening scene
       async solo() { const p = await crew.phone('Solo'); await p.tap('#btn-solo'); await p.readHowto(); await p.skipScene(); return p; },
       // two phones in the lobby: one reads out the code, the other types it. links is what is wrong with the host's link or the guest's, if anything

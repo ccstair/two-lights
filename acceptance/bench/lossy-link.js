@@ -2,6 +2,7 @@
    node bench/lossy-link.js [loss %] [one-way ms] [seed] [folder of another version]. Headless Chromium on one computer: compare versions with it, not phones */
 /* global RTCPeerConnection, __ls */
 const path = require('path'), [loss = 3, delay = 40, dice = 5] = process.argv.slice(2), tree = path.resolve(process.argv[5] || path.join(__dirname, '../..')), dgram = require('dgram'); const { chromium, devices } = require(tree + '/acceptance/node_modules/@playwright/test'), { startWorld } = require(tree + '/acceptance/server');
+const { QUIET_BROWSER, noLoudspeaker } = require('../silence');
 let seed = +dice; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; let sent = 0, dropped = 0, live = false;
 const sock = () => new Promise(ok => { const s = dgram.createSocket('udp4'); s.bind(0, '127.0.0.1', () => ok(s)); });
 const q = (a, p) => { const b = [...a].sort((x, y) => x - y); return b[Math.floor((b.length - 1) * p)]; };
@@ -9,8 +10,8 @@ const q = (a, p) => { const b = [...a].sort((x, y) => x - y); return b[Math.floo
   const asHost = await sock(), asGuest = await sock(), at = {};   // asHost: what the guest talks to in place of the host
   const wire = (inn, out, me, you) => inn.on('message', (m, from) => { at[me] = from.port; sent++; if (live && rnd() * 100 < +loss) { dropped++; return; } setTimeout(() => { if (at[you]) out.send(m, at[you], '127.0.0.1'); }, +delay); });
   wire(asHost, asGuest, 'guest', 'host'); wire(asGuest, asHost, 'host', 'guest');
-  const w = await startWorld(), b = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
-  const open = async port => { const c = await b.newContext(devices['Pixel 7']), p = await c.newPage(); p.on('pageerror', e => console.log('ERR', e.message));
+  const w = await startWorld(), b = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns', ...QUIET_BROWSER] });
+  const open = async port => { const c = await b.newContext(devices['Pixel 7']), p = await c.newPage(); await p.addInitScript(noLoudspeaker); p.on('pageerror', e => console.log('ERR', e.message));
     await p.addInitScript(port => { const P = RTCPeerConnection.prototype, add = P.addIceCandidate, strip = P.setRemoteDescription;
       P.addIceCandidate = function (c) { if (!c || !/ udp /i.test(c.candidate)) return Promise.resolve(); const f = c.candidate.split(' '); f[4] = '127.0.0.1'; f[5] = String(port); return add.call(this, { candidate: f.join(' '), sdpMid: c.sdpMid, sdpMLineIndex: c.sdpMLineIndex }); };
       P.setRemoteDescription = function (d) { return strip.call(this, { type: d.type, sdp: d.sdp.replace(/a=candidate.*\r\n/g, '') }); }; }, port); await p.goto(w.url); return p; };

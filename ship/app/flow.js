@@ -71,7 +71,7 @@ export function loadLevel(sea) {
 }
 
 export function teardown() {
-  session.running = false; device.mode = null; session.state = null; session.remote = null; session.partnerPaused = false; session.apart = false; touch.active = false; session.armed = null;
+  session.running = false; device.mode = null; session.state = null; session.remote = null; session.partnerPaused = false; session.apart = false; session.quietShown = false; touch.active = false; session.armed = null;
   $('hud').hidden = true; $('stations').classList.remove('on'); mini.classList.remove('on'); $('hold').classList.remove('on'); $('intro').classList.remove('show'); $('toast').classList.remove('show');
   document.body.classList.remove('ctrl');
 }

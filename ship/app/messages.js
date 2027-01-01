@@ -18,7 +18,7 @@ import { sendWholeSea } from './frame.js';
 import { makeWhole } from './parts.js';
 import { readPushMessage } from './push.js';
 import { openRefit } from './refit.js';
-import { selectSlot, writeSave } from './saves.js';
+import { passFor, selectSlot, writeSave } from './saves.js';
 import { closeCut, cutAdvance, cutRemote } from './scenes.js';
 import { hideScreens, show, showEnd, showIntro, showWait, toast } from './screens.js';
 import { ctl, session } from './session.js';
@@ -26,6 +26,8 @@ import { ctrlHello, ctrlLobbyRender, ctrlToLobby, greetCtrl, onCtrlConnected, on
 import { WAIT, lostLinkCard, partnerWaitCard, releaseCard } from './waiting.js';
 
 net.prefix = PEER_PREFIX;
+net.pass = passFor;
+net.inFront = () => document.visibilityState === 'visible';
 
 net.on = {
   status(s, isErr) { const el = net.role === 'host' ? $('host-status') : net.role === 'tv' ? $('tv-status') : $('join-status'); if (el) { el.textContent = s; el.classList.toggle('err', !!isErr); } },

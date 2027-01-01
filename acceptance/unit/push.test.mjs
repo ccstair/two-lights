@@ -25,3 +25,8 @@ test('a changed push is said three times, since one may be lost', () => {
   for (let i = 0; i < 8; i++) if (pushIsDue(moved, last, 40, told)) { told = timesTold(moved, last, told); last = moved; sent++; }
   assert.equal(sent, 3);
 });
+
+test('a dash is said for as long as it is asked for, so a short gap in the link does not swallow it', () => {
+  const dash = { x: 1, y: 0, h: 1, d: 1 }; assert.equal(pushIsDue(dash, dash, 40, 9), true); assert.equal(pushIsDue(dash, dash, 10, 9), false, 'no more often than any other');
+  assert.equal(pushIsDue({ ...dash, d: 0 }, { ...dash, d: 0 }, 40, 9), false);
+});

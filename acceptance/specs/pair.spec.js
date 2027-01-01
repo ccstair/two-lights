@@ -120,3 +120,19 @@ test('the guest’s ship answers the thumb before the host has heard of it', asy
   // and when all is still again, both have it in the same place
   await host.until(ls => Math.hypot(ls.state.ship.vx, ls.state.ship.vy) < 1); await guest.page.waitForTimeout(600); const at = await host.sim(ls => ls.state.ship.x); expect(Math.abs(await guest.sim(ls => ls.view.ship.x) - at)).toBeLessThan(3);
 });
+
+test('a player is told when the other’s phone is put away, the sea waits, and it sails on when they are back', async ({ crew }) => {
+  const { host, guest } = await crew.pair(); await host.calmSea();
+  await host.putAway(true); await expect(guest.$('#s-wait')).toBeVisible({ timeout: 4000 }); await expect(guest.$('#wait-title')).toContainText('partner');
+  await host.putAway(false); await expect(guest.$('#s-wait')).toBeHidden();
+  await guest.putAway(true); await expect(host.$('#s-wait')).toBeVisible({ timeout: 4000 });
+  const t = await host.sim(ls => ls.state.time); await host.page.waitForTimeout(500); expect(await host.sim(ls => ls.state.time)).toBe(t);
+  await guest.putAway(false); await expect(host.$('#s-wait')).toBeHidden(); await host.until((ls, was) => ls.state.time > was, t); await expect(guest.$('#s-wait')).toBeHidden();
+});
+
+test('a guest whose phone died is aboard again within seconds', async ({ crew }) => {
+  const { host, guest, code } = await crew.pair(); await host.calmSea();
+  const back = await crew.restarted(guest); await back.tap('#btn-join'); await back.$('#join-code').fill(code); await back.tap('#btn-join-go');
+  await expect(back.$('#s-howto')).toBeVisible({ timeout: 5000 }); await back.readHowto(); await expect(host.$('#s-wait')).toBeHidden();
+  const t = await host.sim(ls => ls.state.time); await host.until((ls, was) => ls.state.time > was + .5, t);
+});

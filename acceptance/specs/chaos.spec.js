@@ -73,12 +73,13 @@ test('fifteen seconds of mashing everything, on both phones', async ({ crew }) =
   await expect(guest.$('#hud-level')).toHaveText(await host.$('#hud-level').textContent());
 });
 
-test('a guest whose link freezes lets go of the helm', async ({ crew }) => {
+test('a guest whose link freezes lets go of the helm, and then the sea waits for them', async ({ crew }) => {
   const { host, guest } = await crew.pair(); await host.calmSea();
   await guest.tap('.st[data-st="3"]'); await host.until(ls => ls.state.crew[1].station === 3); await host.tap('.st[data-st="1"]'); await host.until(ls => ls.state.crew[0].station === 1); await guest.tap('.st[data-st="0"]'); await host.until(ls => ls.state.crew[1].station === 0 && !(ls.state.crew[1].travel > 0));
   await guest.push(1, 0, async () => {
     await host.until(ls => ls.state.ship.vx > 100); await guest.link({ frozen: true });
-    await host.until(ls => Math.hypot(ls.state.ship.vx, ls.state.ship.vy) < 40, null, 5000);
+    const v = await host.sim(ls => ls.state.ship.vx); await host.until((ls, v) => ls.state.ship.vx < v * .8, v, 5000);
+    await expect(host.$('#s-wait')).toBeVisible(); const x = await host.sim(ls => ls.state.ship.x); await host.page.waitForTimeout(500); expect(await host.sim(ls => ls.state.ship.x)).toBe(x);
   });
 });
 
