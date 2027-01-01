@@ -1,14 +1,17 @@
 /* Is every sea whole? Part of `npm run lint`: a name that leads nowhere, a line nobody wrote, a firefly nobody can reach. */
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { ACTIONS } from '../ship/content/actions.js';
 import { CAST } from '../ship/content/cast.js';
 import { CAVES } from '../ship/content/caves.js';
 import { composeWorld } from '../ship/content/compose.js';
+import { GEMS, GEM_CH, GEM_KINDS, stationKind } from '../ship/content/gems.js';
 import { JOURNEY } from '../ship/content/journey.js';
 import { SCENES, SCRIPT } from '../ship/content/script.js';
 import { BOSS_DEF, STATIC_CH, WAVES } from '../ship/content/shadows.js';
+import { STATIONS } from '../ship/content/tuning.js';
 
-const LEGEND = new Set(['#.SNfgcLBuvtxyzUVTXYZojOJMEA<>^_Fhd', ...Object.keys(STATIC_CH), ...Object.keys(WAVES)].join('')), MODES = ['phrygian', 'phrygDom', 'aeolian', 'dorian', 'harmMinor'];
+const LEGEND = new Set(['#.SNfgcLBuvtxyzUVTXYZojOJ<>^_Fhd', ...Object.keys(GEM_CH), ...Object.keys(STATIC_CH), ...Object.keys(WAVES)].join('')), MODES = ['phrygian', 'phrygDom', 'aeolian', 'dorian', 'harmMinor'];
 const PAINTS = ['sky', 'bark', 'lit', 'rim', 'moss', 'haze', 'canopy', 'fg', 'shaft', 'mote', 'dark', 'water'], MOMENTS = ['start', 'guardian', 'won', 'flee', 'heart', 'theft', 'victory'];
 const DOORS = 'uvtxyzoj', THINGS = { f: 'firefly', g: 'heart firefly', F: 'caged firefly', N: 'nest', B: 'guardian', c: 'crystal' };
 
@@ -38,6 +41,10 @@ export function wrongWithSea(sea, script = SCRIPT, scenes = SCENES) {
   const wrong = [], need = (ok, text) => { if (!ok) wrong.push(text); };
   need(/^[a-z]+(-[a-z]+)*$/.test(sea.id), `its id is '${sea.id}', not small-words-and-dashes`);
   for (const k of ['name', 'act', 'hint']) need(sea[k], `it has no ${k}`);
+  const { stations = [0, 1, 2, 3], gemKinds = GEM_KINDS, actions = {} } = sea;
+  need(stations.length > 1 && new Set(stations).size === stations.length && stations.every(s => STATIONS[s]), 'it needs two or more stations, each one the ship has');
+  for (const k of gemKinds) need(Object.hasOwn(GEMS, k) && !GEMS[k].combo, `no gem is called '${k}'`);
+  for (const [at, id] of Object.entries(actions)) { need(stations.some(s => stationKind(s) === at), `it gives an action to '${at}', which it does not have`); need(Object.hasOwn(ACTIONS, id) && ACTIONS[id].every, `no action a sea can give is called '${id}'`); }
   need(Object.hasOwn(BOSS_DEF, sea.guardian), `no guardian is called '${sea.guardian}'`);
   for (const p of PAINTS) need(sea.palette[p], `its palette has no ${p}`);
   need(MODES.includes(sea.tune.mode), `no tune is in '${sea.tune.mode}'`); for (const k of ['root', 'bpm', 'prog', 'riff', 'A', 'B']) need(sea.tune[k], `its tune has no ${k}`);

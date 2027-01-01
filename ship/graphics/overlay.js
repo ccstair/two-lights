@@ -4,26 +4,26 @@ import { $ } from '../../engine/dom.js';
 import { TAU, clamp } from '../../engine/math.js';
 import { ctx, screen, shipScreen } from '../../engine/screen.js';
 import { STICK_R, steering, stickKnob, touch } from '../../engine/stick.js';
-import { GEMS } from '../content/gems.js';
+import { actionAt, actionRest } from '../content/actions.js';
 import { nextSea, seaDef } from '../content/journey.js';
 import { BOSS_DEF } from '../content/shadows.js';
-import { FIREFLY, SHIELD_R, STATION, dashCooldown } from '../content/tuning.js';
+import { FIREFLY, SHIELD_R, STATION } from '../content/tuning.js';
 import { fmtT } from '../rules/log.js';
 import { BRASS, SERIF, plaque, rule } from './brushes.js';
 import { burner } from './ship.js';
 
 export const titles = { guardian: null, phase: null };   // the title cards: { t, variant, p }, when it came up, for whom, and which phase
 
-// the Dash button: only at a helm whose gem can dash; it drains and refills with the cooldown
+// the button for this station's action, if it has one; it drains and refills with the cooldown
 let dashBtnKey = '';
 
-export function dashButton(show, s, hg) {
+export function actionButton(A, rest) {
   const b = $('btn-dash'); if (!b) return;
-  const frac = show ? (s.dashCool <= 0 ? 1 : clamp(1 - s.dashCool / dashCooldown(hg), 0, 1)) : 0, key = show ? hg.k + ':' + Math.round(frac * 40) : '';
+  const frac = A ? (rest <= 0 ? 1 : clamp(1 - rest / A.every, 0, 1)) : 0, key = A ? A.id + A.col + ':' + Math.round(frac * 40) : '';
   if (key === dashBtnKey) return; dashBtnKey = key;
-  b.hidden = !show; if (!show) return;
-  b.style.setProperty('--g', GEMS[hg.k].col); b.style.setProperty('--f', (frac * 100).toFixed(1) + '%'); b.classList.toggle('ready', frac >= 1);
-  b.firstElementChild.textContent = hg.k === 'phoenix' ? 'Blaze' : 'Dash';
+  b.hidden = !A; if (!A) return;
+  b.style.setProperty('--g', A.col); b.style.setProperty('--f', (frac * 100).toFixed(1) + '%'); b.classList.toggle('ready', frac >= 1);
+  b.firstElementChild.textContent = A.word;
 }
 
 export function drawVignette() {
@@ -119,7 +119,7 @@ export function drawTally({ v, P }) {
 export function drawStick({ v, s, t }) {
   {
     const col = device.me ? '95,227,217' : '255,179,71', me = v.crew[device.me], station = me ? me.station : -1, inp = steering.push;
-    const hg = v.gems && v.gems[STATION.HELM], dasher = station === STATION.HELM && hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix');
+    const A = station >= 0 ? actionAt(v.lv, v.gems, station) : null, rest = A ? actionRest(s, station) : 0;
     if (touch.active && steering.mode === 'stick') {
       ctx.strokeStyle = `rgba(${col},.28)`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(touch.ax, touch.ay, STICK_R, 0, TAU); ctx.stroke();
       ctx.fillStyle = `rgba(${col},.1)`; ctx.fill();
@@ -135,13 +135,13 @@ export function drawStick({ v, s, t }) {
       ctx.save(); ctx.translate(shipScreen.x, shipScreen.y); ctx.rotate(a); ctx.strokeStyle = `rgba(${col},.75)`; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(R0, -7); ctx.lineTo(R1, 0); ctx.lineTo(R0, 7); ctx.stroke(); ctx.restore();
     }
-    if (dasher) {
-      // the dash: a thin ring round the ship that fills as it comes back
-      const G = GEMS[hg.k], ready = s.dashCool <= 0, frac = ready ? 1 : clamp(1 - s.dashCool / dashCooldown(hg), 0, 1), R = 50 * screen.scale;
-      if (ready) burner.prime = m > .5 ? .5 : .2;
-      ctx.strokeStyle = `rgba(${G.rgb},${ready ? .5 + .2 * Math.sin(t * 5) : .22})`; ctx.lineWidth = ready ? 2 : 1.5; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.arc(shipScreen.x, shipScreen.y, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-      if (!ready) { ctx.strokeStyle = `rgba(${G.rgb},.9)`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(shipScreen.x, shipScreen.y, R, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke(); }
+    if (A) {
+      // the action: a thin ring round the ship that fills as it comes back
+      const ready = rest <= 0, frac = ready ? 1 : clamp(1 - rest / A.every, 0, 1), R = 50 * screen.scale;
+      if (ready && station === STATION.HELM) burner.prime = m > .5 ? .5 : .2;
+      ctx.strokeStyle = `rgba(${A.rgb},${ready ? .5 + .2 * Math.sin(t * 5) : .22})`; ctx.lineWidth = ready ? 2 : 1.5; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.arc(shipScreen.x, shipScreen.y, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      if (!ready) { ctx.strokeStyle = `rgba(${A.rgb},.9)`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(shipScreen.x, shipScreen.y, R, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke(); }
     }
-    dashButton(dasher, s, hg);
+    actionButton(A, rest);
   }
 }

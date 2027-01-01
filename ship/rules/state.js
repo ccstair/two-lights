@@ -1,10 +1,16 @@
 /* The state of a sea at its start, or where a save left it. */
 import { TAU, rnd } from '../../engine/math.js';
 import { ETYPES } from '../content/shadows.js';
-import { DOOR_GROUPS, FIREFLY, LAYOUT, LIGHT_MAX, STATION } from '../content/tuning.js';
+import { DOOR_GROUPS, FIREFLY, LAYOUT, LIGHT_MAX } from '../content/tuning.js';
 import { spawnEnemy } from './combat.js';
 import { parseLevel } from './sea.js';
 import { cueStory } from './story.js';
+
+// where the crew stood in the last sea, if this one has those stations; else the first free ones it has
+function startingCrew(lv, was = []) {
+  const kept = [0, 1].map(i => was && was[i] && (was[i].station < 0 || lv.stations.includes(was[i].station)) ? was[i].station : null);
+  return kept.map((s, i) => { if (s === null) s = kept[i] = lv.stations.find(z => !kept.includes(z)); return { station: s, travel: 0 }; });
+}
 
 export function newState(sea, keepCrew, keep) {
   const lv = parseLevel(sea);
@@ -14,7 +20,7 @@ export function newState(sea, keepCrew, keep) {
     ship: { x: lv.start.x, y: lv.start.y, vx: 0, vy: 0, a: -Math.PI / 2, shieldA: -Math.PI / 2, lan: [{ a: -Math.PI / 2, cool: 0 }, { a: Math.PI / 2, cool: 0 }], light: LIGHT_MAX, inv: 2, regen: 0, mass: 0, dash: 0, dashCool: 0, chaffT: 0, slimeT: 0 },
     gems: keep.gems ? keep.gems.map(g => g ? { k: g.k, tier: g.tier, mix: g.mix ? Object.assign({}, g.mix) : undefined } : null) : [null, null, null, null], hold: keep.hold ? keep.hold.slice() : [],
     drops: [], chunks: [], slime: [], webs: [], torches: [], gemTaken: lv.gems.map(() => false),
-    crew: keepCrew || [{ station: STATION.HELM, travel: 0 }, { station: STATION.FRONT_LIGHT, travel: 0 }],
+    crew: startingCrew(lv, keepCrew),
     bullets: [], blobs: [], enemies: [], queue: [],
     ff: lv.fireflies.map((f, i) => ({ id: i, x: f.x, y: f.y, status: FIREFLY.LOOSE, ph: Math.random() * TAU, by: -1, heart: !!f.heart })).concat(lv.cages.map((c, i) => ({ id: 100 + i, x: c.x, y: c.y, status: FIREFLY.CAGED, ph: Math.random() * TAU, by: -1, cage: i }))),
     cages: lv.cages.map(() => ({ hp: 6, open: false })), moss: lv.moss.map(() => 0), spores: lv.spores.map(() => false),

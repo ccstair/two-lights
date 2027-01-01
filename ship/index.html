@@ -124,7 +124,7 @@
   /* Dash: a round brass button on the side the steering thumb is not. Its rim drains and refills with the cooldown */
   #btn-dash { position: absolute; right: 14px; bottom: 16px; width: 76px; height: 76px; border-radius: 50%; border: 0; padding: 0; z-index: 5; touch-action: none; -webkit-tap-highlight-color: transparent; cursor: pointer;
     background: conic-gradient(var(--g, #ffb347) var(--f, 100%), rgba(255,255,255,.12) 0); opacity: .55; transition: opacity .15s, transform .08s; }
-  #btn-dash[hidden] { display: none; }
+  #btn-dash[hidden], .st[hidden], #s-refit .rrow[hidden] { display: none; }
   #btn-dash.left { right: auto; left: 14px; }
   #btn-dash.ready { opacity: .95; box-shadow: 0 0 22px color-mix(in srgb, var(--g, #ffb347) 55%, transparent); }
   #btn-dash:active { transform: scale(.93); }
@@ -342,6 +342,7 @@
 <link rel="modulepreload" href="app/test-hook.js">
 <link rel="modulepreload" href="app/tv.js">
 <link rel="modulepreload" href="app/waiting.js">
+<link rel="modulepreload" href="content/actions.js">
 <link rel="modulepreload" href="content/cast.js">
 <link rel="modulepreload" href="content/caves.js">
 <link rel="modulepreload" href="content/compose.js">
@@ -388,8 +389,10 @@
 <link rel="modulepreload" href="graphics/ship.js">
 <link rel="modulepreload" href="graphics/terrain.js">
 <link rel="modulepreload" href="main.js">
+<link rel="modulepreload" href="rules/actions.js">
 <link rel="modulepreload" href="rules/combat.js">
 <link rel="modulepreload" href="rules/copilot.js">
+<link rel="modulepreload" href="rules/gems.js">
 <link rel="modulepreload" href="rules/guardians.js">
 <link rel="modulepreload" href="rules/log.js">
 <link rel="modulepreload" href="rules/minds.js">

@@ -14,6 +14,11 @@ test('a name that leads nowhere is found', () => {
   assert.match(broken({ story: { ...shallows.story, wno: [] } }), /wno/); assert.match(broken({ lines: { x: ['parrot', 'Hello.'] } }), /parrot/);
 });
 
+test('a gem, a station or an action that does not exist is found', () => {
+  assert.match(broken({ gemKinds: ['salt'] }), /salt/); assert.match(broken({ gemKinds: ['comet'] }), /comet/); assert.match(broken({ stations: [0] }), /two or more/); assert.match(broken({ stations: [0, 7] }), /two or more/);
+  assert.match(broken({ actions: { shield: 'sneeze' } }), /sneeze/); assert.match(broken({ stations: [0, 1], actions: { shield: 'dash' } }), /does not have/);
+});
+
 test('a firefly behind rock, a door with no beacon and a sea with no nest are found', () => {
   assert.deepEqual(wrongWithMap(['#######', '#NB.fS#', '#######']), []);
   assert.match(wrongWithMap(['#######', '#NBS#f#', '#######']).join(), /no way to the firefly at 5,1/);

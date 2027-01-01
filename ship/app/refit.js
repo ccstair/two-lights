@@ -16,7 +16,7 @@ export function renderRefit(v) {
   if ($('s-refit').hidden || !v) return;
   const chip = (k, cls) => { const el = document.createElement('span'); el.className = 'chip' + (cls || ''); el.style.setProperty('--g', GEMS[k].col); el.innerHTML = `<i></i>${GEMS[k].name}`; return el; };
   document.querySelectorAll('#s-refit .rrow').forEach(row => {
-    const sI = +row.dataset.s, g = v.gems && v.gems[sI], box = row.querySelector('.rchips'), what = row.querySelector('.rname small');
+    const sI = +row.dataset.s; row.hidden = !v.lv.stations.includes(sI); const g = v.gems && v.gems[sI], box = row.querySelector('.rchips'), what = row.querySelector('.rname small');
     box.innerHTML = ''; row.classList.toggle('fit', !!session.refitArmed);
     what.textContent = g ? (g.mix ? `${GEMS[g.k].name}${g.tier > 2 ? ' II' : ''}` : `${GEMS[g.k].name} ${['', 'I', 'II', 'III'][g.tier]}`) : '';
     if (!g) { const e = document.createElement('span'); e.className = 'empty'; e.textContent = 'nothing fitted'; box.appendChild(e); }

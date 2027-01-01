@@ -119,7 +119,7 @@ export const copilot = {
     this.think -= dt;
     if (this.think <= 0) {
       this.think = combat ? 1.4 : 2.2;
-      const free = s => human.station !== s;
+      const free = s => human.station !== s && lv.stations.includes(s);
       const lightFor = (x, y) => Math.abs(adiff(Math.atan2(y - ship.y, x - ship.x), ship.a)) < LANTERN_ARC / 2 ? STATION.FRONT_LIGHT : STATION.BACK_LIGHT;
       let want = -1;
       if (this.idleT > 2.5 && free(STATION.HELM)) want = STATION.HELM;   // nothing to shoot from here: get the ship moving instead

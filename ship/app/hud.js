@@ -39,7 +39,7 @@ export function updateHud(v) {
   [...pips.children].forEach((p, i) => p.classList.toggle('on', i < v.ship.light));
   document.querySelectorAll('.st').forEach(b => {
     const station = +b.dataset.st; const mine = v.crew[device.me] && v.crew[device.me].station === station, partner = v.crew[1 - device.me] && v.crew[1 - device.me].station === station;
-    b.classList.toggle('mine', mine); b.classList.toggle('partner', partner); b.classList.toggle('travel', mine && v.crew[device.me].travel > 0);
+    b.hidden = !v.lv.stations.includes(station); b.classList.toggle('mine', mine); b.classList.toggle('partner', partner); b.classList.toggle('travel', mine && v.crew[device.me].travel > 0);
     b.classList.toggle('fit', !!session.armed);
     const gm = v.gems && v.gems[station], dot = b.querySelector('.gemdot');
     if (dot) { dot.classList.toggle('on', !!gm); if (gm) { dot.style.setProperty('--g', GEMS[gm.k].col); dot.dataset.t = gm.mix ? GEMS[gm.k].name + (gm.tier > 2 ? ' II' : '') : gm.tier > 1 ? '×' + gm.tier : ''; } }

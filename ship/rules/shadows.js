@@ -1,9 +1,9 @@
 /* Every shadow's step: what ails it, what it wants, where it moves, what it touches. And when new ones come. */
 import { adiff, dist, lerp, rnd } from '../../engine/math.js';
-import { GEM_KINDS } from '../content/gems.js';
 import { ETYPES, STATIC, WAVES, kindOf } from '../content/shadows.js';
-import { CUR_SPEED, FIREFLY, INVUL, SHIELD_R, SHIP_MAX, SHIP_R, WAVE_R } from '../content/tuning.js';
+import { CUR_SPEED, FIREFLY, INVUL, SHIELD_R, SHIP_R, WAVE_R } from '../content/tuning.js';
 import { burst, damageEnemy, hurtShip, igniteNear, lureFor, pickSpawnPoint, riseBoss, spawnEnemy, spawnRing } from './combat.js';
+import { SHIELDS } from './gems.js';
 import { guardianFindsAWay } from './guardians.js';
 import { finishSea } from './log.js';
 import { drawnToLight, mindOf } from './minds.js';
@@ -31,9 +31,9 @@ function shadowFalls(st, e, i) {
       if (ending) { st.phase = ending.phase; st.completeT = ending.lasts; finishSea(st); st.enemies.forEach(z => { if (z !== e) z.hp = 0; }); st.blobs.length = 0; cueStory(st, ending.phase); }
       else cueStory(st, 'won');
     }
-    const ks = GEM_KINDS;
-    if (e.type === 'boss') for (let k = 0; k < 1; k++) st.drops.push({ id: st.nextId++, x: e.x + rnd(-40, 40), y: e.y + rnd(-40, 40), k: ks[Math.floor(Math.random() * 3)], t: 0 });
-    else if (e.type === 'spitter' && Math.random() < .08) st.drops.push({ id: st.nextId++, x: e.x, y: e.y, k: ks[Math.floor(Math.random() * 3)], t: 0 });
+    const ks = st.lv.gemKinds;
+    if (e.type === 'boss') for (let k = 0; k < 1; k++) st.drops.push({ id: st.nextId++, x: e.x + rnd(-40, 40), y: e.y + rnd(-40, 40), k: ks[Math.floor(Math.random() * ks.length)], t: 0 });
+    else if (e.type === 'spitter' && Math.random() < .08) st.drops.push({ id: st.nextId++, x: e.x, y: e.y, k: ks[Math.floor(Math.random() * ks.length)], t: 0 });
     st.enemies.splice(i, 1); return true;
   }
   return false;
@@ -49,7 +49,8 @@ function shadowAilments(st, e, { dt }) {
   if (e.mode !== 'hide' && e.type !== 'boss') for (const sl of st.slime) { const f = sl.life / sl.life0; if (dist(sl.x, sl.y, e.x, e.y) < sl.r * (.5 + .5 * f) + e.r * .5) { e.hp -= sl.dps * (sl.lit || sl.hot ? 1 : f) * dt; e.slow = Math.max(e.slow, .2); if (sl.lit || sl.hot) e.burn = Math.max(e.burn, 1); break; } }
 }
 
-function shadowDigested(st, e, { dt, ship, shieldGem, shieldTier }) {
+function shadowDigested(st, e, near) {
+  const { dt, ship, shieldTier } = near;
   if (e.swallowed > 0) {
     // being digested by the flytrap
     e.swallowed += dt / (.6 - .12 * (shieldTier - 1)); e.stun = .2;
@@ -57,12 +58,7 @@ function shadowDigested(st, e, { dt, ship, shieldGem, shieldTier }) {
     e.x = lerp(e.x, px, Math.min(1, dt * 6)); e.y = lerp(e.y, py, Math.min(1, dt * 6)); e.vx = e.vy = 0;
     if (e.swallowed >= 1) {
       e.hp = 0; ship.mass = Math.min(1, ship.mass + .14); st.events.push({ e: 'eat', x: e.x, y: e.y });
-      if (shieldGem === 'gut') {
-        let target = null, bestDist = 1e9; st.enemies.forEach(o => { if (o === e || o.mode === 'hide' || o.hp <= 0 || o.swallowed > 0) return; const dd = dist(o.x, o.y, ship.x, ship.y); if (dd < bestDist) { bestDist = dd; target = o; } });
-        const ta = target ? Math.atan2(target.y - e.y, target.x - e.x) : an;
-        st.blobs.push({ id: st.nextId++, x: ship.x + Math.cos(an) * (SHIELD_R + 14), y: ship.y + Math.sin(an) * (SHIELD_R + 14), vx: Math.cos(ta) * 320, vy: Math.sin(ta) * 320, life: 3, ref: shieldTier, hot: true });
-        st.events.push({ e: 'spitfire', x: e.x, y: e.y });
-      }
+      const S = SHIELDS[near.shieldGem]; if (S && S.digested) S.digested(st, e, an, near);
     }
     return true;
   }
@@ -82,7 +78,8 @@ function shadowHitsRock(st, e) {
   if (h) { const dot = e.vx * h.nx + e.vy * h.ny; if (dot < 0) { e.vx -= dot * h.nx; e.vy -= dot * h.ny; } e.vx += -h.ny * 20; e.vy += h.nx * 20; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; if (e.mode === 'charge') { if (ETYPES[e.type].shell) { e.mode = 'stunned'; e.modeT = 1.4; } else if (kindOf(e).shell) { if (dot < -300) { e.mode = 'stunned'; e.modeT = 2; e.crack = 3; e.chargesAgain = false; st.shake = Math.max(st.shake, .5); st.events.push({ e: 'crack', x: e.x, y: e.y }); } else if (dot < -120) { e.mode = ''; e.cool = 1; e.chargesAgain = false; } } else if (e.type === 'boss') { e.mode = 'stun'; e.modeT = 1.2; } st.events.push({ e: 'bump' }); } }
 }
 
-function shadowTouchesShip(st, e, { ship, followers, shieldGem, shieldTier, arc, shipSpeed, eatable }) {
+function shadowTouchesShip(st, e, near) {
+  const { ship, followers, arc, eatable } = near;
   // contact with the ship
   const distance = dist(e.x, e.y, ship.x, ship.y) || 1;
   if (distance < SHIP_R + e.r && !e.heart && !e.lurk) {
@@ -95,8 +92,7 @@ function shadowTouchesShip(st, e, { ship, followers, shieldGem, shieldTier, arc,
       e.x = ship.x + ax * (SHIELD_R + e.r + 4); e.y = ship.y + ay * (SHIELD_R + e.r + 4);
       e.vx = ax * 260; e.vy = ay * 260; e.stun = .7;
       if (e.type !== 'boss') e.hp -= .5;
-      if (shieldGem === 'metal' || shieldGem === 'forge') { const ram = .6 + .5 * shieldTier + shipSpeed / SHIP_MAX * (1 + .6 * shieldTier); damageEnemy(st, e, e.type === 'boss' ? ram * .4 : ram, ship.x + ax * SHIELD_R, ship.y + ay * SHIELD_R); e.vx = ax * 360; e.vy = ay * 360; st.events.push({ e: 'spike', x: ship.x + ax * SHIELD_R, y: ship.y + ay * SHIELD_R }); if (shieldGem === 'forge') { burst(st, e.x, e.y, 55 + 25 * shieldTier, .8 + .4 * shieldTier, e); e.burn = Math.max(e.burn, 1.5 + .5 * shieldTier); } }
-      else if (shieldGem === 'ember') { damageEnemy(st, e, .4 * shieldTier, e.x, e.y); e.burn = Math.max(e.burn, 1.2 + .6 * shieldTier); }
+      const S = SHIELDS[near.shieldGem]; if (S && S.meets) S.meets(st, e, { ax, ay }, near);
       if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return';
       st.events.push({ e: 'block', x: ship.x + ax * SHIELD_R, y: ship.y + ay * SHIELD_R });
     } else if (e.type === 'magpie') {

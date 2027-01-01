@@ -52,7 +52,8 @@ Everything is a native ES module, so there is still no build step. The page list
 | a number: speed, size, time | `ship/content/tuning.js` |
 | a sea: its map, colours, tune, words, guardian | its folder in `ship/content/seas/`; which seas are out, `ship/content/journey.js` |
 | a cave | `ship/content/caves.js`, as ASCII art; `composeWorld()` in `ship/content/compose.js` builds the sea round them |
-| what gems and combos do | `ship/content/gems.js`, `fitGem()`, `helmProfile()` |
+| what gems and combos do | numbers, `ship/content/gems.js`; the rest, `ship/rules/gems.js`; fitting, `fitGem()` |
+| what a tap asks for | `ship/content/actions.js`, `ship/rules/actions.js` |
 | how a shadow behaves | `ship/rules/minds.js`; a guardian, `ship/rules/guardians.js` and `BOSS_DEF` |
 | how a shadow looks | `ship/graphics/shadows.js` |
 | what a guest is told | `ship/rules/snapshot.js`: `snapshot()`, `guestView()`, `hostView()` |
@@ -73,6 +74,14 @@ Most of `ship/app/` works the page, the link or the sound, and only a browser ca
 | `ship/app/save-data.js` | what a save holds, whether it can be played, how it reads in a list | `persistSave()`, `loadSave()`, the TV's lobby |
 
 A message goes to `onMessage()`. A device that runs the sea looks a request up in `COMMANDS`, or in `TV_COMMANDS` when it is a TV; a guest or a controller looks up what it is told in `NEWS`. A new request is one line in a table.
+
+### A new gem or combo
+
+An entry in `ship/content/gems.js` with what it does at each station. If no gem does it yet, an entry in `HELMS`, `LIGHTS` or `SHIELDS` in `ship/rules/gems.js`. Its shot is a line in `SHOTS` in `ship/graphics/ship.js`; without one it is a plain streak. A sea drops the gems in its `gemKinds`, or the usual three.
+
+### A new action
+
+Its name and rest in `ACTIONS` (`ship/content/actions.js`), what it does in `ACTS` (`ship/rules/actions.js`). Then a gem gives it with `action`, or a sea gives it to a station with `actions: { shield: 'brace' }` in its `sea.js`. The button, the ring and the second finger follow by themselves. A sea can also leave stations out, with `stations`.
 
 ### A new kind of shadow
 

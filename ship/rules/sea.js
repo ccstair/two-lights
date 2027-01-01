@@ -1,6 +1,6 @@
 /* A map turned into a sea: walls, currents, and what can see what. */
 import { clamp, dist, lerp } from '../../engine/math.js';
-import { GEM_CH } from '../content/gems.js';
+import { GEM_CH, GEM_KINDS } from '../content/gems.js';
 import { seaDef } from '../content/journey.js';
 import { STATIC_CH, WAVES } from '../content/shadows.js';
 import { CELL, CUR_DIRS, DOOR_CH } from '../content/tuning.js';
@@ -9,7 +9,7 @@ export function parseLevel(sea) {
   const def = seaDef(sea);
   const grid = def.map.map(r => [...r]);
   const rows = grid.length, cols = grid[0].length;
-  const lv = { sea, name: def.name, hint: def.hint, act: def.act || '', bossKind: def.guardian, dim: !!def.dim, cageGuards: def.cageGuards || 3, grid, rows, cols, W: cols * CELL, H: rows * CELL,
+  const lv = { sea, name: def.name, hint: def.hint, act: def.act || '', bossKind: def.guardian, dim: !!def.dim, gemKinds: def.gemKinds || GEM_KINDS, stations: def.stations || [0, 1, 2, 3], actions: def.actions || {}, cageGuards: def.cageGuards || 3, grid, rows, cols, W: cols * CELL, H: rows * CELL,
     start: null, nest: [], fireflies: [], checkpoints: [], waves: [], lurkers: [], beacons: [], doors: [], gems: [], boss: null, open: [], cages: [], moss: [], statics: [], spores: [], cur: new Map(), curCells: [] };
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const ch = grid[r][c], x = (c + .5) * CELL, y = (r + .5) * CELL;
@@ -29,8 +29,7 @@ export function parseLevel(sea) {
       case 'h': lv.moss.push({ x, y }); break;
       case 'd': lv.spores.push({ x, y }); break;
       case 'B': lv.boss = { x, y }; break;
-      case 'M': case 'E': case 'A': lv.gems.push({ x, y, k: GEM_CH[ch] }); break;
-      default: if (WAVES[ch]) lv.waves.push({ x, y, type: ch }); else if (STATIC_CH[ch]) lv.statics.push({ x, y, type: STATIC_CH[ch], husky: ch === 'K' });
+      default: if (GEM_CH[ch]) lv.gems.push({ x, y, k: GEM_CH[ch] }); else if (WAVES[ch]) lv.waves.push({ x, y, type: ch }); else if (STATIC_CH[ch]) lv.statics.push({ x, y, type: STATIC_CH[ch], husky: ch === 'K' });
     }
   }
   const xs = lv.nest.map(n => n.c), ys = lv.nest.map(n => n.r);
