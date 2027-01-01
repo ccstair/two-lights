@@ -1,7 +1,7 @@
 /* Snapshots cut down for the trip: the other device ends up with the whole of them, whatever was lost. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWhole, snapshotCutter } from '../../ship/app/parts.js';
+import { makeWhole, missedAPart, snapshotCutter } from '../../ship/app/parts.js';
 import { newState } from '../../ship/rules/state.js';
 import { snapshot } from '../../ship/rules/snapshot.js';
 import { step } from '../../ship/rules/step.js';
@@ -40,4 +40,9 @@ test('the same sea again is never mixed with the one before, and nothing is draw
   for (let i = 0; i < 3; i++) cutter.cut(snap, again);   // lost
   const d = cutter.cut({ ...snap, hd: ['mire'] }, again); assert.equal(makeWhole(got, d), null); assert.equal(makeWhole(null, d), null);
   cutter.wholeNext(); assert.deepEqual(makeWhole(got, cutter.cut({ ...snap, hd: ['mire'] }, again)).hd, ['mire']);
+});
+
+test('a guest asks for everything once it may have missed all three tellings of a change, and not for one lost snapshot', () => {
+  assert.equal(missedAPart(10, 11), false); assert.equal(missedAPart(10, 13), false); assert.equal(missedAPart(10, 14), true); assert.equal(missedAPart(10, 30), true);
+  assert.equal(missedAPart(0, 30), false, 'the first of all'); assert.equal(missedAPart(900, 2), false, 'another host');
 });

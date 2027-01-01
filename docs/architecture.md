@@ -76,6 +76,7 @@ Most of `ship/app/` works the page, the link or the sound, and only a browser ca
 | `ship/app/push.js` | whether a push is safe, still held, or due to be sent | `frame()`, `onMessage()` |
 | `ship/app/ahead.js` | where the guest's own ship, light or shield will be | `followSea()` |
 | `engine/seats.js` | which place a phone that calls gets | `net.seat()` |
+| `ship/app/playout.js` | which moment of the host's time the guest's picture shows | `followSea()` |
 | `ship/app/parts.js` | which parts of a snapshot are sent, and how the others make it whole | `sendSnapshot()`, `NEWS` |
 | `ship/app/waiting.js` | why the sea is held, and what the card says | `frame()`, `tvSync()`, `setPartnerPaused()` |
 | `ship/app/save-data.js` | what a save holds, whether it can be played, how it reads in a list | `persistSave()`, `loadSave()`, the TV's lobby |
@@ -149,7 +150,7 @@ sequenceDiagram
     S->>S: ease ship speed toward the push
   end
   H->>G: snapshot, every 50 ms (100 ms from a TV)
-  Note over G: guestView() blends two snapshots, 80 ms behind
+  Note over G: guestView() blends two snapshots, a little behind
   G->>T: render() draws the ship
 ```
 
@@ -174,7 +175,9 @@ A link has two lanes, and [decision 1](decisions/0001-two-lanes.md) says why.
 | a lost packet | is sent again, and the rest waits | is gone; the next one is newer |
 | so what goes in it | arrives once, in order | must be said again if it matters: a changed push and a changed part of a snapshot are sent three times |
 
-A snapshot carries only the parts that changed, and all of them every tenth time. An event is not part of one: no later event makes up for it.
+A snapshot carries only the parts that changed, and all of them every tenth time. An event is not part of one: no later event makes up for it. A guest that missed more than three in a row may have missed a change for good, so it asks for everything (`missedAPart()`).
+
+Snapshots leave evenly and come unevenly. Each says when it left, and `playoutClock()` takes the guest's picture through the host's time at an even pace. How far behind is up to the link: as little as would have been enough for 19 of the last 20 snapshots.
 
 ## 5. Part: dropping out and coming back
 

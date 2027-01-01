@@ -18,9 +18,9 @@ function together(station, seconds, thumb, { start, each } = {}) {
     st.cues.length = st.scene.length = st.queue.length = 0; if (each) each(st, now); step(st, [still, held], 1 / 60); st.events.length = 0;
     truth.push({ t: now, x: st.ship.x, y: st.ship.y, a: st.ship.a, shieldA: st.ship.shieldA, lan: st.ship.lan.map(l => l.a) });
     if (f % 3 === 0) toGuest.push({ due: now + WAY, s: { ...JSON.parse(JSON.stringify(snapshot(st, 0, 0))), ak: [held.n, now - held.at] } });
-    while (toGuest.length && toGuest[0].due <= now) { const { s } = toGuest.shift(); remote.snaps.push({ t: now, s }); if (remote.snaps.length > 6) remote.snaps.shift(); hand.heard(s.ak, now); }
+    while (toGuest.length && toGuest[0].due <= now) { const { s } = toGuest.shift(); remote.snaps.push({ t: now, at: now, s }); if (remote.snaps.length > 6) remote.snaps.shift(); hand.heard(s.ak, now); }
     const push = thumb(now); if (f % 2 === 0) { toHost.push({ due: now + WAY, push: { ...push, n: ++n } }); hand.said(n, now); }
-    const told = guestView(remote, now); if (!told) continue; const view = hand.look(guestView(remote, now), remote, { station, push, now, dt: 1 / 60 }); seen.push({ t: now, told: told.ship, ship: view.ship, view, st });
+    const told = guestView(remote, now - 80); if (!told) continue; const view = hand.look(guestView(remote, now - 80), remote, { station, push, now, dt: 1 / 60 }); seen.push({ t: now, told: told.ship, ship: view.ship, view, st });
   }
   return seen.filter(s => s.t > 600).map(s => ({ ...s, host: truth.find(h => h.t >= s.t + WAY) })).filter(s => s.host);
 }

@@ -32,6 +32,9 @@ export function snapshotCutter() {
   };
 }
 
+// for the others: between the snapshot numbered `last` and number n, so many were lost that a change may have been in all of them. Ask for everything, and do not wait for the next whole one
+export const missedAPart = (last, n) => last > 0 && n - last > TIMES;
+
 // for the others: what has just come, on top of the last whole snapshot they made. Null when that is of another lap, or there is none: a whole one is on its way
 export function makeWhole(last, d) {
   if (!d.all && (!last || last.lap !== d.lap)) return null;

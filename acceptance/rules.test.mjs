@@ -49,7 +49,7 @@ for (let idx = 0; idx < JOURNEY.length; idx++) test(`sea ${idx + 1} survives car
 
 test('a guest draws the same sea as the host', () => {
   Math.random = dice(SEED); const st = newState('undertow'); for (let f = 0; f < 600; f++) { sceneSkip(st); step(st, [{ x: 1, y: .2, h: 1, d: 0 }, { x: 0, y: -1, h: 1, d: 0 }], 1 / 60); }
-  const wire = JSON.parse(JSON.stringify(snapshot(st, 0, 0))), host = hostView(st), guest = guestView({ lv: parseLevel('undertow'), sea: 'undertow', snaps: [{ t: 0, s: wire }] }, 1000);
+  const wire = JSON.parse(JSON.stringify(snapshot(st, 0, 0))), host = hostView(st), guest = guestView({ lv: parseLevel('undertow'), sea: 'undertow', snaps: [{ t: 0, at: 0, s: wire }] }, 1000);
   assert.deepEqual(Object.keys(host).filter(k => k !== 'boss' && !(k in guest)), [], 'the host draws something a guest is never told');
   for (const k of ['sea', 'phase', 'nestOpen', 'bossDead', 'dim']) assert.equal(guest[k] ?? null, host[k] ?? null, k);
   assert.ok(Math.abs(guest.ship.x - host.ship.x) < .1); assert.equal(guest.enemies.length, host.enemies.length); assert.equal(guest.ff.length, host.ff.length);

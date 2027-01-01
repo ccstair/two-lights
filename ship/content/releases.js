@@ -1,6 +1,7 @@
 /* What came out, and when in the order of things: the newest first. Players read it under "What's new".
    Every release is a new entry here. Phones compare its number before they say anything else, so two that differ never play together (see `hello` in ship/app/messages.js). */
 export const RELEASES = [
+  { n: 7, name: 'An even keel', seas: [], news: ['On uneven Wi-Fi, the ship and the shadows move evenly on the other phone.', 'After a short gap in the connection, the other phone catches up sooner.'] },
   { n: 6, name: 'Back in your seat', seas: [], news: ['When one of you puts the phone away, the other is told, and the sea waits.', 'A phone that died gets its own place back as soon as it joins again.'] },
   { n: 5, name: 'Your own hand', seas: [], news: ['On the phone that joined, the ship, the lights and the shield answer your thumb at once.', 'Two phones that cannot reach each other now say so, and what to do.'] },
   { n: 4, name: 'Calmer waters for two', seas: [], news: ['On a poor connection the other phone’s sea stands still far less often.', 'Two phones together use less data.'] },
