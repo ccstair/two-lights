@@ -9,6 +9,8 @@ import { podReach, shieldArc } from './stations.js';
 // one number on the wire for whichever of these a shadow has; it never has two. Guests draw the maw and the bloom
 const gauge = e => e.mawOpen ?? e.bloomR ?? e.crawlT ?? e.chargeT ?? (e.chargesAgain ? 1 : 0);
 
+const slowed = e => e.slow > 0 ? (e.cold ? 2 : 1) : 0;   // 1 by the Flytrap's dew, 2 by Ice
+
 // what the other devices are sent. `line` is the line of a scene being read, `waiting` why the sea is held (see waitingFor)
 export function snapshot(st, line, waiting) {
   const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
@@ -22,7 +24,7 @@ export function snapshot(st, line, waiting) {
     cr: st.crew.map(c => [c.station, r2(c.travel), c.travel > 0 && c.from !== undefined ? c.from : -1]),
     bl: st.bullets.map(b => [b.id, r1(b.x), r1(b.y), r2(b.a), b.k || '']),
     bb: st.blobs.map(b => [b.id, r1(b.x), r1(b.y), b.ref ? 1 : 0, b.goo ? 1 : 0]),
-    en: st.enemies.map(e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.hp / kindOf(e).hp), e.flash > 0 ? 1 : 0, r2(e.mouth || 0), r2(e.t), e.mode || '', r2(e.swallowed || 0), e.slow > 0 ? 1 : 0, e.burn > 0 ? 1 : 0, r2(e.face || 0), r1(gauge(e)), e.crack > 0 ? 1 : 0, e.exposed > 0 ? 1 : 0, e.barb > 0 ? 1 : 0, e.stuck > 0 ? 1 : 0, r1(e.flare || 0), e.variant || '', r2(e.tele || 0), r2(e.roar || 0), r2(e.heartT || 0), e.lurk ? 1 : 0, r2(e.sink || 0)]),
+    en: st.enemies.map(e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.hp / kindOf(e).hp), e.flash > 0 ? 1 : 0, r2(e.mouth || 0), r2(e.t), e.mode || '', r2(e.swallowed || 0), slowed(e), e.burn > 0 ? 1 : 0, r2(e.face || 0), r1(gauge(e)), e.crack > 0 ? 1 : 0, e.exposed > 0 ? 1 : 0, e.barb > 0 ? 1 : 0, e.stuck > 0 ? 1 : 0, r1(e.flare || 0), e.variant || '', r2(e.tele || 0), r2(e.roar || 0), r2(e.heartT || 0), e.lurk ? 1 : 0, r2(e.sink || 0)]),
     cg: st.cages.map(c => c.open ? -1 : r2(c.hp / 6)), ms: st.moss.map(t => t <= 0 ? 1 : 0),
     ff: st.ff.map(f => [r1(f.x), r1(f.y), f.status]),
     cp: st.cps.map(b => b ? 1 : 0).join(''), bc: st.beacon.map(r2), dr: DOOR_GROUPS.map(g => st.doorOpen[g] ? 1 : 0), dm: st.dim ? 1 : 0,
@@ -68,7 +70,7 @@ export function hostView(st) {
     ship: { x: st.ship.x, y: st.ship.y, a: st.ship.a, vx: st.ship.vx, vy: st.ship.vy, shieldA: st.ship.shieldA, lan: [st.ship.lan[0].a, st.ship.lan[1].a], light: st.ship.light, inv: st.ship.inv, mass: st.ship.mass, dash: st.ship.dash, dashCool: st.ship.dashCool, rests: st.ship.rests, arc: shieldArc(st), podA: st.ship.pod ? st.ship.pod.a : 0, podLen: st.ship.pod ? st.ship.pod.len : 0, reach: podReach(st), drone: st.ship.drone },
     crew: st.crew, bullets: st.bullets, blobs: st.blobs, gems: st.gems, hold: st.hold, gemTaken: st.gemTaken, drops: st.drops, chunks: st.chunks, slime: st.slime.map(z => ({ id: z.id, x: z.x, y: z.y, r: z.r, life: z.life / z.life0, nap: z.nap, hot: z.hot, lit: z.lit })),
     webs: st.webs.map(w => ({ id: w.id, x: w.x, y: w.y, life: w.life / w.life0 })), torches: st.torches.map(z => ({ id: z.id, x: z.x, y: z.y, life: z.life / z.life0 })),
-    enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / kindOf(e).hp, flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, swallowed: e.swallowed, slow: e.slow > 0, burn: e.burn > 0, face: e.face, mawOpen: e.mawOpen || 0, bloomR: e.bloomR || 0, crack: e.crack > 0, exposed: e.exposed > 0, barb: e.barb > 0, stuck: e.stuck > 0, flare: e.flare || 0, variant: e.variant, tele: e.tele || 0, roar: e.roar || 0, heartT: e.heartT || 0, lurk: !!e.lurk, sink: e.sink || 0, r: e.r, vx: e.vx, vy: e.vy })),
+    enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / kindOf(e).hp, flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, swallowed: e.swallowed, slow: slowed(e), burn: e.burn > 0, face: e.face, mawOpen: e.mawOpen || 0, bloomR: e.bloomR || 0, crack: e.crack > 0, exposed: e.exposed > 0, barb: e.barb > 0, stuck: e.stuck > 0, flare: e.flare || 0, variant: e.variant, tele: e.tele || 0, roar: e.roar || 0, heartT: e.heartT || 0, lurk: !!e.lurk, sink: e.sink || 0, r: e.r, vx: e.vx, vy: e.vy })),
     cages: st.cages.map(c => ({ open: c.open, hpf: c.hp / 6 })), moss: st.moss.map(t => t <= 0),
     ff: st.ff, cps: st.cps, beacon: st.beacon, doorOpen: st.doorOpen, dim: st.dim, stats: st.stats, boss: null };
 }

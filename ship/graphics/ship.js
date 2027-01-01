@@ -97,6 +97,7 @@ export function drawLightArcs({ v, s }) {
 
 // a light's shot, by its gem; any other is a plain streak
 const SHOTS = {
+  ice(b) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 16, '168,220,255', .7); ctx.globalCompositeOperation = 'source-over'; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.fillStyle = '#e8f6ff'; ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(0, 3.2); ctx.lineTo(-7, 0); ctx.lineTo(0, -3.2); ctx.closePath(); ctx.fill(); ctx.restore(); },
   metal(b) { ctx.fillStyle = '#e6ebf7'; ctx.beginPath(); ctx.arc(b.x, b.y, 2.6, 0, TAU); ctx.fill(); },
   shard(b) { ctx.strokeStyle = '#fff1d0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(b.a) * 9, b.y - Math.sin(b.a) * 9); ctx.stroke(); },
   flak(b, t) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 28, '255,170,80', .9); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff1d0'; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); ctx.fillStyle = '#d6dcea'; for (let k = 0; k < 4; k++) { const an = k / 4 * TAU + t * 8; ctx.beginPath(); ctx.arc(b.x + Math.cos(an) * 7, b.y + Math.sin(an) * 7, 1.8, 0, TAU); ctx.fill(); } },

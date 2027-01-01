@@ -6,6 +6,7 @@ import { GEMS, gTier, stationKind } from './gems.js';
 export const ACTIONS = {
   dash:  { word: 'Dash', hint: 'dash' },
   blaze: { word: 'Blaze', hint: 'blaze' },
+  brace: { word: 'Brace', hint: 'brace', every: 4, col: '#a8dcff', rgb: '168,220,255' },
 };
 
 // the action at a station just now, or null. `lv` is the sea

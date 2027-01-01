@@ -182,7 +182,7 @@ function darkMind(st, e, go, { dt, ship, openSide }) {
   }
 }
 
-export const GUARDIAN_MINDS = { queen: queenMind, king: kingMind, mother: motherMind, dark: darkMind, dark2: darkMind };
+export const GUARDIAN_MINDS = { queen: queenMind, winter: queenMind, king: kingMind, mother: motherMind, dark: darkMind, dark2: darkMind };
 
 export function guardianFindsAWay(st, e, go, { dt, ship }) {
   /* a guardian that cannot get at the ship does something about it. Out of sight for a few seconds, pushing at the bark and getting nowhere,

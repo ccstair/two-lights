@@ -96,6 +96,8 @@ export function handleEvents(evs) {
       case 'bite': audio.spike(); spawnParticles(ev.x, ev.y, '#b8f0c8', 8, 110, 1.8, .5); break;
       case 'spitfire': audio.spike(); spawnParticles(ev.x, ev.y, '#ffc46a', 12, 100, 2, .6); break;
       case 'dash': audio.dash(); if (ev.x !== undefined) ring(ev.x, ev.y, 10, 60, .35, 'rgba(255,200,120,.8)', 2.5); break;
+      case 'freeze': audio.chunk(); spawnParticles(ev.x, ev.y, '#d6eeff', 12, 90, 2, .7); ring(ev.x, ev.y, 8, 40, .35, 'rgba(214,238,255,.9)', 2); break;
+      case 'brace': audio.block(); audio.lunge(); ring(ev.x, ev.y, 30, ev.r, .4, 'rgba(168,220,255,.9)', 4); screen.kick = .08; break;
       case 'trail': spawnParticles(ev.x, ev.y, '#ff9a3c', 3, 60, 2.5, .5); break;
       case 'burst': audio.burst(); spawnParticles(ev.x, ev.y, '#ffb060', 22, 170, 2.5, .7); break;
       case 'glob': spawnParticles(ev.x, ev.y, '#8dff6a', 10, 100, 2, .6); break;
