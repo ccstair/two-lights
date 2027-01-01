@@ -44,7 +44,7 @@ test('TV in a crowd', async ({ crew }) => {
 test('guest push to ship moving', async ({ crew }) => {
   const { host, guest } = await crew.pair(); await host.calmSea(); await host.sim(ls => { ls.station(0, 3); ls.station(1, 0); }); await host.until(ls => ls.state.crew[1].travel === 0);
   const lags = await guest.page.evaluate(async () => {
-    const ls = window.__ls, out = []; let heard = () => {}; ls.net.conn.on('data', d => { if (d.t === 's') heard(d.sh); });
+    const ls = window.__ls, out = []; let heard = () => {}; const was = ls.net.on.message; ls.net.on.message = (d, i) => { if (d.t === 's' && d.sh) heard(d.sh); return was(d, i); };
     const when = ok => new Promise(done => { heard = sh => { if (ok(sh)) done(performance.now()); }; });
     for (let i = 0; i < 12; i++) {
       ls.setInput(1, 0, 0, 0, 0); await when(sh => Math.hypot(sh[3], sh[4]) < 5); await new Promise(r => setTimeout(r, 37 * (i % 5)));

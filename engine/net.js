@@ -10,8 +10,22 @@ function closeWhenLost(c) {
 }
 // A guest's call that has not been answered in RING_MS is hung up and made again. A TV keeps a seat for a call for 10 s, and has let go of it by then
 const RING_MS = 12000;
+/* A link has two lanes. The one it opens with is complete and in order: a lost packet is sent again, and everything behind it waits. Beside it runs one that never waits, for what is
+   worth having only while it is new: nothing is sent twice, and `n`, which only grows, tells the other side what is older than what it has. */
+const NEWEST = { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 }, BACKED_UP = 4096;   // with more bytes than BACKED_UP still to leave, another would be old before it left
+function openNewest(c, hear) {
+  try { c.newest = c.peerConnection.createDataChannel('newest', NEWEST); } catch (e) { return; }   // without it, all goes down the first
+  c.newest.onmessage = e => { let d; try { d = JSON.parse(e.data); } catch (err) { return; } hear(d); };
+}
+function isOld(c, d) { if (!d || !(d.n > 0)) return false; if (d.n <= (c.heard || 0)) return true; c.heard = d.n; return false; }
+function say(c, msg) { if (c && c.open) { try { c.send(msg); } catch (e) {} } }
+function sayNewest(c, msg) {
+  if (!c || !c.open) return; const lane = c.newest;
+  if (!lane || lane.readyState !== 'open') { say(c, msg); return; }
+  if (lane.bufferedAmount < BACKED_UP) { try { lane.send(JSON.stringify(msg)); } catch (e) {} }
+}
 export const net = {
-  peer: null, conn: null, conns: [null, null], code: null, role: null, wantReconnect: false, retryT: null, rangAt: 0,
+  peer: null, conn: null, conns: [null, null], code: null, role: null, wantReconnect: false, retryT: null, rangAt: 0, count: 0,
   prefix: '',   // goes before every code, so games and versions that cannot talk never meet
   // what a game hears: status(text, isError), light('ok' | 'warn'), code(letters), open(), joined(), left(), message(data, seat), call(mediaCall), ended(), and for a TV padJoined(seat), padLeft(seat)
   on: {},
@@ -34,15 +48,15 @@ export const net = {
   },
   // the TV: up to two phones, each the controller for one player
   attachCtrl(c, i) {
-    this.conns[i] = c;
-    c.on('open', () => { if (this.conns[i] !== c) return; closeWhenLost(c); this.on.light('ok'); this.on.padJoined(i); });
-    c.on('data', d => { if (this.conns[i] === c) this.on.message(d, i); });
+    this.conns[i] = c; const hear = d => { if (this.conns[i] === c && !isOld(c, d)) this.on.message(d, i); };
+    c.on('open', () => { if (this.conns[i] !== c) return; closeWhenLost(c); openNewest(c, hear); this.on.light('ok'); this.on.padJoined(i); });
+    c.on('data', hear);
     const gone = () => { if (this.conns[i] !== c) return; this.conns[i] = null; if (!this.connected) this.on.light('warn'); this.on.padLeft(i); };
     c.on('close', gone); c.on('error', gone);
     setTimeout(() => { if (this.conns[i] === c && !c.open) { try { c.close(); } catch (e) {} this.conns[i] = null; } }, 10000);   // a phone that never finished connecting frees its seat
   },
   has(i) { const c = this.conns[i]; return !!(c && c.open); },
-  sendTo(i, msg) { const c = this.conns[i]; if (c && c.open) { try { c.send(msg); } catch (e) {} } },
+  sendTo(i, msg) { say(this.conns[i], msg); },
   join(code) {
     this.role = 'guest'; this.code = code; this.wantReconnect = true; this.on.code(code);
     this.status('Connecting to the matchmaking service…'); this.destroyPeer();
@@ -69,13 +83,15 @@ export const net = {
   // give up a call that was never answered, and hear no more of it. A link that is up is left alone
   hangUp() { const c = this.conn; if (!c || c.open) return; this.conn = null; try { c.close(); } catch (e) {} },
   attach(c) {
-    this.conn = c;
-    c.on('open', () => { if (this.conn !== c) return; closeWhenLost(c); this.on.light('ok'); this.status('Connected'); this.on.joined(); });
-    c.on('data', d => { if (this.conn === c) this.on.message(d); });
+    this.conn = c; const hear = d => { if (this.conn === c && !isOld(c, d)) this.on.message(d); };
+    c.on('open', () => { if (this.conn !== c) return; closeWhenLost(c); openNewest(c, hear); this.on.light('ok'); this.status('Connected'); this.on.joined(); });
+    c.on('data', hear);
     c.on('close', () => { if (this.conn !== c) return; this.conn = null; this.on.light('warn'); this.on.left(); if (this.role === 'guest') this.scheduleDial(1200); });
     c.on('error', () => { if (this.conn !== c) return; this.on.light('warn'); if (this.role === 'guest') { this.hangUp(); this.scheduleDial(2000); } });
   },
-  send(msg) { if (this.role === 'tv') { this.conns.forEach(c => { if (c && c.open) { try { c.send(msg); } catch (e) {} } }); return; } const c = this.conn; if (c && c.open) { try { c.send(msg); } catch (e) {} } },
+  links() { return this.role === 'tv' ? this.conns : [this.conn]; },
+  send(msg) { this.links().forEach(c => say(c, msg)); },   // arrives, and in order
+  sendNewest(msg) { const d = { ...msg, n: ++this.count }; this.links().forEach(c => sayNewest(c, d)); },   // arrives soon or not at all: say it again if it matters
   get connected() { return this.role === 'tv' ? this.conns.some(c => c && c.open) : !!(this.conn && this.conn.open); },
   destroyPeer() { clearTimeout(this.retryT); if (this.peer) { try { this.peer.destroy(); } catch (e) {} } this.peer = null; this.conn = null; this.conns = [null, null]; },
   leave() { this.wantReconnect = false; this.on.ended(); this.destroyPeer(); this.role = null; },

@@ -16,7 +16,8 @@ import { gameStarted, loadLevel, seaAfter } from './flow.js';
 import { updateHud } from './hud.js';
 import { forced, myInput } from './input.js';
 import { updateMusic } from './mood.js';
-import { pushIsDue, pushMessage, stillHeld } from './push.js';
+import { snapshotCutter } from './parts.js';
+import { pushIsDue, pushMessage, stillHeld, timesTold } from './push.js';
 import { rateShow } from './rating.js';
 import { persistSave } from './saves.js';
 import { cutTick, sceneLine } from './scenes.js';
@@ -52,7 +53,7 @@ function frame(now) {
 function runSea(now, dt) {
   if (device.mode === 'tv') tvSync();
   if (!seaIsHeld() && session.state && session.state.phase !== 'end') playOn(dt);
-  if (session.state && session.state.events.length) { handleEvents(session.state.events); if (device.mode === 'solo' || (device.mode === 'tv' && !net.connected)) session.state.events.length = 0; }   // also while held: refit toasts and sounds
+  if (session.state && session.state.events.length) tellEvents(session.state.events.splice(0));   // also while held: refit toasts and sounds
   const view = session.state ? hostView(session.state) : null; if (view) updateHud(view);
   session.saveT += dt; if (session.saveT > 2) { session.saveT = 0; persistSave(false); }
   sendSnapshot(now);
@@ -78,17 +79,26 @@ function crewInputs(dt) {
   return [forced[0] || myInput(), device.mode === 'solo' ? second() : stillHeld(session.guestInput, now)];
 }
 
+// shown here at once, and to the others on the next beat: each once, and none lost, since unlike a snapshot no later one makes up for it
+let untold = [];
+function tellEvents(ev) { handleEvents(ev); if (device.mode !== 'solo' && net.connected) untold.push(...ev); }
+
+const cutter = snapshotCutter();
+export const sendWholeSea = () => cutter.wholeNext();
 function sendSnapshot(now) {
+  if (!net.connected) untold = [];
   if (device.mode === 'solo' || !net.connected || now - session.lastSnapSent < (device.mode === 'tv' ? TV_SNAP_MS : SNAP_MS)) return;
-  session.lastSnapSent = now; net.send(snapshot(session.state, sceneLine(), waitingFor()));
+  session.lastSnapSent = now;
+  if (untold.length) { net.send({ t: 'ev', ev: untold }); untold = []; }
+  net.sendNewest(cutter.cut(snapshot(session.state, sceneLine(), waitingFor()), session.state));
 }
 
 // another device runs the sea: send it this player's push, and give what it last showed
 function followSea(now) {
   const push = forced[device.me] || myInput(); steering.push = push;
-  if (pushIsDue(push, session.lastInput, now - session.lastInputSent)) { session.lastInputSent = now; session.lastInput = push; net.send(pushMessage(push)); }
+  if (pushIsDue(push, session.lastInput, now - session.lastInputSent, session.inputTold)) { session.lastInputSent = now; session.inputTold = timesTold(push, session.lastInput, session.inputTold); session.lastInput = push; net.sendNewest(pushMessage(push)); }
   const view = guestView(session.remote, now); if (view) updateHud(view);
   return view;
 }
 
-gameStarted.push(() => requestAnimationFrame(frame));
+gameStarted.push(() => { untold = []; requestAnimationFrame(frame); });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pushIsDue, pushMessage, readPushMessage, stillHeld } from '../../ship/app/push.js';
+import { pushIsDue, pushMessage, readPushMessage, stillHeld, timesTold } from '../../ship/app/push.js';
 
 const push = { x: .5, y: 0, h: 1, d: 0 };
 
@@ -16,6 +16,12 @@ test('a push not repeated for 1.2 seconds has been let go', () => {
 
 test('a changed push goes out at once, but not in a flood; an unchanged one is repeated', () => {
   const moved = { ...push, x: 1 };
-  assert.equal(pushIsDue(push, null, 1000), true); assert.equal(pushIsDue(moved, push, 40), true); assert.equal(pushIsDue(moved, push, 20), false);
-  assert.equal(pushIsDue({ ...push }, push, 300), false); assert.equal(pushIsDue({ ...push }, push, 401), true);
+  assert.equal(pushIsDue(push, null, 1000, 0), true); assert.equal(pushIsDue(moved, push, 40, 3), true); assert.equal(pushIsDue(moved, push, 20, 3), false);
+  assert.equal(pushIsDue({ ...push }, push, 300, 3), false); assert.equal(pushIsDue({ ...push }, push, 401, 3), true);
+});
+
+test('a changed push is said three times, since one may be lost', () => {
+  let told = 3, last = push, sent = 0; const moved = { ...push, x: 1 };
+  for (let i = 0; i < 8; i++) if (pushIsDue(moved, last, 40, told)) { told = timesTold(moved, last, told); last = moved; sent++; }
+  assert.equal(sent, 3);
 });

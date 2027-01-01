@@ -104,3 +104,10 @@ test('a door that opens shows the guest the way as well', async ({ crew }) => {
   await host.sim(ls => { const s = ls.state, B = s.lv.beacons, k = B.findIndex(b => !b.timed && B.filter(o => o.g === b.g).length === 1), b = B[k]; s.beacon[k] = .99; s.bullets.push({ id: s.nextId++, x: b.x, y: b.y, vx: 0, vy: 0, life: 1, a: 0, k: '', tier: 1, dmg: 1 }); });
   for (const p of [host, guest]) { await expect(p.$('#toast')).toHaveText('A door opened. Follow the arrow'); await p.until(ls => ls.guide.on && ls.guide.kind === 'door'); }
 });
+
+test('what happens in the sea is heard once on each phone', async ({ crew }) => {
+  const { host, guest } = await crew.pair(); await host.calmSea();
+  for (const p of [host, guest]) await p.sim(ls => { window.__beeps = 0; ls.audio.beep = () => { window.__beeps++; }; });
+  for (let i = 0; i < 3; i++) { await host.sim(ls => { ls.state.events.push({ e: 'beep' }); }); await host.page.waitForTimeout(200); }
+  for (const p of [guest, host]) expect(await p.page.evaluate(() => window.__beeps), p.name).toBe(3);
+});

@@ -57,6 +57,7 @@ Everything is a native ES module, so there is still no build step. The page list
 | how a shadow behaves | `ship/rules/minds.js`; a guardian, `ship/rules/guardians.js` and `BOSS_DEF` |
 | how a shadow looks | `ship/graphics/shadows.js` |
 | what a guest is told | `ship/rules/snapshot.js`: `snapshot()`, `guestView()`, `hostView()` |
+| how it gets there | `engine/net.js`: `send()` for what must arrive, `sendNewest()` for what is soon out of date |
 | controls | `engine/stick.js`, `myInput()` |
 | joining and messages | `engine/net.js`, `onMessage()` |
 | how much time a picture stands for | `evenClock()` in `engine/clock.js` |
@@ -73,6 +74,7 @@ Most of `ship/app/` works the page, the link or the sound, and only a browser ca
 | File | Decides | Used by |
 |---|---|---|
 | `ship/app/push.js` | whether a push is safe, still held, or due to be sent | `frame()`, `onMessage()` |
+| `ship/app/parts.js` | which parts of a snapshot are sent, and how the others make it whole | `sendSnapshot()`, `NEWS` |
 | `ship/app/waiting.js` | why the sea is held, and what the card says | `frame()`, `tvSync()`, `setPartnerPaused()` |
 | `ship/app/save-data.js` | what a save holds, whether it can be played, how it reads in a list | `persistSave()`, `loadSave()`, the TV's lobby |
 
@@ -148,6 +150,18 @@ sequenceDiagram
   Note over G: guestView() blends two snapshots, 80 ms behind
   G->>T: render() draws the ship
 ```
+
+### Two lanes
+
+A link has two lanes, and [decision 1](decisions/0001-two-lanes.md) says why.
+
+| | `net.send()` | `net.sendNewest()` |
+|---|---|---|
+| carries | `hello`, events, commands, saves, the lobby | snapshots and pushes |
+| a lost packet | is sent again, and the rest waits | is gone; the next one is newer |
+| so what goes in it | arrives once, in order | must be said again if it matters: a changed push and a changed part of a snapshot are sent three times |
+
+A snapshot carries only the parts that changed, and all of them every tenth time. An event is not part of one: no later event makes up for it.
 
 ## 5. Part: dropping out and coming back
 

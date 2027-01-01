@@ -45,11 +45,13 @@ It runs about 93% of the game's code. Of 16 small random sabotages it noticed al
 
 ## Chaos
 
-The faults come from the harness, not from a tool. Gremlin and its kind break servers, and there is no server here; Toxiproxy handles TCP, and the phones talk over WebRTC, which is UDP. `device.link({ delay, jitter, frozen, lostAtOpen })` spoils what one device sends (`lostAtOpen` loses what it sends in the turn a link opens, as Chrome now and then does to the side that answered the call), and `world.matchmaker.stop()` takes the matchmaking service away.
+The faults come from the harness, not from a tool. Gremlin and its kind break servers, and there is no server here; Toxiproxy handles TCP, and the phones talk over WebRTC, which is UDP. `device.link({ delay, jitter, frozen, lostAtOpen, lose, stuck })` spoils what one device sends (`lostAtOpen` loses what it sends in the turn a link opens, as Chrome now and then does to the side that answered the call; `lose` and `stuck` are the two things a lost packet does to the two lanes), and `world.matchmaker.stop()` takes the matchmaking service away.
 
 ## Benchmarks
 
 [bench/game.bench.js](bench/game.bench.js) asks four questions: what a picture costs, whether a slow device still gets a smooth one, how long a guest's push takes to be answered, and how much the host uploads. Each has a budget, and going over it fails. Compare runs from one computer only.
+
+[bench/lossy-link.js](bench/lossy-link.js) plays two browsers over a link that loses packets, and says how often the guest's picture stood still: `node bench/lossy-link.js 3 40` for 3% lost and 40 ms each way. It has no budget yet.
 
 ## What they cannot see
 
