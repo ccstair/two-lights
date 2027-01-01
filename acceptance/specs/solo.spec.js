@@ -92,3 +92,20 @@ test('the sound stops while the game is out of sight, and comes back with it', a
   await look(false); await expect.poll(card, { message: 'hidden' }).toBe('suspended');
   await look(true); await expect.poll(card, { message: 'back again' }).toBe('running');
 });
+
+// every firefly aboard, the guardian gone, and the ship in its nest: the tally comes up
+const flyHome = ls => { const s = ls.state; s.ff.forEach(f => { f.status = 1; }); s.bossDead = true; s.ship.x = s.lv.nestC.x; s.ship.y = s.lv.nestC.y; s.ship.vx = s.ship.vy = 0; };
+
+test('the rating under the tally takes one tap and says thank you', async ({ crew }) => {
+  const p = await crew.solo(); await p.calmSea(); await p.sim(flyHome);
+  await expect(p.$('#rate')).toBeVisible(); await p.tap('#rate button[data-r="4"]');
+  await expect(p.$('#rate .rq')).toHaveText('Thank you, loves.'); await expect(p.$('#rate button.on')).toHaveCount(4);
+  await expect(p.$('#rate')).toBeHidden();
+});
+
+test('a rating nobody gave goes when the tally does, and is not left over the scene that follows', async ({ crew }) => {
+  const p = await crew.solo(); await p.calmSea(); await p.sim(flyHome);
+  await expect(p.$('#rate')).toBeVisible();
+  await expect(p.$('#s-cut')).toBeVisible({ timeout: 15_000 }); await expect(p.$('#rate')).toBeHidden({ timeout: 500 });
+  await p.skipScene(); await p.until(ls => ls.state.idx === 1 && ls.state.phase === 'play'); await expect(p.$('#rate')).toBeHidden({ timeout: 500 });
+});
