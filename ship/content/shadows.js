@@ -1,30 +1,58 @@
-/* Every kind of shadow and guardian: size, strength, speed, name. */
+/* Every kind of shadow and guardian: how big, how strong, and what is true of it. The rules ask about a trait, never for a kind by name, so a new kind is a line here,
+   a mind (ship/rules/minds.js or guardians.js) and a portrait (ship/graphics/shadows.js).
 
-// the guardians: one per world, each a bigger, meaner cousin of a shadow you have already met
-export const BOSS_DEF = {
-  queen:  { name: 'the Hollow Mother', r: 54, hp: 55,  look: 'brood',    ep: 'First brood of the Dark',           ph: { 2: 'Wounded. She calls her hunters.' } },
-  king:   { name: 'the Shell King',    r: 50, hp: 75,  look: 'carapace', ep: 'A shell like a mountain',           ph: { 2: 'He charges twice now. Block, then burn.' } },
-  mother: { name: 'the Siren Mother',  r: 62, hp: 95,  look: 'siphon',   ep: 'Keeper of the Dark\u2019s gate',    ph: { 2: 'She spits between the pulls.' } },
-  dark:   { name: 'the Big Dark',      r: 72, hp: 90,  look: 'boss',     ep: 'Everything the lights left behind', ph: { 2: 'It rears.' } },
-  dark2:  { name: 'the Big Dark',      r: 78, hp: 150, look: 'boss',     ep: 'Where it all began',                ph: { 2: 'It rears.', 3: 'Everything it has, all at once.' } },
-};
-
+   stays      it has a place of its own: it is there from the start and goes back when the ship goes dark      rooted   it never moves at all
+   starts     how it is at the start (without a cool, the dice say)                 rests    how it is when the ship has gone dark
+   shell      armoured until a blocked charge cracks it                             maw      an open mouth that drags the ship in: how hard, harder when wounded, from how far
+   lured      goes to a light instead of the ship                                   agile    turns quickly
+   heavy      a Lure shot stands beside it, not on it                               eatenAt  the tier of Flytrap shield that can swallow it
+   big        it goes with a bang                                                   letter   on a map */
 export const ETYPES = {
-  wisp:    { r: 14, hp: 1,  speed: 78 },
-  hunter:  { r: 15, hp: 2,  speed: 175 },
-  spitter: { r: 21, hp: 4,  speed: 70 },
-  magpie:  { r: 16, hp: 2,  speed: 215 },
-  lurker:  { r: 20, hp: 3,  speed: 440 },
-  boss:    { r: 72, hp: 80, speed: 42 },
-  barnacle:{ r: 17, hp: 3,  speed: 0 },
-  husk:    { r: 17, hp: 2,  speed: 0 },
-  carapace:{ r: 26, hp: 9,  speed: 150 },
-  siphon:  { r: 46, hp: 18, speed: 30 },
-  brood:   { r: 30, hp: 10, speed: 55 },
-  whirl:   { r: 22, hp: 3,  speed: 0 },
+  wisp:    { r: 14, hp: 1,  speed: 78,  lured: true, eatenAt: 1 },
+  hunter:  { r: 15, hp: 2,  speed: 175, lured: true, agile: true, eatenAt: 1 },
+  spitter: { r: 21, hp: 4,  speed: 70,  big: true, eatenAt: 3 },
+  magpie:  { r: 16, hp: 2,  speed: 215, lured: true, agile: true, eatenAt: 2 },
+  lurker:  { r: 20, hp: 3,  speed: 440, big: true, stays: true, rests: { mode: 'hide', cool: 3 } },
+  boss:    { r: 72, hp: 80, speed: 42,  big: true, heavy: true, stays: true },
+  barnacle:{ r: 17, hp: 3,  speed: 0,   stays: true, rooted: true, letter: 'k' },
+  husk:    { r: 17, hp: 2,  speed: 0,   stays: true, rooted: true },
+  carapace:{ r: 26, hp: 9,  speed: 150, big: true, heavy: true, stays: true, shell: true, starts: { mode: 'sleep' }, rests: { mode: 'sleep', crack: 0 }, letter: 'C' },
+  siphon:  { r: 46, hp: 18, speed: 30,  big: true, heavy: true, stays: true, maw: { pull: 330, reach: 600 }, starts: { mode: 'closed', cool: 4 }, rests: { mode: 'closed', cool: 5, mawOpen: 0 }, letter: 'Q' },
+  brood:   { r: 30, hp: 10, speed: 55,  big: true, stays: true, starts: { mode: 'sleep' }, rests: { mode: 'sleep', crack: 0 }, letter: 'H' },
+  whirl:   { r: 22, hp: 3,  speed: 0,   heavy: true, stays: true, rooted: true, letter: 'W' },
   spore:   { r: 18, hp: 4,  speed: 0 },
-  mine:    { r: 11, hp: 1,  speed: 0 },
+  mine:    { r: 11, hp: 1,  speed: 0,   big: true },
 };
 
-export const STATIC = { lurker: 1, boss: 1, barnacle: 1, husk: 1, carapace: 1, siphon: 1, brood: 1, whirl: 1 };
-export const STATIC_CH = { k: 'barnacle', K: 'barnacle', C: 'carapace', Q: 'siphon', H: 'brood', W: 'whirl' };
+/* The guardians: each a bigger, meaner cousin of a shadow the crew has already met. Besides the traits above:
+   look       the shadow it is drawn as; 'boss' is the Big Dark                     ph       what its card says at each phase
+   wounded, desperate   the share of its strength at which it changes              unstuck  how it gets to a ship it cannot reach: 'burrow', 'blink'
+   blinkTo    how near the ship it steps out of the dark                            flees    wounded, it runs rather than dies
+   heart      at the end a heart is left, for the lantern to be carried into        ending   the phase its fall brings instead of an open nest, and how long that lasts
+   lines      what is said of it, by id */
+export const BOSS_DEF = {
+  queen:  { name: 'the Hollow Mother', r: 54, hp: 55,  look: 'brood',    ep: 'First brood of the Dark',           ph: { 2: 'Wounded. She calls her hunters.' },
+    wounded: .5, unstuck: 'blink', blinkTo: 300, rests: { chargeT: 5 }, lines: { wounded: 'queenp2' } },
+  king:   { name: 'the Shell King',    r: 50, hp: 75,  look: 'carapace', ep: 'A shell like a mountain',           ph: { 2: 'He charges twice now. Block, then burn.' },
+    wounded: .5, unstuck: 'burrow', blinkTo: 230, shell: true, rests: { chargesAgain: true }, lines: { wounded: 'kingp2', burrow: 'king_burrow', crack: 'king_crack' } },
+  mother: { name: 'the Siren Mother',  r: 62, hp: 95,  look: 'siphon',   ep: 'Keeper of the Dark\u2019s gate',    ph: { 2: 'She spits between the pulls.' },
+    wounded: .5, rooted: true, maw: { pull: 390, wounded: 470, reach: 760 }, rests: { mawOpen: 0 }, ending: { phase: 'theft', lasts: 16 }, lines: { wounded: 'motherp2' } },
+  dark:   { name: 'the Big Dark',      r: 72, hp: 90,  look: 'boss',     ep: 'Everything the lights left behind', ph: { 2: 'It rears.' },
+    wounded: .5, unstuck: 'blink', blinkTo: 230, flees: true, rests: { chargeT: 5 }, lines: { wounded: 'darkp2' } },
+  dark2:  { name: 'the Big Dark',      r: 78, hp: 150, look: 'boss',     ep: 'Where it all began',                ph: { 2: 'It rears.', 3: 'Everything it has, all at once.' },
+    wounded: .62, desperate: .3, unstuck: 'blink', blinkTo: 230, heart: true, rests: { chargeT: 5 }, ending: { phase: 'victory', lasts: 14 }, lines: { wounded: 'dark2p2', reply: 'dark2p2b', desperate: 'dark2p3' } },
+};
+
+// what is true of this shadow: a guardian's own traits, or its kind's
+export const kindOf = e => BOSS_DEF[e.variant] || ETYPES[e.type];
+
+export const STATIC = Object.fromEntries(Object.keys(ETYPES).filter(k => ETYPES[k].stays).map(k => [k, 1]));
+export const STATIC_CH = { ...Object.fromEntries(Object.keys(ETYPES).filter(k => ETYPES[k].letter).map(k => [ETYPES[k].letter, k])), K: 'barnacle' };   // K is a barnacle that leaves a husk
+
+// what comes when the ship crosses a wave's place, by its letter on the map: [kind, how many, seconds between them]
+export const WAVES = {
+  w: [['wisp', 6, .4]],
+  b: [['hunter', 4, .55], ['wisp', 2, .5]],
+  m: [['magpie', 2, 1], ['wisp', 3, .5]],
+  p: [['spitter', 3, .7], ['wisp', 3, .5]],
+};

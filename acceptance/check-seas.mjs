@@ -6,9 +6,9 @@ import { CAVES } from '../ship/content/caves.js';
 import { composeWorld } from '../ship/content/compose.js';
 import { JOURNEY } from '../ship/content/journey.js';
 import { SCENES, SCRIPT } from '../ship/content/script.js';
-import { BOSS_DEF } from '../ship/content/shadows.js';
+import { BOSS_DEF, STATIC_CH, WAVES } from '../ship/content/shadows.js';
 
-const LEGEND = new Set('#.SNfgcwbpmLBuvtxyzUVTXYZojOJMEA<>^_FhkKCQHWd'), MODES = ['phrygian', 'phrygDom', 'aeolian', 'dorian', 'harmMinor'];
+const LEGEND = new Set(['#.SNfgcLBuvtxyzUVTXYZojOJMEA<>^_Fhd', ...Object.keys(STATIC_CH), ...Object.keys(WAVES)].join('')), MODES = ['phrygian', 'phrygDom', 'aeolian', 'dorian', 'harmMinor'];
 const PAINTS = ['sky', 'bark', 'lit', 'rim', 'moss', 'haze', 'canopy', 'fg', 'shaft', 'mote', 'dark', 'water'], MOMENTS = ['start', 'guardian', 'won', 'flee', 'heart', 'theft', 'victory'];
 const DOORS = 'uvtxyzoj', THINGS = { f: 'firefly', g: 'heart firefly', F: 'caged firefly', N: 'nest', B: 'guardian', c: 'crystal' };
 

@@ -1,7 +1,7 @@
 /* The copilot, for playing alone: a medium-competent partner. Picks the station the human is not using by what is happening, steers along a
    grid path, aims with a little lag and scatter, and never dodges. Deliberately not optimal. */
 import { TAU, adiff, clamp, dist, lerpAngle, rnd } from '../../engine/math.js';
-import { STATIC } from '../content/shadows.js';
+import { BOSS_DEF, STATIC, kindOf } from '../content/shadows.js';
 import { BULLET_SPEED, CELL, FIREFLY, HOLD_MAX, LANTERN_ARC, SHIP_MAX, SHIP_R, STATION } from '../content/tuning.js';
 import { seek } from './combat.js';
 import { curAt, isSolid, solidAt } from './sea.js';
@@ -29,7 +29,7 @@ export const copilot = {
     lv.cages.forEach((c, i) => { if (!st.cages[i].open) consider({ x: c.x, y: c.y + 110 }, 'beacon', 200); });
     lv.moss.forEach((m, i) => { if (st.moss[i] <= 0 && ship.light <= 2) consider(m, 'firefly', -100); });
     if (best) return best;
-    if (lv.boss && !st.bossDead && lv.bossKind === 'mother') return { x: lv.boss.x, y: lv.boss.y + 260, why: 'boss' };
+    if (lv.boss && !st.bossDead && BOSS_DEF[lv.bossKind].rooted) return { x: lv.boss.x, y: lv.boss.y + 260, why: 'boss' };
     if (lv.boss && !st.bossDead) { const b = st.enemies.find(e => e.type === 'boss'); if (b && !b.lurk) return { x: ship.x, y: ship.y, why: 'wait' }; }
     return { x: lv.nestC.x, y: lv.nestC.y + 120, why: 'wait' };
   },
@@ -93,7 +93,7 @@ export const copilot = {
       const ed = dist(e.x, e.y, ship.x, ship.y) || 1, ex = (ship.x - e.x) / ed, ey = (ship.y - e.y) / ed;
       if (e.type === 'whirl') { if (ed < 280) { fx += ex * (1 - ed / 280) * 1.2; fy += ey * (1 - ed / 280) * 1.2; } return; }
       if (e.type === 'boss' && (e.mode === 'burrow' || e.mode === 'rumble')) { if (ed < 260) { const qx = ed < 12 ? Math.cos(ship.a) : ex, qy = ed < 12 ? Math.sin(ship.a) : ey; fx += qx * 1.8; fy += qy * 1.8; } return; }   // something is coming up under the ship: get off it
-      if ((e.type === 'carapace' || e.type === 'boss') && (e.mode === 'charge' || e.mode === 'windup') && ed < 320) { const side = (ship.x - e.x) * e.dvy - (ship.y - e.y) * e.dvx > 0 ? 1 : -1; fx += -e.dvy * side * 1.1 + ex * .3; fy += e.dvx * side * 1.1 + ey * .3; return; }
+      if ((kindOf(e).shell || e.type === 'boss') && (e.mode === 'charge' || e.mode === 'windup') && ed < 320) { const side = (ship.x - e.x) * e.dvy - (ship.y - e.y) * e.dvx > 0 ? 1 : -1; fx += -e.dvy * side * 1.1 + ex * .3; fy += e.dvx * side * 1.1 + ey * .3; return; }
       if (e.type === 'spore' || STATIC[e.type] || e.swallowed > 0) return;
       const covered = Math.abs(adiff(Math.atan2(e.y - ship.y, e.x - ship.x), ship.shieldA)) < arc / 2;
       if (!covered && ed < 120) { fx += ex * (1 - ed / 120) * .9; fy += ey * (1 - ed / 120) * .9; }

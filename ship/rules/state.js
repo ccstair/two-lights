@@ -1,5 +1,6 @@
 /* The state of a sea at its start, or where a save left it. */
 import { TAU, rnd } from '../../engine/math.js';
+import { ETYPES } from '../content/shadows.js';
 import { DOOR_GROUPS, FIREFLY, LAYOUT, LIGHT_MAX, STATION } from '../content/tuning.js';
 import { spawnEnemy } from './combat.js';
 import { parseLevel } from './sea.js';
@@ -26,7 +27,7 @@ export function newState(sea, keepCrew, keep) {
   if (lv.dim) st.ship.light = 2;
   cueStory(st, 'start');
   lv.lurkers.forEach(l => { const e = spawnEnemy(st, 'lurker', l.x, l.y); e.mode = 'hide'; e.cool = 1; });
-  lv.statics.forEach(sd => { const e = spawnEnemy(st, sd.type, sd.x, sd.y); e.husky = !!sd.husky; e.mode = sd.type === 'carapace' || sd.type === 'brood' ? 'sleep' : sd.type === 'siphon' ? 'closed' : ''; e.cool = sd.type === 'siphon' ? 4 : rnd(1, 2); e.face = -Math.PI / 2; });
+  lv.statics.forEach(sd => { const e = spawnEnemy(st, sd.type, sd.x, sd.y); e.husky = !!sd.husky; const { mode = '', cool } = ETYPES[sd.type].starts || {}; e.mode = mode; e.cool = cool ?? rnd(1, 2); e.face = -Math.PI / 2; });
   if (keep.resume && keep.resume.sea === sea && keep.resume.lay === LAYOUT) {
     const r = keep.resume; if ((r.ff || []).some(Boolean) || (r.cps || []).some(Boolean)) st.cues.length = 0;   // picking a sea back up: the opening conversation has been had
     (r.cps || []).forEach((b, i) => { if (b && lv.checkpoints[i]) { st.cps[i] = true; st.cp = { x: lv.checkpoints[i].x, y: lv.checkpoints[i].y }; } });

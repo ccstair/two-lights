@@ -4,7 +4,7 @@ import { TAU, clamp, dist } from '../../engine/math.js';
 import { ctx, glow, pad, screen } from '../../engine/screen.js';
 import { STICK_R, stickKnob, touch } from '../../engine/stick.js';
 import { GEMS } from '../content/gems.js';
-import { BOSS_DEF } from '../content/shadows.js';
+import { ETYPES, kindOf } from '../content/shadows.js';
 import { CREW_COLORS, FIREFLY, SHIP_MAX, STATION, STATIONS, dashCooldown } from '../content/tuning.js';
 import { BRASS, SERIF, palFor, plaque, wrapText } from './brushes.js';
 import { drawMotes, drawTrunks } from './forest.js';
@@ -16,7 +16,7 @@ function gemLabel(g) { return g ? (g.mix ? `${GEMS[g.k].name}${g.tier > 2 ? ' II
 
 // the guardian's tell, in words, for the lookout's phone
 function bossTell(b) {
-  const D = BOSS_DEF[b.variant] || BOSS_DEF.dark, name = D.name.replace(/^the /, 'The '), k = b.variant;
+  const D = kindOf(b), name = D.name.replace(/^the /, 'The ');
   if (b.lurk) return 'the guardian waits in the nest ring';
   if (b.mode === 'heart') return 'the heart is open';
   if (b.roar > 0) return `${name} roars`;
@@ -29,8 +29,8 @@ function bossTell(b) {
   if (b.mode === 'windup') return `${name} winds up`;
   if (b.mode === 'charge') return `${name} is charging!`;
   if (b.mode === 'stun' || b.mode === 'stunned') return `${name} reels`;
-  if (k === 'mother') return b.mode === 'open' ? `maw open — ${b.cool.toFixed(1)} s` : `maw opens in ${b.cool.toFixed(1)} s`;
-  if (k === 'king') return b.cool > 0 ? `${name} prowls` : `${name} is about to move`;
+  if (D.maw) return b.mode === 'open' ? `maw open — ${b.cool.toFixed(1)} s` : `maw opens in ${b.cool.toFixed(1)} s`;
+  if (D.shell) return b.cool > 0 ? `${name} prowls` : `${name} is about to move`;
   return b.cool > 0 ? `${name} gathers itself` : `${name} spits`;
 }
 
@@ -79,7 +79,7 @@ function drawSonar({ v, t, R, px, py, s, station, walking }) {
     } else {
       let threats = 0;
       v.enemies.forEach(e => {
-        if (e.mode === 'hide' || e.type === 'whirl' || e.type === 'barnacle' || e.type === 'husk' || e.mode === 'flee') return;
+        if (e.mode === 'hide' || ETYPES[e.type].rooted || e.mode === 'flee') return;
         const d = dist(e.x, e.y, s.x, s.y); if (d > 1200) return; threats++;
         const hot = e.mode === 'dive' || e.mode === 'charge' || e.mode === 'windup' || e.tele > .3;
         mark(e.x, e.y, e.type === 'boss' ? '#ece0ff' : hot ? '#ff8fb0' : '#c496ff', e.type === 'boss' ? 9 : (e.type === 'mine' || e.type === 'spore') ? 3.5 : 5.5, hot ? '255,120,160' : e.type === 'boss' ? '196,150,255' : null);

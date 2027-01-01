@@ -76,7 +76,7 @@ A message goes to `onMessage()`. A device that runs the sea looks a request up i
 
 ### A new kind of shadow
 
-One line in `ETYPES` (size, strength, speed), a mind in `ship/rules/minds.js` with its line in `MINDS`, a drawing in `ship/graphics/shadows.js` with its line in `PORTRAITS`, and something that sends it: `sendShadows()`, or a letter on a map.
+One line in `ETYPES` (size, strength, speed and its traits: does it have a shell, can it be swallowed), a mind in `ship/rules/minds.js` with its line in `MINDS`, a drawing in `ship/graphics/shadows.js` with its line in `PORTRAITS`, and something that sends it: a line in `WAVES`, or a `letter` of its own on a map. A guardian is the same with `BOSS_DEF` and `GUARDIAN_MINDS`, and a sea names it as its `guardian`. The rules ask for a trait (`kindOf(e).shell`), not for a shadow by name.
 
 ### Another game
 

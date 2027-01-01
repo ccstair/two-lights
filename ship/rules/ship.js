@@ -1,7 +1,7 @@
 /* The crew's hands on the ship: walking, aiming, firing, flying, and going dark. */
 import { adiff, clamp, dist, lerp, lerpAngle, norm, rnd } from '../../engine/math.js';
 import { gTier } from '../content/gems.js';
-import { BOSS_DEF, STATIC } from '../content/shadows.js';
+import { STATIC, kindOf } from '../content/shadows.js';
 import { BULLET_LIFE, BULLET_SPEED, CUR_SPEED, DASH_SPEED, DASH_T, FIREFLY, FIRE_INTERVAL, LANTERN_ARC, LIGHT_MAX, REGEN_EVERY, SHIELD_TURN, SHIP_MAX, SHIP_R, STATION, ST_POS, WALL_HURT, ZERO, dashCooldown, helmProfile } from '../content/tuning.js';
 import { damageEnemy, hurtShip, igniteNear, riseBoss } from './combat.js';
 import { collide, curAt, solidAt } from './sea.js';
@@ -145,7 +145,7 @@ function driftInWater(st, dt) {
   const { ship } = st, cu = curAt(st, ship.x, ship.y); if (cu) { ship.x += cu[0] * CUR_SPEED * dt; ship.y += cu[1] * CUR_SPEED * dt; }
   st.enemies.forEach(e => {
     if (e.type === 'whirl' && e.hp > 0) { const d = dist(e.x, e.y, ship.x, ship.y); if (d < 250 && d > 1) { const ox = (ship.x - e.x) / d, oy = (ship.y - e.y) / d, f = 1 - d / 250; ship.x += (-oy * 150 + ox * 90) * f * dt; ship.y += (ox * 150 + oy * 90) * f * dt; } }
-    if ((e.type === 'siphon' || e.variant === 'mother') && e.mode === 'open') { const d = dist(e.x, e.y, ship.x, ship.y), pull = e.variant === 'mother' ? (e.hp < BOSS_DEF.mother.hp / 2 ? 470 : 390) : 330, R = e.variant === 'mother' ? 760 : 600; if (d < R && d > 1) { ship.vx += (e.x - ship.x) / d * pull * dt; ship.vy += (e.y - ship.y) / d * pull * dt; } }
+    if (kindOf(e).maw && e.mode === 'open') { const d = dist(e.x, e.y, ship.x, ship.y), { maw, hp, wounded } = kindOf(e), pull = e.hp < hp * wounded ? maw.wounded : maw.pull; if (d < maw.reach && d > 1) { ship.vx += (e.x - ship.x) / d * pull * dt; ship.vy += (e.y - ship.y) / d * pull * dt; } }
   });
 }
 
@@ -174,7 +174,7 @@ export function goDark(st, { ship }) {
     ship.vx = ship.vy = 0; ship.light = LIGHT_MAX; ship.inv = 2.5; ship.regen = 0;
     st.blobs.length = 0; st.bullets.length = 0; st.queue.length = 0; st.chunks.length = 0; st.slime.length = 0; st.webs.length = 0; st.torches.length = 0; ship.drone = null; ship.mass = 0; ship.dash = 0;
     st.enemies = st.enemies.filter(e => STATIC[e.type] || (e.type === 'magpie' && st.ff.some(f => f.status === FIREFLY.STOLEN && f.by === e.id)));
-    st.enemies.forEach(e => { if (STATIC[e.type]) { e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; e.tx = undefined; if (e.type === 'lurker') { e.mode = 'hide'; e.cool = 3; } if (e.type === 'carapace' || e.type === 'brood') { e.mode = 'sleep'; e.crack = 0; } if (e.type === 'siphon') { e.mode = 'closed'; e.cool = 5; e.mawOpen = 0; } if (e.type === 'boss') { e.mode = ''; e.exposed = 0; if (e.variant === 'mother') e.mawOpen = 0; else if (e.variant === 'king') e.chargesAgain = true; else e.chargeT = 5; } } });
+    st.enemies.forEach(e => { if (STATIC[e.type]) { e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; e.tx = undefined; if (e.type === 'boss') { e.mode = ''; e.exposed = 0; } Object.assign(e, kindOf(e).rests); } });
     st.ambientT = 10;
     if (inRing) { st.enemies = st.enemies.filter(e => e.type !== 'boss'); riseBoss(st); }   // the scenario is strung again: the guardian back in the nest, whole, the ring open
   }
