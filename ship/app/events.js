@@ -5,7 +5,7 @@ import { ring, screen, spawnParticles } from '../../engine/screen.js';
 import { seaDef } from '../content/journey.js';
 import { COMBOS, GEMS } from '../content/gems.js';
 import { BOSS_DEF } from '../content/shadows.js';
-import { HELM_FEEL, SHIP_R, STATION, STATIONS, TIMED } from '../content/tuning.js';
+import { SHIP_R, STATION, STATIONS, TIMED } from '../content/tuning.js';
 import { beaconAt, darkBeacons, doorMiddle } from '../rules/world.js';
 import { MUSIC, audio } from './audio.js';
 import { statsEvent } from './counts.js';
@@ -85,7 +85,7 @@ export function handleEvents(evs) {
       case 'fit':
         audio.fit(ev.tier); spawnParticles(ev.x, ev.y, GEMS[ev.k].col, 24, 120, 2, 1);
         if (ev.combo) { const c = COMBOS[ev.k], [p1, p2] = c.pair.split('+'); audio.combo(); toast(`${GEMS[p1].name} + ${GEMS[p2].name}: the ${c.name}${ev.tier > 2 ? ' II' : ''} on the ${STATIONS[ev.s].toLowerCase()} — ${c.desc}`, 5200); }
-        else toast(`${GEMS[ev.k].name} ${['', 'I', 'II', 'III'][ev.tier]} fitted to the ${STATIONS[ev.s].toLowerCase()}` + (ev.s === STATION.HELM && HELM_FEEL[ev.k] ? ' — ' + HELM_FEEL[ev.k] : ''), ev.s === STATION.HELM ? 4800 : 2600);
+        else toast(`${GEMS[ev.k].name} ${['', 'I', 'II', 'III'][ev.tier]} fitted to the ${STATIONS[ev.s].toLowerCase()}` + (ev.s === STATION.HELM && GEMS[ev.k].helm.feel ? ' — ' + GEMS[ev.k].helm.feel : ''), ev.s === STATION.HELM ? 4800 : 2600);
         break;
       case 'ignite': audio.ignite(); spawnParticles(ev.x, ev.y, '#ff9a3c', 10, 90, 2.2, .6); break;
       case 'slag': audio.ignite(); spawnParticles(ev.x, ev.y, '#ff6a30', 10, 80, 2, .6); break;

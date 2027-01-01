@@ -2,7 +2,7 @@
 import { device } from '../../engine/device.js';
 import { TAU, clamp, lerp } from '../../engine/math.js';
 import { ctx, glow } from '../../engine/screen.js';
-import { GEMS, gTier } from '../content/gems.js';
+import { GEMS, gTier, shieldOf } from '../content/gems.js';
 import { CREW_COLORS, LANTERN_ARC, SHIELD_ARC, SHIELD_R, SHIP_MAX, STATION, ST_POS, WALK_T } from '../content/tuning.js';
 import { blobPath } from './brushes.js';
 import { eyes } from './shadows.js';
@@ -95,17 +95,22 @@ export function drawLightArcs({ v, s }) {
   });
 }
 
+// a light's shot, by its gem; any other is a plain streak
+const SHOTS = {
+  metal(b) { ctx.fillStyle = '#e6ebf7'; ctx.beginPath(); ctx.arc(b.x, b.y, 2.6, 0, TAU); ctx.fill(); },
+  shard(b) { ctx.strokeStyle = '#fff1d0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(b.a) * 9, b.y - Math.sin(b.a) * 9); ctx.stroke(); },
+  flak(b, t) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 28, '255,170,80', .9); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff1d0'; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); ctx.fillStyle = '#d6dcea'; for (let k = 0; k < 4; k++) { const an = k / 4 * TAU + t * 8; ctx.beginPath(); ctx.arc(b.x + Math.cos(an) * 7, b.y + Math.sin(an) * 7, 1.8, 0, TAU); ctx.fill(); } },
+  flare(b, t) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 40, '255,224,138', .9); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff8dc'; blobPath(ctx, b.x, b.y, 6, t * 3, b.x, 3); ctx.fill(); },
+  net(b, t) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 14, '168,240,208', .6); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#c8f5de'; blobPath(ctx, b.x, b.y, 5, t * 3, b.x, 4); ctx.fill(); },
+  ember(b) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 26, '255,154,60', .9); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff1d0'; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); },
+  mire(b, t) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 14, '141,255,106', .7); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#c6ffb0'; blobPath(ctx, b.x, b.y, 4.5, t * 3, b.x, 3); ctx.fill(); },
+};
+
 export function drawBullets({ v, t, seen }) {
   ctx.lineCap = 'round';
   v.bullets.forEach(b => {
     if (!seen(b.x, b.y, 44)) return;
-    if (b.k === 'metal') { ctx.fillStyle = '#e6ebf7'; ctx.beginPath(); ctx.arc(b.x, b.y, 2.6, 0, TAU); ctx.fill(); return; }
-    if (b.k === 'shard') { ctx.strokeStyle = '#fff1d0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(b.a) * 9, b.y - Math.sin(b.a) * 9); ctx.stroke(); return; }
-    if (b.k === 'flak') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 28, '255,170,80', .9); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff1d0'; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); ctx.fillStyle = '#d6dcea'; for (let k = 0; k < 4; k++) { const an = k / 4 * TAU + t * 8; ctx.beginPath(); ctx.arc(b.x + Math.cos(an) * 7, b.y + Math.sin(an) * 7, 1.8, 0, TAU); ctx.fill(); } return; }
-    if (b.k === 'flare') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 40, '255,224,138', .9); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff8dc'; blobPath(ctx, b.x, b.y, 6, t * 3, b.x, 3); ctx.fill(); return; }
-    if (b.k === 'net') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 14, '168,240,208', .6); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#c8f5de'; blobPath(ctx, b.x, b.y, 5, t * 3, b.x, 4); ctx.fill(); return; }
-    if (b.k === 'ember') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 26, '255,154,60', .9); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff1d0'; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); return; }
-    if (b.k === 'mire') { ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 14, '141,255,106', .7); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#c6ffb0'; blobPath(ctx, b.x, b.y, 4.5, t * 3, b.x, 3); ctx.fill(); return; }
+    const look = SHOTS[b.k]; if (look) { look(b, t); return; }
     ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, 12, '255,210,122', .7); ctx.globalCompositeOperation = 'source-over';
     ctx.strokeStyle = '#fff2b8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(b.a) * 16, b.y - Math.sin(b.a) * 16); ctx.stroke();
   });
@@ -126,7 +131,7 @@ export function drawBramble({ s, t }) {
 export function drawShield({ v, s, t }) {
   {
     const manned = v.crew.some(cm => cm.station === STATION.SHIELD && cm.travel <= 0), gm = v.gems && v.gems[STATION.SHIELD], gk = gm ? gm.k : '', arc = s.arc || SHIELD_ARC;
-    const k = gk === 'gut' ? 'mire' : gk === 'forge' ? 'metal' : gk === 'barnacle' ? '' : gk, hot = gk === 'gut' || gk === 'forge', gtier = gTier(gm);
+    const { skin, hot: isHot } = shieldOf(gk), k = skin || '', hot = !!isHot, gtier = gTier(gm);
     const a0 = s.shieldA - arc / 2, a1 = s.shieldA + arc / 2;
     if (k === 'mire') {
       // the flytrap: a fleshy green lip hugging the shield arc, fatter with each meal

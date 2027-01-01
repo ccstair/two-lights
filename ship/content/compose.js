@@ -7,6 +7,7 @@
    hubFF, moss ...   how many of each are scattered over the field                     waves, gems   one letter each, from the legend in caves.js
    caves             which cave, on which side (L, R, T), how far along it, and the gem at its heart */
 import { CAVES } from './caves.js';
+import { GEM_CH } from './gems.js';
 
 const HUB_W = 44, HUB_H = 48, POCKET_L = 41, POCKET_T = 27, PAD_B = 6;
 const DOOR_GROUPS = ['u', 'v', 't', 'x', 'y', 'z'], TIMED_GROUPS = ['o', 'j'];
@@ -31,7 +32,7 @@ function prepPocket(def, W, groups) {
   const map = {};
   for (let r = 0; r < H; r++) for (let c = 0; c < Wd; c++) {
     const ch = g[r][c];
-    if (ch === 'B' || ch === 'M' || ch === 'E' || ch === 'A') g[r][c] = '.';   // a pocket's only gem is the reward at its heart
+    if (ch === 'B' || GEM_CH[ch]) g[r][c] = '.';   // a pocket's only gem is the reward at its heart
     else if ('uvt'.includes(ch) || 'UVT'.includes(ch)) { const lo = ch.toLowerCase(); if (!map[lo]) map[lo] = groups.reg.shift() || lo; g[r][c] = ch === lo ? map[lo] : map[lo].toUpperCase(); }
     else if (ch === 'o' || ch === 'O') { if (!map.o) map.o = groups.timed.shift() || 'o'; g[r][c] = ch === 'o' ? map.o : map.o.toUpperCase(); }
     else if (ch === 'w' && W.grade >= 2 && (r + c) % 2 === 0) g[r][c] = 'b';

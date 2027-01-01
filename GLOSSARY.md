@@ -54,6 +54,7 @@ The word on the left is the one to use. Some of the code is older than the words
 **Gem**: **Stone** (`metal`), **Ember** (`ember`) or **Flytrap** (`mire`).
 **Tier**: how many gems of a kind a station has, I to III.
 **Combo**: two kinds of gem in one station.
+**Action**: what a tap asks for at a station: **dash** or **blaze**. It comes from the gem there, or from the sea. In code: `ACTIONS` for its name and rest, `ACTS` for what it does.
 
 | | Shield | Helm | Lights |
 |---|---|---|---|

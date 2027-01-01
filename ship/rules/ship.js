@@ -1,9 +1,11 @@
 /* The crew's hands on the ship: walking, aiming, firing, flying, and going dark. */
 import { adiff, clamp, dist, lerp, lerpAngle, norm, rnd } from '../../engine/math.js';
-import { gTier } from '../content/gems.js';
+import { gTier, helmOf, helmProfile, lightOf, upTo } from '../content/gems.js';
 import { STATIC, kindOf } from '../content/shadows.js';
-import { BULLET_LIFE, BULLET_SPEED, CUR_SPEED, DASH_SPEED, DASH_T, FIREFLY, FIRE_INTERVAL, LANTERN_ARC, LIGHT_MAX, REGEN_EVERY, SHIELD_TURN, SHIP_MAX, SHIP_R, STATION, ST_POS, WALL_HURT, ZERO, dashCooldown, helmProfile } from '../content/tuning.js';
-import { damageEnemy, hurtShip, igniteNear, riseBoss } from './combat.js';
+import { CUR_SPEED, DASH_SPEED, DASH_T, FIREFLY, LANTERN_ARC, LIGHT_MAX, REGEN_EVERY, SHIELD_TURN, SHIP_MAX, SHIP_R, STATION, ST_POS, WALL_HURT, ZERO } from '../content/tuning.js';
+import { act, restActions } from './actions.js';
+import { damageEnemy, hurtShip, riseBoss } from './combat.js';
+import { HELMS } from './gems.js';
 import { collide, curAt, solidAt } from './sea.js';
 import { say } from './story.js';
 
@@ -17,6 +19,7 @@ export function crewWork(st, inputs, dt) {
     if (cm.station === STATION.HELM) { if (steerHelm(st, inp, mag, dt)) held.helm = true; }
     else if (cm.station === STATION.FRONT_LIGHT || cm.station === STATION.BACK_LIGHT) workLight(st, cm.station, inp, mag, dt);
     else if (cm.station === STATION.SHIELD && mag > .15) { turnShield(st.ship, inp, dt); held.shield = true; }
+    if (inp.d) act(st, cm.station, inp, mag);
   });
   return held;
 }
@@ -27,16 +30,7 @@ function steerHelm(st, inp, mag, dt) {
     const P = helmProfile(hg), want = mag * (SHIP_MAX * P.top), m0 = Math.hypot(inp.x, inp.y), k = Math.min(1, dt * P.resp);
     ship.vx = lerp(ship.vx, inp.x / m0 * want, k); ship.vy = lerp(ship.vy, inp.y / m0 * want, k);
   }
-  const dasher = hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix');
-  if (dasher && inp.d && ship.dashCool <= 0 && ship.dash <= 0) startDash(st, inp, mag);
   return held;
-}
-
-// the dash: asked for with a tap of its own, in the direction of the push (or dead ahead with the stick at rest). Never by reaching
-function startDash(st, inp, mag) {
-  const { ship } = st, m0 = Math.hypot(inp.x, inp.y), ux = mag > .2 ? inp.x / m0 : Math.cos(ship.a), uy = mag > .2 ? inp.y / m0 : Math.sin(ship.a);
-  ship.dash = DASH_T; ship.dashCool = dashCooldown(st.gems[STATION.HELM]); ship.vx = ux * DASH_SPEED; ship.vy = uy * DASH_SPEED; ship.inv = Math.max(ship.inv, DASH_T + .1);
-  st.stats.dashes++; st.events.push({ e: 'dash', x: ship.x, y: ship.y });
 }
 
 function turnShield(ship, inp, dt) {
@@ -49,35 +43,27 @@ function workLight(st, s, inp, mag, dt) {
   const { ship } = st, L = ship.lan[s - 1];
   L.a = lerpAngle(L.a, withinArc(mag > .15 ? Math.atan2(inp.y, inp.x) : L.a, s === STATION.FRONT_LIGHT ? ship.a : ship.a + Math.PI), Math.min(1, dt * 14));
   L.cool -= dt;
-  if (L.cool <= 0) { const g = st.gems[s]; L.cool = fireInterval(g ? g.k : ''); fireLight(st, s); }
+  if (L.cool <= 0) { const g = st.gems[s], k = g ? g.k : ''; L.cool = lightOf(k).every; fireLight(st, s, k); }
 }
 
 // a light swings only so far to either side of its own end of the ship
 function withinArc(want, centre) { const off = adiff(want, centre); return Math.abs(off) > LANTERN_ARC / 2 ? centre + Math.sign(off) * LANTERN_ARC / 2 : want; }
 
-// seconds between shots
-const LIGHT_INTERVAL = { metal: .24, ember: .44, mire: .17, net: .22, flare: .75, flak: .5 };
-const fireInterval = k => LIGHT_INTERVAL[k] || FIRE_INTERVAL;
-
 // one shot, or a spread of them, as the gem in that light has it
-function fireLight(st, s) {
-  const { ship } = st, L = ship.lan[s - 1], g = st.gems[s], k = g ? g.k : '', tier = gTier(g);
-  const [sx, sy] = ST_POS[s], ca = Math.cos(ship.a), sa = Math.sin(ship.a), bx = ship.x + sx * ca - sy * sa, by = ship.y + sx * sa + sy * ca;
-  const shot = (a, sp, life, extra) => st.bullets.push(Object.assign({ id: st.nextId++, x: bx, y: by, vx: Math.cos(a) * sp + ship.vx * .3, vy: Math.sin(a) * sp + ship.vy * .3, life, a, k, tier, dmg: 1 }, extra));
-  if (k === 'metal') { const n = 3 + tier; for (let i = 0; i < n; i++) shot(L.a + (i - (n - 1) / 2) * .17 + rnd(-.04, .04), 430, .28 + .05 * tier); }
-  else if (k === 'ember') shot(L.a, 390, 1.0, { dmg: 2 });
-  else if (k === 'mire') shot(L.a, 390, .9);
-  else if (k === 'net') shot(L.a + rnd(-.06, .06), 380, .85, { dmg: .8 });
-  else if (k === 'flare') shot(L.a, 260, 1.5, { dmg: 1 });
-  else if (k === 'flak') shot(L.a, 390, 1.0, { dmg: 1.5 });
-  else shot(L.a, BULLET_SPEED, BULLET_LIFE);
+function fireLight(st, s, k) {
+  const { ship } = st, L = ship.lan[s - 1], tier = gTier(st.gems[s]), { speed, life, dmg = 1, wobble, pellets, apart } = lightOf(k), n = pellets ? upTo(pellets, tier) : 1;
+  const [sx, sy] = ST_POS[s], ca = Math.cos(ship.a), sa = Math.sin(ship.a), x = ship.x + sx * ca - sy * sa, y = ship.y + sx * sa + sy * ca;
+  for (let i = 0; i < n; i++) {
+    const a = L.a + (pellets ? (i - (n - 1) / 2) * apart : 0) + (wobble ? rnd(-wobble, wobble) : 0);
+    st.bullets.push({ id: st.nextId++, x, y, vx: Math.cos(a) * speed + ship.vx * .3, vy: Math.sin(a) * speed + ship.vy * .3, life: upTo(life, tier), a, k, tier, dmg });
+  }
   st.events.push({ e: 'shoot', k });
 }
 
 // held: which of the helm and the shield a hand is working, as crewWork() says
 export function moveShip(st, dt, held) {
   const { ship } = st;
-  ship.dash = Math.max(0, ship.dash - dt); ship.dashCool = Math.max(0, ship.dashCool - dt);
+  ship.dash = Math.max(0, ship.dash - dt); restActions(ship, dt);
   const sp = easeSpeed(ship, helmProfile(st.gems[STATION.HELM]), dt, held.helm);
   leaveWake(st, sp, dt);
   if (ship.dash > 0) burnThrough(st, dt);
@@ -102,36 +88,19 @@ function easeSpeed(ship, profile, dt, helmHeld) {
   return sp;
 }
 
-function dropChunk(st, chunk) { st.chunks.push({ id: st.nextId++, ...chunk }); if (st.chunks.length > 30) st.chunks.shift(); }
+// what the helm's gem leaves behind a moving ship
+function leaveWake(st, sp, dt) { const hg = st.gems[STATION.HELM], H = hg && HELMS[hg.k]; if (H && H.wake) H.wake(st, sp, dt, gTier(hg)); }
 
-// what the helm's gem leaves behind a moving ship: flint, burrs or dew
-function leaveWake(st, sp, dt) {
-  const { ship } = st, hg = st.gems[STATION.HELM], hT = gTier(hg), hk = hg ? hg.k : '';
-  if ((hk === 'metal' || hk === 'caltrops') && sp > 60) {
-    ship.chaffT -= dt;
-    if (ship.chaffT <= 0) {
-      const burr = hk === 'caltrops', a = Math.atan2(ship.vy, ship.vx) + Math.PI; ship.chaffT = (burr ? .9 : 1.1) / hT;
-      dropChunk(st, { x: ship.x + Math.cos(a) * 34, y: ship.y + Math.sin(a) * 34, vx: Math.cos(a + rnd(-.5, .5)) * 40, vy: Math.sin(a + rnd(-.5, .5)) * 40, life: burr ? 9 : 6 + 2 * hT, dmg: burr ? .5 : hT >= 3 ? 3 : 2, barb: burr ? hT : 0 });
-    }
-  }
-  if (hk === 'mire' && sp > 40) {
-    ship.slimeT -= dt;
-    if (ship.slimeT <= 0) { ship.slimeT = .16; const life = 2.2 + .6 * hT; st.slime.push({ id: st.nextId++, x: ship.x - ship.vx * .08, y: ship.y - ship.vy * .08, life, life0: life, r: 24 + 3 * hT, dps: .5 + .4 * hT, nap: false, ct: hT }); if (st.slime.length > 40) st.slime.shift(); }
-  }
-}
-
-// a dash burns what it passes; a Comet's leaves hot stones too
+// a dash burns what it passes
 function burnThrough(st, dt) {
-  const { ship } = st, hg = st.gems[STATION.HELM], hT = gTier(hg), hk = hg ? hg.k : '', phoenix = hk === 'phoenix', dmg = (1.5 + .5 * (hg ? hT : 1)) * (phoenix ? 1.7 : 1) * dt / DASH_T;
+  const { ship } = st, hg = st.gems[STATION.HELM], hT = gTier(hg), hk = hg ? hg.k : '', { power = 1, reach = 14, feeds } = helmOf(hk).dash || {}, dmg = (1.5 + .5 * (hg ? hT : 1)) * power * dt / DASH_T;
   st.enemies.forEach(e => {
-    if (e.type === 'boss' || dist(e.x, e.y, ship.x, ship.y) >= SHIP_R + e.r + (phoenix ? 26 : 14)) return;
+    if (e.type === 'boss' || dist(e.x, e.y, ship.x, ship.y) >= SHIP_R + e.r + reach) return;
     const was = e.hp > 0; damageEnemy(st, e, dmg); e.burn = Math.max(e.burn, 1.5);
-    if (phoenix && was && e.hp <= 0) feedPhoenix(st, e, hT);
+    if (feeds && was && e.hp <= 0) feedPhoenix(st, e, hT);
   });
   st.events.push({ e: 'trail', x: ship.x, y: ship.y });
-  if (hk !== 'comet') return;
-  ship.chaffT -= dt; if (ship.chaffT <= 0) { ship.chaffT = .06; dropChunk(st, { x: ship.x - ship.vx * .03, y: ship.y - ship.vy * .03, vx: rnd(-30, 30), vy: rnd(-30, 30), life: 2.6 + .6 * hT, dmg: 1.2 + .4 * hT, hot: true }); }
-  igniteNear(st, ship.x, ship.y, 20, hT);
+  if (HELMS[hk] && HELMS[hk].burns) HELMS[hk].burns(st, dt, hT);
 }
 
 // the phoenix eats what it burns: every second kill (every kill at II) relights one lantern

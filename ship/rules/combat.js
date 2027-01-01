@@ -89,6 +89,11 @@ export function flakShards(st, b, x, y) {
   st.events.push({ e: 'burst', x, y, r: 30 });
 }
 
+export function nearestShadow(st, x, y) {
+  let best = null, bestDist = 1e9; st.enemies.forEach(e => { if (e.mode === 'hide') return; const d = dist(e.x, e.y, x, y); if (d < bestDist) { bestDist = d; best = e; } });
+  return best;
+}
+
 // the lure: shadows nearby go for a flare lantern or a wall torch instead of the ship
 export function lureFor(st, e) {
   let best = null, bestDist = 330;

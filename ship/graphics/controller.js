@@ -3,12 +3,13 @@ import { device } from '../../engine/device.js';
 import { TAU, clamp, dist } from '../../engine/math.js';
 import { ctx, glow, pad, screen } from '../../engine/screen.js';
 import { STICK_R, stickKnob, touch } from '../../engine/stick.js';
+import { actionAt, actionRest } from '../content/actions.js';
 import { GEMS } from '../content/gems.js';
 import { ETYPES, kindOf } from '../content/shadows.js';
-import { CREW_COLORS, FIREFLY, SHIP_MAX, STATION, STATIONS, dashCooldown } from '../content/tuning.js';
+import { CREW_COLORS, FIREFLY, SHIP_MAX, STATION, STATIONS } from '../content/tuning.js';
 import { BRASS, SERIF, palFor, plaque, wrapText } from './brushes.js';
 import { drawMotes, drawTrunks } from './forest.js';
-import { dashButton } from './overlay.js';
+import { actionButton } from './overlay.js';
 
 const ST_HINT = ['Thumb down anywhere, push to steer. Eyes on the TV.', 'Thumb down anywhere, push to aim. It fires while you hold.', 'Thumb down anywhere, push to aim. It fires while you hold.', 'Thumb down anywhere, push to turn the shield.'];
 const CTRL_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif';
@@ -116,16 +117,16 @@ function drawReadout({ R, px, py, s, station, walking, aRgb }) {
 }
 
 function drawDashRing({ v, R, px, py, s, station, walking }) {
-  // the dash, for a dashing helm gem: a ring round the dial that fills as it comes back
-  const hg = v.gems[STATION.HELM], dasher = station === STATION.HELM && !walking && hg && (hg.k === 'ember' || hg.k === 'comet' || hg.k === 'phoenix');
-  if (dasher) {
-    const G = GEMS[hg.k], DR = 10 + R * 1.18, ready = s.dashCool <= 0, total = dashCooldown(hg), frac = ready ? 1 : clamp(1 - s.dashCool / total, 0, 1);
-    ctx.strokeStyle = `rgba(${G.rgb},${ready ? .6 : .2})`; ctx.lineWidth = ready ? 2.5 : 1.5; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.arc(px, py, DR, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    if (!ready) { ctx.strokeStyle = `rgba(${G.rgb},.85)`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py, DR, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke(); }
-    ctx.fillStyle = `rgba(${G.rgb},.9)`; ctx.font = `600 12px ${CTRL_FONT}`; ctx.textAlign = 'center';
-    ctx.fillText(!ready ? 'dash in ' + s.dashCool.toFixed(1) : 'tap a second finger to ' + (hg.k === 'phoenix' ? 'blaze' : 'dash'), px, py + DR + 22); ctx.textAlign = 'left';
+  // this station's action, if it has one: a ring round the dial that fills as it comes back
+  const A = station >= 0 && !walking ? actionAt(v.lv, v.gems, station) : null, rest = A ? actionRest(s, station) : 0;
+  if (A) {
+    const DR = 10 + R * 1.18, ready = rest <= 0, frac = ready ? 1 : clamp(1 - rest / A.every, 0, 1);
+    ctx.strokeStyle = `rgba(${A.rgb},${ready ? .6 : .2})`; ctx.lineWidth = ready ? 2.5 : 1.5; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.arc(px, py, DR, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    if (!ready) { ctx.strokeStyle = `rgba(${A.rgb},.85)`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py, DR, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke(); }
+    ctx.fillStyle = `rgba(${A.rgb},.9)`; ctx.font = `600 12px ${CTRL_FONT}`; ctx.textAlign = 'center';
+    ctx.fillText(!ready ? `${A.id === 'blaze' ? 'dash' : A.hint} in ${rest.toFixed(1)}` : 'tap a second finger to ' + A.hint, px, py + DR + 22); ctx.textAlign = 'left';
   }
-  dashButton(dasher, s, hg);
+  actionButton(A, rest);
 }
 
 function drawThumb({ station, walking, aRgb }) {

@@ -1,6 +1,7 @@
 /* What floats in the sea: fireflies, moss, cages, doors, beacons, crystals, slime, webs, and the dark itself. */
 import { TAU, clamp, dist, hash, lerp, lerpAngle } from '../../engine/math.js';
 import { DARK_RES, ctx, dark, dctx, glow, particles, quality, rings } from '../../engine/screen.js';
+import { lightOf } from '../content/gems.js';
 import { kindOf } from '../content/shadows.js';
 import { CELL, FIREFLY } from '../content/tuning.js';
 import { blobPath, drawGem } from './brushes.js';
@@ -251,7 +252,7 @@ export function drawDarkness({ v, lv, s, P, S, offx, offy, hole }) {
   v.enemies.forEach(e => { if (e.mode === 'heart') hole(e.x, e.y, 380, .9); if (kindOf(e).maw && e.mawOpen > .3) hole(e.x, e.y, 200 * e.mawOpen, .8); if (e.type === 'spore') hole(e.x, e.y, 80, .7); });
   hole(lv.nestC.x, lv.nestC.y, v.nestOpen ? 300 : 170, .9);
   v.ff.forEach(f => { if (f.status !== FIREFLY.ABOARD) hole(f.x, f.y, 70, .8); });
-  v.bullets.forEach(b => hole(b.x, b.y, (b.k === 'ember' || b.k === 'flak') ? 90 : b.k === 'flare' ? 120 : 40, .8));
+  v.bullets.forEach(b => hole(b.x, b.y, lightOf(b.k).lamp, .8));
   (v.torches || []).forEach(z => hole(z.x, z.y, 240, .85));
   v.enemies.forEach(e => { if (e.flare > 0) hole(e.x, e.y, 240, .85); });
   (v.slime || []).forEach(z => { if (z.lit || z.hot) hole(z.x, z.y, 70, .7); });

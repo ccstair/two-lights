@@ -1,19 +1,18 @@
 /* Everything in flight or adrift: bullets, blobs, stone chunks, slime, and what the bramble and the flytrap do. */
 import { TAU, adiff, clamp, dist, lerp, lerpAngle } from '../../engine/math.js';
-import { ETYPES, STATIC, kindOf } from '../content/shadows.js';
+import { lightOf, shieldOf } from '../content/gems.js';
+import { STATIC, kindOf } from '../content/shadows.js';
 import { BEACON_HIT, BEACON_R, FIREFLY, SHIELD_ARC, SHIELD_R, SHIP_R } from '../content/tuning.js';
-import { addTorch, addWeb, burst, damageEnemy, flakShards, hurtShip, igniteNear, igniteSlime, spawnEnemy, spawnRing } from './combat.js';
+import { burst, damageEnemy, hurtShip, igniteNear, igniteSlime, nearestShadow, spawnEnemy, spawnRing } from './combat.js';
+import { LIGHTS, SHIELDS } from './gems.js';
 import { solidAt } from './sea.js';
 import { podReach } from './stations.js';
-
-const isFire = k => k === 'ember' || k === 'flak' || k === 'flare';
-const HIT_ROOM = { ember: 16, flak: 14, flare: 14, net: 10 };   // how near a miss still counts, by gem
 
 export function flyBullets(st, dt) {
   for (let i = st.bullets.length - 1; i >= 0; i--) {
     const b = st.bullets[i];
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-    if (isFire(b.k)) igniteNear(st, b.x, b.y, 4, b.tier);
+    if (lightOf(b.k).lights) igniteNear(st, b.x, b.y, 4, b.tier);
     if (b.life <= 0 || solidAt(st, b.x, b.y)) { endBullet(st, b, dt); st.bullets.splice(i, 1); }
     else if (hitShadow(st, b) || hitCage(st, b) || hitBeacon(st, b)) st.bullets.splice(i, 1);
   }
@@ -21,19 +20,17 @@ export function flyBullets(st, dt) {
 
 // spent, or stopped by rock: some gems leave something where it ended, a step back from the wall
 function endBullet(st, b, dt) {
-  const px = b.x - b.vx * dt * 1.5, py = b.y - b.vy * dt * 1.5;
-  if (b.life > 0) { st.events.push({ e: 'spark', x: b.x, y: b.y }); if (b.k === 'ember') burst(st, b.x, b.y, 70 + 22 * b.tier, 2, null); }
-  if (b.k === 'net') addWeb(st, px, py, b.tier);
-  else if (b.k === 'flare') addTorch(st, px, py, b.tier);
-  else if (b.k === 'flak') flakShards(st, b, px, py);
+  const px = b.x - b.vx * dt * 1.5, py = b.y - b.vy * dt * 1.5, L = LIGHTS[b.k];
+  if (b.life > 0) { st.events.push({ e: 'spark', x: b.x, y: b.y }); if (L && L.hitsRock) L.hitsRock(st, b); }
+  if (L && L.ends) L.ends(st, b, px, py);
 }
 
 // each of these says whether the bullet hit, and is used up
 function hitShadow(st, b) {
-  const e = st.enemies.find(z => z.mode !== 'hide' && !(z.sink > .5) && dist(b.x, b.y, z.x, z.y) < z.r + (HIT_ROOM[b.k] || 5)); if (!e) return false;
+  const e = st.enemies.find(z => z.mode !== 'hide' && !(z.sink > .5) && dist(b.x, b.y, z.x, z.y) < z.r + lightOf(b.k).room); if (!e) return false;
   if (kindOf(e).shell && e.crack <= 0) { hitArmour(st, b, e); return true; }
   damageEnemy(st, e, b.dmg || 1, b.x, b.y); e.vx += b.vx * .08; e.vy += b.vy * .08;
-  gemStrikes(st, b, e);
+  const L = LIGHTS[b.k]; if (L && L.strikes) L.strikes(st, b, e);
   return true;
 }
 
@@ -41,15 +38,6 @@ function hitShadow(st, b) {
 function hitArmour(st, b, e) {
   const behind = (b.vx * Math.cos(e.face) + b.vy * Math.sin(e.face)) / (Math.hypot(b.vx, b.vy) || 1) > .55;
   if (behind) { e.crack = .001; damageEnemy(st, e, (b.dmg || 1) * .8, b.x, b.y); e.crack = 0; } else st.events.push({ e: 'clank', x: b.x, y: b.y });
-}
-
-// what the light's gem adds to a hit
-function gemStrikes(st, b, e) {
-  if (b.k === 'ember') burst(st, b.x, b.y, 70 + 22 * b.tier, 2, e);
-  else if (b.k === 'net') { addWeb(st, e.x, e.y, b.tier); e.stuck = Math.max(e.stuck || 0, e.type === 'boss' ? .25 : .9); e.webT = b.tier; }
-  else if (b.k === 'flare') { if (ETYPES[e.type].heavy) addTorch(st, b.x, b.y, b.tier); else { e.flare = 3.5 + b.tier; e.flareCt = b.tier; st.events.push({ e: 'lantern', x: e.x, y: e.y }); } }
-  else if (b.k === 'flak') { flakShards(st, b, b.x, b.y); e.burn = Math.max(e.burn, 1); }
-  else if (b.k === 'mire') { const R = 100 + 30 * b.tier; st.enemies.forEach(o => { if (o !== e && o.mode !== 'hide' && dist(o.x, o.y, e.x, e.y) < R) { o.slow = Math.max(o.slow, 2.2); if (b.tier >= 3) damageEnemy(st, o, 1); } }); e.slow = Math.max(e.slow, 2.5 + .5 * b.tier); st.events.push({ e: 'glob', x: b.x, y: b.y, r: R }); }
 }
 
 function hitCage(st, b) {
@@ -61,7 +49,7 @@ function hitCage(st, b) {
 
 function hitBeacon(st, b) {
   const { beacons } = st.lv, k = beacons.findIndex((bc, i) => !(st.beacon[i] >= 1 && !bc.timed) && !(dist(b.x, b.y, bc.x, bc.y) > BEACON_R + 4)); if (k < 0) return false;
-  const bc = beacons[k]; st.beacon[k] = Math.min(1, st.beacon[k] + (isFire(b.k) ? .4 : bc.timed ? .1 : b.k === 'shard' ? .03 : BEACON_HIT)); st.events.push({ e: 'spark', x: b.x, y: b.y });
+  const bc = beacons[k]; st.beacon[k] = Math.min(1, st.beacon[k] + (lightOf(b.k).lights ? .4 : bc.timed ? .1 : b.k === 'shard' ? .03 : BEACON_HIT)); st.events.push({ e: 'spark', x: b.x, y: b.y });
   if (!bc.timed && st.beacon[k] >= 1) { st.events.push({ e: 'beacon', x: bc.x, y: bc.y }); openDoorIfLit(st, bc.g); }
   return true;
 }
@@ -125,7 +113,7 @@ function holdInWebs(st, dt) {
 
 export function bramblePatrols(st, { dt, ship, shieldGem, shieldTier }) {
   // the flytrap hunts: a trap on a stalk reaches out toward a shadow near the shield and drags it in, thinning the shield meanwhile
-  if (shieldGem === 'barnacle') {
+  if (shieldOf(shieldGem).prowls) {
     // the Bramble: a thorned trap that patrols the shield side and bites whatever enters its strike zone
     const dr = ship.drone || (ship.drone = { x: ship.x, y: ship.y, bite: 0 });
     dr.bite = Math.max(0, dr.bite - dt);
@@ -149,7 +137,7 @@ export function bramblePatrols(st, { dt, ship, shieldGem, shieldTier }) {
 }
 
 export function flytrapHunts(st, { dt, ship, shieldGem, shieldTier, eatable }) {
-  if (shieldGem === 'mire' || shieldGem === 'gut') {
+  if (shieldOf(shieldGem).traps) {
     const pod = ship.pod || (ship.pod = { a: ship.shieldA, len: 0, tid: 0, cool: 0 });
     pod.cool = Math.max(0, pod.cool - dt);
     const reach = podReach(st), baseArc = Math.min(SHIELD_ARC * 1.1, SHIELD_ARC * (.38 + .12 * (shieldTier - 1)) + ship.mass * SHIELD_ARC * .45);
@@ -199,11 +187,6 @@ function hatchWisps(st, b) {
   st.events.push({ e: 'burst', x: b.x, y: b.y, r: 40 });
 }
 
-function nearestShadow(st, x, y) {
-  let best = null, bestDist = 1e9; st.enemies.forEach(e => { if (e.mode === 'hide') return; const d = dist(e.x, e.y, x, y); if (d < bestDist) { bestDist = d; best = e; } });
-  return best;
-}
-
 // a reflected shot homes in on the nearest shadow. Says whether it struck one
 function flyReflected(st, b, dt) {
   const target = nearestShadow(st, b.x, b.y);
@@ -214,13 +197,9 @@ function flyReflected(st, b, dt) {
   return true;
 }
 
-// a blob meets the shield: an Ember aims it at a shadow, a Stone bounces it, anything else stops it. Says whether it flies on
-function shieldTurns(st, b, { ship, shieldGem, shieldTier }) {
-  const an = Math.atan2(b.y - ship.y, b.x - ship.x), nx = Math.cos(an), ny = Math.sin(an), toRim = () => { b.x = ship.x + nx * (SHIELD_R + 12); b.y = ship.y + ny * (SHIELD_R + 12); };
-  if (shieldGem === 'ember') { const target = nearestShadow(st, b.x, b.y), ta = target ? Math.atan2(target.y - b.y, target.x - b.x) : an; b.vx = Math.cos(ta) * 300; b.vy = Math.sin(ta) * 300; b.ref = shieldTier; b.life = 3; toRim(); st.events.push({ e: 'mirror', x: b.x, y: b.y }); return true; }
-  if (shieldGem === 'metal') { const dot = b.vx * nx + b.vy * ny; b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny; toRim(); b.life = Math.min(b.life, 1.2); b.ref = 0.0001; st.events.push({ e: 'block', x: b.x, y: b.y }); return true; }
-  if (shieldGem === 'forge') { st.slime.push({ id: st.nextId++, x: b.x, y: b.y, life: 2.6, life0: 2.6, r: 24 + 4 * shieldTier, dps: 1.4 + .5 * shieldTier, hot: true }); if (st.slime.length > 40) st.slime.shift(); st.events.push({ e: 'slag', x: b.x, y: b.y }); return false; }
-  if (shieldGem === 'mire' || shieldGem === 'gut') ship.mass = Math.max(0, ship.mass - .22);
-  st.events.push({ e: 'block', x: b.x, y: b.y });
-  return false;
+// a blob meets the shield: its gem may send it back. Anything else stops it. Says whether it flies on
+function shieldTurns(st, b, near) {
+  const an = Math.atan2(b.y - near.ship.y, b.x - near.ship.x), S = SHIELDS[near.shieldGem];
+  if (S && S.turns) return S.turns(st, b, near, { an, nx: Math.cos(an), ny: Math.sin(an) });
+  st.events.push({ e: 'block', x: b.x, y: b.y }); return false;
 }
