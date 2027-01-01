@@ -15,7 +15,7 @@ import { handleEvents } from './events.js';
 import { applyCommand, setSail, startGame } from './flow.js';
 import { setConn, voiceButton } from './hud.js';
 import { sendWholeSea } from './frame.js';
-import { makeWhole } from './parts.js';
+import { makeWhole, missedAPart } from './parts.js';
 import { readPushMessage } from './push.js';
 import { openRefit } from './refit.js';
 import { passFor, selectSlot, writeSave } from './saves.js';
@@ -131,6 +131,7 @@ const COMMANDS = {
   talkskip(d) { if (session.state) sceneSkip(session.state, String(d.id)); },
   cutnext() { cutAdvance(); },
   cutskip() { closeCut(true); },
+  whole() { sendWholeSea(); },
 };
 // what only a TV's controllers may ask for
 const TV_COMMANDS = {
@@ -161,10 +162,12 @@ const NEWS = {
   go() { begin('ctrl'); },
   save(d) { writeSave(d.d); },
   ev(d) { if (session.remote && Array.isArray(d.ev)) handleEvents(d.ev); },
-  s(d) { const snap = session.remote && makeWhole(session.remote.last, d); if (snap) takeSnapshot(session.remote.last = snap); },
+  s(d) { if (session.remote) askWhatWasMissed(session.remote, d.n); const snap = session.remote && makeWhole(session.remote.last, d); if (snap) takeSnapshot(session.remote.last = snap); },
 };
 
 function begin(mode) { if (!session.running) { startGame(mode); show('s-howto'); } }
+
+function askWhatWasMissed(remote, n) { if (missedAPart(remote.n, n)) net.send({ t: 'cmd', c: 'whole' }); remote.n = n; }
 
 function takeSnapshot(d) {
   if (d.ak) session.hand.heard(d.ak, performance.now());
@@ -183,7 +186,7 @@ function followWait(why) {
 }
 
 function keepSnapshot(remote, d) {
-  remote.snaps.push({ t: performance.now(), s: d }); if (remote.snaps.length > 6) remote.snaps.shift();
+  const now = performance.now(); remote.clock.came(d.at, now); remote.snaps.push({ t: now, at: d.at, s: d }); if (remote.snaps.length > 12) remote.snaps.shift();
   // a new sea, or this one again: nothing to blend with from before, and the camera starts on the ship
   if (d.lap !== remote.lap) { remote.snaps.splice(0, remote.snaps.length - 1); remote.lap = d.lap; remote.sea = d.sea; remote.lv = parseLevel(d.sea); cam.init = false; showIntro(d.sea); }
 }

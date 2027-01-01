@@ -105,3 +105,10 @@ test('a link that loses one message in three: the guest flies, dashes, and ends 
   await shipOnFirefly(host); await expect(host.$('#hud-ff')).toHaveText(/✦ [1-9]/); await expect(guest.$('#hud-ff')).toHaveText(await host.$('#hud-ff').textContent());
   await host.sim(ls => ls.level('undertow')); await expect(guest.$('#hud-level')).toHaveText(await host.$('#hud-level').textContent());
 });
+
+test('a door that opens while nothing gets through is open for the guest as soon as the link is back', async ({ crew }) => {
+  const { host, guest } = await crew.pair(); await host.calmSea(); await host.page.waitForTimeout(500);
+  await host.page.evaluate(() => { const on = window.__ls.net.on, was = on.message; window.__asked = 0; on.message = (d, i) => { if (d.c === 'whole') window.__asked++; return was(d, i); }; });
+  await host.link({ lose: 1 }); await host.sim(ls => { const s = ls.state; s.doorOpen[Object.keys(s.doorOpen)[0]] = true; }); await host.page.waitForTimeout(400); await host.link({ lose: 0 });
+  await guest.until(ls => Object.values(ls.view.doorOpen).some(Boolean), null, 2000); await host.page.waitForTimeout(600); expect(await host.page.evaluate(() => window.__asked)).toBe(1);
+});

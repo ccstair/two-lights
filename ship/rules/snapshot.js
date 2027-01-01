@@ -2,7 +2,7 @@
    snapshots back into the same shape as hostView(). A new piece of state that guests must see goes in all three. */
 import { clamp, lerp, lerpAngle } from '../../engine/math.js';
 import { kindOf } from '../content/shadows.js';
-import { DOOR_GROUPS, SNAP_MS } from '../content/tuning.js';
+import { DOOR_GROUPS } from '../content/tuning.js';
 import { logLine } from './log.js';
 import { podReach, shieldArc } from './stations.js';
 
@@ -43,12 +43,12 @@ export function newestShip(remote) {
   return { at: t, ship: { x: h[0], y: h[1], a: h[2], vx: h[3], vy: h[4], shieldA: h[5], lan: [{ a: h[6] }, { a: h[7] }], light: h[8], inv: h[9], mass: h[10], dash: h[11], dashCool: h[19] || 0, rests: s.rs ? s.rs.slice() : undefined } };
 }
 
-export function guestView(remote, now) {
+// `when` is a moment in the host's time, see playoutClock() in ship/app/playout.js. Each of remote.snaps: s, what came; at, when it left, in that time; t, when it came, in this device's
+export function guestView(remote, when) {
   const sn = remote.snaps; if (!sn.length || !remote.lv) return null;
-  const rt = now - SNAP_MS * 1.6;
   let a = sn[0], b = sn[0];
-  for (let i = 0; i < sn.length; i++) { if (sn[i].t <= rt) a = sn[i]; if (sn[i].t >= rt) { b = sn[i]; break; } b = sn[i]; }
-  const u = b.t > a.t ? clamp((rt - a.t) / (b.t - a.t), 0, 1) : 1;
+  for (let i = 0; i < sn.length; i++) { if (sn[i].at <= when) a = sn[i]; if (sn[i].at >= when) { b = sn[i]; break; } b = sn[i]; }
+  const u = b.at > a.at ? clamp((when - a.at) / (b.at - a.at), 0, 1) : 1;
   const A = a.s, B = b.s, L = sn[sn.length - 1].s;
   const byId = (arr) => { const m = new Map(); arr.forEach(x => m.set(x[0], x)); return m; };
   const Ab = byId(A.bl), Ae = byId(A.en), Abb = byId(A.bb);
