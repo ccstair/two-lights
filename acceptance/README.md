@@ -18,6 +18,8 @@ npm run bench                  # the benchmarks, alone on a quiet machine, about
 
 **Stateless.** Every test has its own server on a free port, its own matchmaking and new browser profiles. Requests to the internet are blocked, and fail the test. Nothing carries over between tests or passes, and `results/` is wiped on each run.
 
+**No sound.** Test browsers get a sound card made of nothing ([silence.js](silence.js)). With real ones, a few hundred tests left the Mac's sound service stuck and every program crackling. So the tests cannot hear whether the music sounds right. Count what is open with `pmset -g assertions | grep -c BuiltInSpeaker`; on a Mac that got stuck, `sudo killall coreaudiod` helps.
+
 **Dice.** Each pass seeds `Math.random` and prints the seed. `ACCEPTANCE_SEED=<seed> npm test` rolls the same dice again. The game still runs on the real clock, so a replay is close but not frame for frame.
 
 **When one fails**, `results/` has a screenshot of every device and a trace: `npx playwright show-trace <trace.zip>`.

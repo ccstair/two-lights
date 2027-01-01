@@ -2,6 +2,7 @@
 const base = require('@playwright/test');
 const { devices } = base;
 const { startWorld } = require('./server');
+const { QUIET_BROWSER, noLoudspeaker } = require('./silence');
 const { expect } = base;
 
 const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -69,12 +70,12 @@ const test = base.test.extend({
 
   crew: async ({ world, playwright, browserName, contextOptions, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch }, use, info) => {
     const browsers = {}, contexts = [], trouble = [];
-    const browser = async engine => browsers[engine] = browsers[engine] || await playwright[engine].launch({ headless: info.project.use.headless !== false, args: engine === 'chromium' ? LOCAL_RTC : [] });
+    const browser = async engine => browsers[engine] = browsers[engine] || await playwright[engine].launch({ headless: info.project.use.headless !== false, args: engine === 'chromium' ? [...LOCAL_RTC, ...QUIET_BROWSER] : [] });
     const PHONE = { engine: browserName, screen: { ...contextOptions, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } };
     const open = async (name, path, { engine, screen }) => {
       const b = await browser(engine), ctx = await b.newContext(screen); contexts.push(ctx);
       await ctx.route(u => u.protocol.startsWith('http') && u.hostname !== '127.0.0.1', r => { trouble.push(`${name} reached for the internet: ${r.request().url()}`); return r.abort(); });
-      await ctx.addInitScript(instruments, hash([process.env.ACCEPTANCE_SEED, info.titlePath.join('/'), name].join('|')));
+      await ctx.addInitScript(noLoudspeaker); await ctx.addInitScript(instruments, hash([process.env.ACCEPTANCE_SEED, info.titlePath.join('/'), name].join('|')));
       const page = await ctx.newPage(); page.on('pageerror', e => HARMLESS.test(e.message) || trouble.push(`${name}: ${e.stack || e.message}`));
       await page.goto(world.url + path);
       const d = new Device(name, page); d.isTv = screen === TV.screen; return d;
