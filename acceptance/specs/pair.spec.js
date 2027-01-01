@@ -33,6 +33,18 @@ test('the players swap the helm and the front light, and fly and fire at the sam
   await flyAndFire(guest, host, -1);
 });
 
+// Chrome now and then loses what a host sends in the instant its guest's link opens. So the guest says hello first, and the host answers
+test('a guest comes aboard though the host’s first words to it are lost', async ({ crew }) => {
+  const { host, guest } = await crew.pair(null, { host: { lostAtOpen: true } });
+  await expect(guest.$('#hud-level')).toHaveText(await host.$('#hud-level').textContent());
+});
+
+// nobody has seen a phone lose its own first words, but not every browser could be tried, so a guest says hello until it is answered
+test('a guest comes aboard though its own first hello is lost', async ({ crew }) => {
+  const { host, guest } = await crew.pair(null, { guest: { lostAtOpen: true } });
+  await expect(guest.$('#hud-level')).toHaveText(await host.$('#hud-level').textContent());
+});
+
 test('a code nobody is hosting says so', async ({ crew }) => {
   const p = await crew.phone('Guest'); await p.tap('#btn-join'); await p.$('#join-code').fill('ZZZZ'); await p.tap('#btn-join-go');
   await expect(p.$('#join-status')).toContainText('No game with that code yet');
