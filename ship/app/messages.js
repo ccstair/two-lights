@@ -18,7 +18,7 @@ import { selectSlot, writeSave } from './saves.js';
 import { closeCut, cutAdvance, cutRemote } from './scenes.js';
 import { hideScreens, show, showIntro, showWait, toast } from './screens.js';
 import { ctl, session } from './session.js';
-import { ctrlHello, ctrlLobbyRender, ctrlToLobby, onCtrlConnected, onCtrlDisconnected, sendLobby, tvLobby, tvLobbyRender, tvStart } from './tv.js';
+import { ctrlHello, ctrlLobbyRender, ctrlToLobby, greetCtrl, onCtrlConnected, onCtrlDisconnected, sendLobby, tvLobby, tvLobbyRender, tvStart } from './tv.js';
 import { WAIT, lostLinkCard, partnerWaitCard } from './waiting.js';
 
 net.prefix = PEER_PREFIX;
@@ -53,8 +53,10 @@ function setPartnerPaused(on, why) {
 function onConnected() {
   voice.reconnected();
   session.partnerPaused = false;
-  if (net.role === 'host') { if (!session.running) { startGame('host'); show('s-howto'); } else hideScreens(); }
-  else if (session.running) hideScreens();   // a guest or controller that found its way back; a fresh guest starts when the other side says hello
+  if (net.role === 'host') { if (!session.running) { startGame('host'); show('s-howto'); } else hideScreens(); return; }
+  if (session.running) hideScreens();   // a guest or controller that found its way back; a fresh one starts when the other side says hello
+  // The phone that called speaks first, and the device that runs the sea answers (greet, below). That device answered the call, and what the side
+  // that answered sends in the very turn its link opens, Chrome now and then loses: the phone then said "Connected" and stayed on the join screen
   net.send({ t: 'hello', v: 2 });
 }
 
@@ -63,7 +65,7 @@ function onDisconnected() { if (session.running) showWait(lostLinkCard(net.role 
 function onMessage(d, seat) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'voice') partnerMic(!!d.on);
-  else if (net.role === 'host' || net.role === 'tv') { const who = net.role === 'tv' ? (seat | 0) : 1; if (d.t === 'in') takePush(d, who); else if (d.t === 'cmd') obey(d, who); }
+  else if (net.role === 'host' || net.role === 'tv') { const who = net.role === 'tv' ? (seat | 0) : 1; if (d.t === 'hello') greet(who); else if (d.t === 'in') takePush(d, who); else if (d.t === 'cmd') obey(d, who); }
   else if (Object.hasOwn(NEWS, d.t)) NEWS[d.t](d);
 }
 
@@ -73,6 +75,9 @@ function partnerMic(on) {
 }
 
 /* ---- the device that runs the sea hears ---- */
+
+// a phone said hello, so its link carries words now: say hello back, and it begins
+function greet(who) { if (net.role === 'tv') greetCtrl(who); else net.send({ t: 'hello', v: 2 }); }
 
 function takePush(d, who) { const push = readPushMessage(d, performance.now()); if (net.role === 'tv') ctl.in[who] = push; else session.guestInput = push; }
 
