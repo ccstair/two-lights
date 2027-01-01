@@ -77,17 +77,17 @@ const test = base.test.extend({
       tv: () => open('TV', 'tv', TV),
       // alone with the copilot, past the cards and the opening scene
       async solo() { const p = await crew.phone('Solo'); await p.tap('#btn-solo'); await p.readHowto(); await p.skipScene(); return p; },
-      // two phones in the lobby: one reads out the code, the other types it. hostLink is what is wrong with the host's link, if anything
-      async lobby(save, hostLink) {
+      // two phones in the lobby: one reads out the code, the other types it. links is what is wrong with the host's link or the guest's, if anything
+      async lobby(save, links = {}) {
         const host = await crew.phone('Host'), guest = await crew.guest();
         if (save) { await host.page.evaluate(s => localStorage.setItem('ls-save-v2-0', JSON.stringify(s)), save); await host.page.reload(); }
         await host.tap('#btn-host'); await expect(host.$('#host-status')).toHaveText('Waiting for your partner…');
-        const code = await host.$('#host-code').textContent(); if (hostLink) await host.link(hostLink);
+        const code = await host.$('#host-code').textContent(); if (links.host) await host.link(links.host); if (links.guest) await guest.link(links.guest);
         await guest.tap('#btn-join'); await guest.$('#join-code').fill(code); await guest.tap('#btn-join-go');
         return { host, guest, code };
       },
       // both aboard. With a save, the host picks that journey up and there is no opening scene
-      async pair(save, hostLink) { const p = await crew.lobby(save, hostLink); await p.guest.readHowto(); await p.host.readHowto(); if (!save) await p.host.skipScene(); await expect(p.guest.$('#s-cut')).toBeHidden(); return p; },
+      async pair(save, links) { const p = await crew.lobby(save, links); await p.guest.readHowto(); await p.host.readHowto(); if (!save) await p.host.skipScene(); await expect(p.guest.$('#s-cut')).toBeHidden(); return p; },
       // the TV on its lobby screen, and phones that follow the link in its QR code. tvLink is what is wrong with the TV's link, if anything
       async tvLobby(phones, tvLink) {
         const tv = await crew.tv(); await tv.tap('#btn-tv-begin');
