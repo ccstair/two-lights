@@ -21,8 +21,7 @@ export function step(st, inputs, dt) {
   const { ship, lv } = st;
   ship.inv = Math.max(0, ship.inv - dt);
 
-  const helmHeld = crewWork(st, inputs, dt);
-  moveShip(st, dt, helmHeld);
+  moveShip(st, dt, crewWork(st, inputs, dt));
   flyBullets(st, dt);
 
   // what everything after this needs to know about the ship, gathered once

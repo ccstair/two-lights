@@ -7,18 +7,18 @@ import { damageEnemy, hurtShip, igniteNear, riseBoss } from './combat.js';
 import { collide, curAt, solidAt } from './sea.js';
 import { say } from './story.js';
 
-// every hand does what its station does. Says whether anyone is holding the helm
+// every hand does what its station does. Says which of the helm and the shield a hand is working
 export function crewWork(st, inputs, dt) {
-  let helmHeld = false;
+  const held = { helm: false, shield: false };
   st.crew.forEach((cm, i) => {
     cm.travel = Math.max(0, cm.travel - dt);
     if (cm.station < 0 || cm.travel > 0) return;
     const inp = inputs[i] || ZERO, mag = Math.min(1, Math.hypot(inp.x, inp.y));
-    if (cm.station === STATION.HELM) { if (steerHelm(st, inp, mag, dt)) helmHeld = true; }
+    if (cm.station === STATION.HELM) { if (steerHelm(st, inp, mag, dt)) held.helm = true; }
     else if (cm.station === STATION.FRONT_LIGHT || cm.station === STATION.BACK_LIGHT) workLight(st, cm.station, inp, mag, dt);
-    else if (cm.station === STATION.SHIELD && mag > .15) turnShield(st.ship, inp, dt);
+    else if (cm.station === STATION.SHIELD && mag > .15) { turnShield(st.ship, inp, dt); held.shield = true; }
   });
-  return helmHeld;
+  return held;
 }
 
 function steerHelm(st, inp, mag, dt) {
@@ -74,17 +74,24 @@ function fireLight(st, s) {
   st.events.push({ e: 'shoot', k });
 }
 
-export function moveShip(st, dt, helmHeld) {
+// held: which of the helm and the shield a hand is working, as crewWork() says
+export function moveShip(st, dt, held) {
   const { ship } = st;
   ship.dash = Math.max(0, ship.dash - dt); ship.dashCool = Math.max(0, ship.dashCool - dt);
-  const sp = easeSpeed(ship, helmProfile(st.gems[STATION.HELM]), dt, helmHeld);
+  const sp = easeSpeed(ship, helmProfile(st.gems[STATION.HELM]), dt, held.helm);
   leaveWake(st, sp, dt);
   if (ship.dash > 0) burnThrough(st, dt);
   ship.x += ship.vx * dt; ship.y += ship.vy * dt;
   driftInWater(st, dt);
   hitWalls(st);
-  if (sp > 25) ship.a = lerpAngle(ship.a, Math.atan2(ship.vy, ship.vx), Math.min(1, dt * 5));
+  if (sp > 25) comeRound(ship, dt, held.shield);
   regenLight(st, dt);
+}
+
+// the bow comes round to the way the ship is going. A shield nobody is turning comes round with it, so it stays on the side it was put
+function comeRound(ship, dt, shieldHeld) {
+  const was = ship.a; ship.a = lerpAngle(ship.a, Math.atan2(ship.vy, ship.vx), Math.min(1, dt * 5));
+  if (!shieldHeld) ship.shieldA = norm(ship.shieldA + adiff(ship.a, was));
 }
 
 // coasts when nobody steers, and never goes over the top speed. Gives the speed before the cap
