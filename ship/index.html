@@ -125,9 +125,6 @@
   /* with the map in the top corner, word from the ship sits beside it instead of under it */
   body:not(.tv) #stage:has(#mini.on) #toast { left: 10px; max-width: calc(100% - 178px); text-align: left; transform: translateY(-8px); }
   body:not(.tv) #stage:has(#mini.on) #toast.show { transform: translateY(0); }
-  /* a gem's notice takes the whole width, over the map: a few lines there, and the ship stays in sight */
-  body:not(.tv) #stage:has(#mini) #toast.gem { left: 10px; right: 10px; top: 10px; max-width: none; text-align: left; }
-  body:not(.tv) #stage:has(#mini) #sub.show ~ #toast.gem { top: 72px; }
   /* Dash: a round brass button on the side the steering thumb is not. Its rim drains and refills with the cooldown */
   #btn-dash { position: absolute; right: 14px; bottom: 16px; width: 76px; height: 76px; border-radius: 50%; border: 0; padding: 0; z-index: 5; touch-action: none; -webkit-tap-highlight-color: transparent; cursor: pointer;
     background: conic-gradient(var(--g, #ffb347) var(--f, 100%), rgba(255,255,255,.12) 0); opacity: .55; transition: opacity .15s, transform .08s; }
@@ -136,6 +133,9 @@
   #btn-dash.ready { opacity: .95; box-shadow: 0 0 22px color-mix(in srgb, var(--g, #ffb347) 55%, transparent); }
   #btn-dash:active { transform: scale(.93); }
   #btn-dash span { position: absolute; inset: 4px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, rgba(44,31,18,.98), rgba(12,8,5,.98)); color: var(--text); font-family: var(--display); font-size: 12px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; pointer-events: none; }
+  /* a gem's notice takes the whole width, over the map: a few lines there, and the ship stays in sight */
+  body:not(.tv) #stage:has(#mini) #toast.gem { left: 10px; right: 10px; top: 10px; max-width: none; text-align: left; }
+  body:not(.tv) #stage:has(#mini) #sub.show ~ #toast.gem { top: 72px; }
   #hold { z-index: 6; }
   #btn-dash.left ~ #hold, #hold.up { bottom: 104px; }
   .opts { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 4px; }
