@@ -2,6 +2,7 @@
 import { TAU, clamp, dist, hash } from '../../engine/math.js';
 import { ctx, glow } from '../../engine/screen.js';
 import { BOSS_DEF, ETYPES, kindOf } from '../content/shadows.js';
+import { sideOf, wearsPlates } from '../rules/shell-king.js';
 import { SERIF, blobPath, leafPath } from './brushes.js';
 
 export function eyes(g, x, y, dx, dy, r, col = '#efe6ff') { g.fillStyle = col; g.beginPath(); g.arc(x - dx, y + dy, r, 0, TAU); g.fill(); g.beginPath(); g.arc(x + dx, y + dy, r, 0, TAU); g.fill(); }
@@ -10,6 +11,7 @@ export function eyes(g, x, y, dx, dy, r, col = '#efe6ff') { g.fillStyle = col; g
    a bark gall, a stag beetle, a pitcher plant, a pike, a leaf eddy, a puffball, a thistle burr, and the Dark itself, a cowl of smoke and root.
    Pale eyes and a violet rim mark them all as its. The telegraphs are unchanged: pink for a dive, a windup or a crack, a glowing mouth before a spit */
 const RIM = 'rgba(196,150,255,0.75)', INK = '#120722', PALE = '#efe6ff';
+const PLATE_OUT = 34;   // how far from the Shell King's middle each plate rides (ship/rules/shell-king.js puts it there)
 
 function drawWisp(g, e, t) {
   // a shadow moth: two pairs of soft wings, a pale eyespot on each, feathered antennae
@@ -74,7 +76,7 @@ function drawBarnacle(g, e, t, { r }) {
 
 function drawCarapace(g, e, t) {
   // a stag beetle: wing cases with a seam, a thorax plate, six legs that scrabble on the charge, and a pair of pale mandibles. The crack opens along the seam
-  g.save(); g.translate(e.x, e.y); g.rotate(e.face || 0);
+  g.save(); g.translate(e.x, e.y); g.rotate((e.face || 0) + (e.mode === 'reel' ? Math.sin(t * 38) * .12 : 0));
   const cracked = e.crack, run = e.mode === 'charge' ? Math.sin(t * 30) * 3 : Math.sin(t * 4 + e.id);
   g.lineWidth = 1.4; g.strokeStyle = 'rgba(214,186,124,0.5)';
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const bx = 8 - i * 11, k = (i % 2 ? 1 : -1) * run; g.beginPath(); g.moveTo(bx, s * 12); g.lineTo(bx + 6 + k, s * 24); g.lineTo(bx + 2 + k, s * 32); g.stroke(); }
@@ -88,6 +90,43 @@ function drawCarapace(g, e, t) {
   if (e.mode === 'windup') { g.strokeStyle = `rgba(255,120,160,${.5 + .5 * Math.sin(t * 25)})`; g.lineWidth = 3; g.beginPath(); g.ellipse(2, 0, 34, 24, 0, 0, TAU); g.stroke(); }
   g.fillStyle = PALE; g.beginPath(); g.arc(28, -4, 1.8, 0, TAU); g.fill(); g.beginPath(); g.arc(28, 4, 1.8, 0, TAU); g.fill();
   g.restore();
+}
+
+function drawPlate(g, e, t) {
+  // a plate of the Shell King's shell: a curved slab of horn over a third of him, ridged. Loose, it rattles and glows along a crack
+  const loose = e.crack, face = e.face || 0, out = PLATE_OUT;
+  g.save(); g.translate(e.x - Math.cos(face) * out, e.y - Math.sin(face) * out);   // his middle: the plate rides so far out from it
+  if (e.lurk) { g.globalAlpha *= .4; g.scale(.9, .55); }                         // sunk in the nest with him
+  g.rotate(face + (loose ? Math.sin(t * 34 + e.id) * .05 : 0));
+  g.fillStyle = loose ? '#4a2a44' : '#2c2440'; g.strokeStyle = loose ? 'rgba(255,150,190,0.95)' : 'rgba(214,200,170,0.9)'; g.lineWidth = 2.2;
+  g.beginPath(); g.arc(0, 0, 54, -.92, .92); g.arc(0, 0, 38, .8, -.8, true); g.closePath(); g.fill(); g.stroke();
+  g.lineWidth = 1.2; g.strokeStyle = loose ? 'rgba(255,150,190,0.7)' : 'rgba(214,200,170,0.45)';
+  for (const k of [-.5, 0, .5]) { g.beginPath(); g.moveTo(Math.cos(k) * 40, Math.sin(k) * 40); g.lineTo(Math.cos(k) * 52, Math.sin(k) * 52); g.stroke(); }
+  if (loose) {
+    g.globalCompositeOperation = 'lighter'; glow(g, 46, 0, 26, '255,120,170', .55 + .3 * Math.sin(t * 10)); g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = '#ff9ac0'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(40, -8); g.lineTo(46, -2); g.lineTo(43, 5); g.lineTo(51, 10); g.stroke();
+  }
+  g.restore();
+}
+
+// where a plate is gone the Shell King is bare: a raw patch over that third of him
+function drawBareSides(g, e, t, plates) {
+  const { jobs } = kindOf(e).limbs;
+  g.save(); g.translate(e.x, e.y); g.lineCap = 'round';
+  for (const job of jobs) {
+    if (plates.some(p => p.job === job)) continue;
+    const at = (e.face || 0) + sideOf(job);
+    g.strokeStyle = `rgba(255,170,195,${(.42 + .12 * Math.sin(t * 5 + at)).toFixed(3)})`; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, e.r * .84, at - .8, at + .8); g.stroke();
+    g.strokeStyle = 'rgba(120,40,70,0.7)'; g.lineWidth = 1.5; for (const k of [-.45, 0, .45]) { g.beginPath(); g.arc(0, 0, e.r * .84, at + k - .09, at + k + .09); g.stroke(); }
+  }
+  g.restore();
+}
+
+// the Shell King scooping up clods to throw: they gather over him as the ring closes
+function drawScoop(g, e, t) {
+  const u = e.tele || 0;
+  g.fillStyle = 'rgba(122,92,58,0.95)'; g.strokeStyle = 'rgba(214,186,124,0.8)'; g.lineWidth = 1.2;
+  for (let k = 0; k < 3; k++) { const a = t * 3 + k * TAU / 3, rr = e.r * (1.15 - .45 * u); g.beginPath(); g.arc(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr * .7 - e.r * .5 * u, 5 + 6 * u, 0, TAU); g.fill(); g.stroke(); }
 }
 
 function drawSiphon(g, e, t, { r }) {
@@ -283,7 +322,7 @@ function drawSkater(g, e, t) {
 }
 
 // how each shadow looks, by type
-const PORTRAITS = { wisp: drawWisp, skater: drawSkater, hunter: drawHunter, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, lightcage: drawLightCage, trumpet: drawTrumpet, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter };
+const PORTRAITS = { plate: drawPlate, wisp: drawWisp, skater: drawSkater, hunter: drawHunter, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, lightcage: drawLightCage, trumpet: drawTrumpet, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter };
 
 function drawEnemy(g, e, t, shipx, shipy) {
   const r = e.r;
@@ -345,12 +384,21 @@ function drawRoots(v, t) {
   ctx.setLineDash([]); ctx.lineCap = 'butt';
 }
 
+// the weak point is open: a turning reticle and a word
+function drawReticle(x, y, size, t) {
+  const rr = size + 3 * Math.sin(t * 8); ctx.strokeStyle = `rgba(255,154,192,${.6 + .3 * Math.sin(t * 8)})`; ctx.lineWidth = 2.5; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 60; ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + t * 1.5; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * (rr - 6), y + Math.sin(a) * (rr - 6)); ctx.lineTo(x + Math.cos(a) * (rr + 8), y + Math.sin(a) * (rr + 8)); ctx.stroke(); }
+  ctx.fillStyle = '#ffd3e4'; ctx.font = '800 13px -apple-system, "Segoe UI", Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('HIT IT', x, y - rr - 12);
+}
+
 export function drawShadows({ v, s, t, seen }) {
   drawRoots(v, t);
   v.enemies.forEach(e => {
     if (!seen(e.x, e.y, e.r * 2.6 + (e.type === 'whirl' ? 260 : e.type === 'boss' ? 240 : e.type === 'siphon' || e.type === 'lightcage' || e.flare > 0 ? 130 : 40))) return;
     if (e.flare > 0) { const fl = .8 + .2 * Math.sin(t * 15); ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, 120 * fl, '255,224,138', .6); ctx.globalCompositeOperation = 'source-over'; }
     drawEnemy(ctx, e, t, s.x, s.y);
+    const plated = wearsPlates(e) ? v.enemies.filter(p => p.type === kindOf(e).limbs.type) : null;   // the plates a guardian in plates still has on
+    if (plated && !e.lurk && !(e.sink > .3)) { drawBareSides(ctx, e, t, plated); if (e.mode === 'scoop') drawScoop(ctx, e, t); }
     if (e.tele > 0) {
       // about to strike: a ring closes in on it and its glow turns hot
       const u = e.tele; ctx.strokeStyle = `rgba(255,120,160,${.25 + .65 * u})`; ctx.lineWidth = 1.5 + 2.5 * u; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 18 - 13 * u, 0, TAU); ctx.stroke();
@@ -368,12 +416,10 @@ export function drawShadows({ v, s, t, seen }) {
       if (pr > 0) { ctx.strokeStyle = '#fff3cf'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(e.x, e.y, rr + 9, -Math.PI / 2, -Math.PI / 2 + TAU * pr); ctx.stroke(); }
       ctx.fillStyle = '#fff3cf'; ctx.font = `700 13px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pr > 0 ? 'HOLD' : 'FLY IN', e.x, e.y - rr - 18);
     }
-    if (e.type === 'boss' && !(e.roar > 0) && !(e.sink > .3) && !e.lurk && (e.exposed || e.crack || (kindOf(e).maw && e.mawOpen > .5) || (kindOf(e).cloak && !e.cloak && e.mode !== 'flee'))) {
-      // the weak point is open: a turning reticle and a word
-      const rr = e.r + 22 + 3 * Math.sin(t * 8); ctx.strokeStyle = `rgba(255,154,192,${.6 + .3 * Math.sin(t * 8)})`; ctx.lineWidth = 2.5; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 60; ctx.beginPath(); ctx.arc(e.x, e.y, rr, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + t * 1.5; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * (rr - 6), e.y + Math.sin(a) * (rr - 6)); ctx.lineTo(e.x + Math.cos(a) * (rr + 8), e.y + Math.sin(a) * (rr + 8)); ctx.stroke(); }
-      ctx.fillStyle = '#ffd3e4'; ctx.font = '800 13px -apple-system, "Segoe UI", Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('HIT IT', e.x, e.y - rr - 12);
+    if (e.type === 'boss' && !(plated && plated.some(p => p.crack)) && !(e.roar > 0) && !(e.sink > .3) && !e.lurk && (e.exposed || e.crack || (kindOf(e).maw && e.mawOpen > .5) || (kindOf(e).cloak && !e.cloak && e.mode !== 'flee'))) {
+      drawReticle(e.x, e.y, e.r + 22, t);   // the weak point is open. On a guardian in plates that still has one on, it is the loose plate: see below
     }
+    if (kindOf(e).loosens && e.crack && !e.lurk && !(e.sink > .3)) drawReticle(e.x, e.y, 30, t);
     if (e.flare > 0) { ctx.fillStyle = `rgba(255,240,190,${.7 + .3 * Math.sin(t * 15)})`; ctx.beginPath(); ctx.arc(e.x, e.y - e.r - 6, 4, 0, TAU); ctx.fill(); if (e.flare < 1) { ctx.strokeStyle = `rgba(255,120,60,${.5 + .5 * Math.sin(t * 30)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 8, 0, TAU); ctx.stroke(); } }
     if (e.barb) { ctx.strokeStyle = '#d6dcea'; ctx.lineWidth = 2; for (let k = 0; k < 3; k++) { const an = k * 2.1 + e.id; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(an) * e.r * .6, e.y + Math.sin(an) * e.r * .6); ctx.lineTo(e.x + Math.cos(an) * (e.r + 7), e.y + Math.sin(an) * (e.r + 7)); ctx.stroke(); } }
     if (e.stuck) { ctx.strokeStyle = 'rgba(200,255,225,0.6)'; ctx.lineWidth = 1; for (let k = 0; k < 5; k++) { const an = k / 5 * TAU + t * .5; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(an) * e.r * .8, e.y + Math.sin(an) * e.r * .8); ctx.lineTo(e.x + Math.cos(an + .4) * (e.r + 16), e.y + Math.sin(an + .4) * (e.r + 16)); ctx.stroke(); } }

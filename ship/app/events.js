@@ -68,7 +68,7 @@ export function handleEvents(evs) {
       case 'wave': audio.wave(); break;
       case 'boss': audio.boss(); MUSIC.stinger('boss'); titles.guardian = { t: performance.now(), variant: ev.variant }; screen.hitStop = Math.max(screen.hitStop, .12); break;
       case 'phase': audio.rear(); audio.boss(); titles.phase = { t: performance.now(), variant: ev.variant, p: ev.p }; screen.hitStop = Math.max(screen.hitStop, .22); screen.kick = .12; ring(ev.x, ev.y, 30, 260, .7, 'rgba(230,200,255,.9)', 4); break;
-      case 'bossdead': { const { ending, name } = BOSS_DEF[ev.variant]; if (ending) { MUSIC.stinger(ending.phase); audio.boss(); } else toast(name.replace(/^the /, 'The ') + ' is gone ✦', 3000); break; }
+      case 'bossdead': { const { ending, name, fell } = BOSS_DEF[ev.variant]; if (ending) { MUSIC.stinger(ending.phase); audio.boss(); } else toast((fell || name.replace(/^the /, 'The ') + ' is gone') + ' ✦', 3000); break; }
       case 'bossflee': audio.boss(); toast('It flees… and your light comes back', 3200); break;
       case 'theftblow': audio.dark(); break;
       case 'maw': audio.spit(); break;
@@ -114,6 +114,10 @@ export function handleEvents(evs) {
       case 'crack': audio.crack(); spawnParticles(ev.x, ev.y, '#ff9ac0', 24, 150, 2.2, .9); ring(ev.x, ev.y, 20, 120, .5, '#ffd3e4', 3); screen.hitStop = Math.max(screen.hitStop, .14); break;
       case 'expose': audio.crack(); spawnParticles(ev.x, ev.y, '#ff9ac0', 30, 170, 2.5, 1); ring(ev.x, ev.y, 30, 150, .55, '#ffd3e4', 3); screen.hitStop = Math.max(screen.hitStop, .14); break;
       case 'rear': audio.rear(); break;
+      case 'scoop': audio.noise(.5, .05, 320); audio.tone(140, .5, 'triangle', .04, 0, 210); spawnParticles(ev.x, ev.y, '#8a6a44', 10, 90, 2.6, .6); break;
+      case 'plate': audio.crack(); audio.tone(900, .25, 'square', .04, 0, 300); audio.noise(.5, .07, 1400); spawnParticles(ev.x, ev.y, '#d6c8aa', 26, 190, 3, 1); ring(ev.x, ev.y, 20, 130, .5, '#ffd3e4', 3); screen.hitStop = Math.max(screen.hitStop, .12); break;
+      case 'denshut': audio.door(); audio.noise(.25, .09, 140); spawnParticles(ev.x, ev.y, '#8a6a44', 18, 140, 3, .8); break;
+      case 'lamp': audio.tone(659.25, .5, 'sine', .05); audio.tone(880, .6, 'sine', .04, .08); spawnParticles(ev.x, ev.y, '#ffd27a', 30, 130, 2.2, 1.3); ring(ev.x, ev.y, 10, 90, .6, 'rgba(255,210,122,.8)', 2.5); break;
       case 'burrow': audio.tone(70, .7, 'sawtooth', .05, 0, 42); audio.noise(.6, .05, 180); spawnParticles(ev.x, ev.y, '#8a6a44', 16, 110, 3, .7); break;
       case 'rumble': audio.tone(55, .6, 'sawtooth', .06, 0, 90); buzz([20, 40, 20, 40, 20]); break;
       case 'erupt': audio.pop(true); audio.noise(.5, .08, 260); spawnParticles(ev.x, ev.y, '#8a6a44', 30, 230, 3.4, .9); ring(ev.x, ev.y, 30, 150, .5, 'rgba(214,186,124,.9)', 4); screen.hitStop = Math.max(screen.hitStop, .08); break;
