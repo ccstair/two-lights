@@ -7,13 +7,17 @@ const openRefit = async p => { await p.tap('#btn-menu'); await p.tap('#btn-refit
 const sailing = async crew => { const p = await crew.solo(); await p.calmSea(); await expect(p.$('#toast')).toContainText('copilot'); await expect(p.$('#toast.show')).toBeHidden({ timeout: 10_000 }); return p; };
 const fit = async (p, s) => { await p.$('#hold .gem').first().tap(); await p.tap(`.st[data-st="${s}"]`); };
 
+// from now on: whether a gem's notice came, and how much of it was ever to be seen. It is gone after some seconds, so to look once is not enough
+const watchNotice = p => p.page.evaluate(() => { const el = document.getElementById('toast'), w = window.__notice = { came: false, seen: 0 }; (function look() { if (el.matches('.gem.show')) { w.came = true; w.seen = Math.max(w.seen, +getComputedStyle(el).opacity); } requestAnimationFrame(look); })(); });
+
 test('the refit screen says what each station’s gem does, and what the one in the hand would do there', async ({ crew }) => {
   const p = await crew.solo(); await p.calmSea(); await p.sim(ls => { ls.state.gems[0] = { k: 'ember', tier: 1 }; ls.state.hold.push('mire'); });
   await openRefit(p); await expect(says(p, 0)).toContainText('dashes'); await expect(says(p, 3)).toBeHidden();
   await p.tap('#refit-hold .chip'); await expect(says(p, 0)).toContainText('Phoenix: The dash is a fireball'); await expect(says(p, 3)).toContainText('Flytrap I: A trap that swallows');
   await p.tap('#refit-hold .chip'); await expect(says(p, 3)).toBeHidden(); await expect(says(p, 0)).toContainText('dashes');   // put back
+  await watchNotice(p);
   await p.tap('#refit-hold .chip'); await p.tap('#s-refit .rrow[data-s="0"] .rname'); await expect(says(p, 0)).toHaveText(/^The dash is a fireball/); await expect(says(p, 3)).toBeHidden();
-  await expect(notice(p)).toHaveCSS('opacity', '0');   // the station says it: no notice over the rows as well
+  await expect.poll(() => p.page.evaluate(() => window.__notice.came)).toBe(true); expect(await p.page.evaluate(() => window.__notice.seen)).toBe(0);   // the station says it: no notice over the rows as well
 });
 
 test('the refit screen says why a gem cannot go somewhere', async ({ crew }) => {
