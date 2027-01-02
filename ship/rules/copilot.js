@@ -139,7 +139,7 @@ export const copilot = {
   },
   update(st, dt) {
     const { ship, lv } = st, human = st.crew[0], me = st.crew[1];
-    const foes = st.enemies.filter(e => e.mode !== 'hide' && !cannotBeHurt(st, e) && dist(e.x, e.y, ship.x, ship.y) < (e.type === 'boss' || e.of !== undefined ? 560 : 380));
+    const foes = st.enemies.filter(e => e.mode !== 'hide' && !cannotBeHurt(st, e) && dist(e.x, e.y, ship.x, ship.y) < (e.type === 'boss' || e.of !== undefined ? 560 : 380) && (e.type === 'boss' || e.of !== undefined || this.clear(st, ship.x, ship.y, e.x, e.y)));   // a small shadow behind rock is nothing to leave the helm for
     const threats = st.blobs.filter(b => { const d = dist(b.x, b.y, ship.x, ship.y); return d < 260 && (b.vx * (ship.x - b.x) + b.vy * (ship.y - b.y)) > 0; });
     const beaconNear = lv.beacons.findIndex((b, i) => st.beacon[i] < 1 && dist(b.x, b.y, ship.x, ship.y) < 330);
     const nearest = foes.reduce((a, e) => (!a || worth(e, ship) < worth(a, ship)) ? e : a, null);

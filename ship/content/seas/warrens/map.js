@@ -19,7 +19,7 @@ export const MAP = {
   plan: 'honeycomb', layout: 3, wide: 45, tall: 93,
   chambers: {
     start:        { at: [22, 6], r: 3, holds: ['S@0,0', 'f@2,-1', 'u@-2,2'] },
-    fork:         { at: [22, 18], holds: ['f@-3,0', 'c@3,0', 'w@0,2'] },
+    fork:         { at: [22, 18], holds: ['f@-3,0', 'c@0,-5', 'w@0,2'] },   // the crystal is in the tunnel under the first door: nobody comes in without touching it
     west:         { at: [9, 24], holds: ['f@-2,-2', 'f@1,2', 'b@0,0', 'k@-5,0', 'L@6,-4'] },
     east:         { at: [35, 24], holds: ['f@2,-2', 'f@-1,2', 'p@0,0', 'K@5,0'] },
     heart:        { at: [22, 30], holds: ['E@0,0', 'f@-3,0', 'f@3,0', 'h@0,2', 'v@-2,-3'] },
@@ -31,7 +31,7 @@ export const MAP = {
     'heart-deep': { at: [22, 54], holds: ['A@0,0', 'f@-3,0', 'f@3,0', 'h@0,-2'] },
     'west-deep':  { at: [9, 60], holds: ['x@-3,-1', 'f@2,-2', 'f@-1,2', 'w@0,0', 'K@-5,0', 'k@4,2'] },
     'east-deep':  { at: [35, 60], holds: ['x@3,-1', 'f@-2,-2', 'f@1,2', 'p@0,0'] },
-    rest:         { at: [22, 66], holds: ['x@2,-3', 'c@0,0', 'h@-3,1', 'f@3,1'] },
+    rest:         { at: [22, 66], holds: ['x@2,-3', 'c@0,5', 'h@-3,1', 'f@3,1'] },   // and this one is in the mouth of the tunnel down to the hall
     hall:         { at: [22, 82], round: 7.5, holds: ['N@-2..1,-2..-1', 'B@-1..0,1', '#@-5..-4,-4..-3', '#@3..4,-4..-3', '#@-5..-4,3..4', '#@3..4,3..4',
       'z@-7,0', 'z@-3,-6', 'z@0,6', '.@6..7,-1..1', 'Z@8,-1..1', '.@9..11,-1..1'] },
   },

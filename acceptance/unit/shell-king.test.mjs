@@ -198,6 +198,22 @@ test('every dangerous move warns for a second or more, and each has a warning of
   assert.deepEqual(short, []);
 });
 
+test('with no shell left, when he does everything twice running, the second of each pair warns as long as the first', () => {
+  const { st, king } = hall(); Math.random = dice(5); king.denned = true;   // his den is behind him
+  for (const job of ['left', 'right', 'brow']) shed(st, king, job);
+  const last = {}, short = [], times = { lunge: [], erupt: [] };
+  const watch = ev => { for (const e of ev) {
+    if (e.e === 'rear' || e.e === 'scoop' || e.e === 'rumble') last[e.e] = st.time;
+    const warned = { lunge: 'rear', spit: 'scoop', erupt: 'rumble' }[e.e]; if (warned && st.time - (last[warned] ?? -9) < .99) short.push(`${e.e} ${(st.time - last[warned]).toFixed(2)} s after ${warned}`);
+    if (times[e.e]) times[e.e].push(st.time);
+  } };
+  for (let k = 0; k < 600; k++) {   // he is kept from falling; the ship stands in the open floor, and steps out of the way of each charge
+    king.hp = D.hp * .4; sail(st, king.mode === 'charge' ? { x: king.x - king.dvy * 220, y: king.y + king.dvx * 220 } : middle(st)); run(st, .1, { each: watch });
+  }
+  assert.deepEqual(short, []);
+  for (const move of ['lunge', 'erupt']) assert.ok(times[move].slice(1).some((t, i) => t - times[move][i] < 3.2), `he never came to the ${move} twice running`);
+});
+
 test('after a charge that missed he is slow to turn, so for a moment the ship is behind him', () => {
   const { st, king } = hall(); Object.assign(king, { x: st.ship.x + 200, y: st.ship.y - 140, mode: 'charge', modeT: .3, dvx: -1, dvy: 0, vx: -540, vy: 0, face: Math.PI });
   run(st, .35); assert.equal(king.mode, ''); const to = Math.atan2(st.ship.y - king.y, st.ship.x - king.x), off = Math.abs(Math.atan2(Math.sin(to - king.face), Math.cos(to - king.face)));
@@ -256,4 +272,11 @@ test('the other devices are told which plates he has on and which is loose', () 
   const seen = view => view.enemies.filter(e => e.type === 'plate').map(e => [e.job, e.crack > 0]).sort();
   const guest = guestView({ lv: st.lv, snaps: [{ s: JSON.parse(JSON.stringify(snapshot(st))), at: 0, t: 0 }] }, 0);
   assert.deepEqual(seen(hostView(st)), [['brow', false], ['right', true]]); assert.deepEqual(seen(guest), [['brow', false], ['right', true]]);
+});
+
+test('a crew that was already on the nest when he fell still sees the lamps light before the sea ends', () => {
+  const { st, king } = hall(); Object.assign(st.ship, { x: st.lv.nestC.x, y: st.lv.nestC.y, vx: 0, vy: 0 }); king.hp = 0;
+  run(st, .2); assert.equal(st.phase, 'complete', 'the sea did not end with the ship on the nest');
+  const heard = run(st, 4); assert.equal(heard.filter(e => e.e === 'lamp').length, 3);
+  assert.deepEqual(lamps(st).map(b => st.beacon[b.k]), [1, 1, 1]); assert.equal(st.doorOpen.z, true);
 });

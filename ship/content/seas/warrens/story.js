@@ -18,7 +18,7 @@ export const LINES = {
 export const STORY = {
   after: 'nest2',
   start: [[3.7, ['w2a', 'w2b', 'w2c', 'w2d', 'w2e']]], first: 'f2', all: 'all2',
-  guardian: [[1.2, 'boss_king']], won: [[1.2, ['dead_king', 'dead_king2', 'dead_king3']]],
+  guardian: [[1.2, 'boss_king']], won: [[2.8, ['dead_king', 'dead_king2', 'dead_king3']]],   // after the lamps have come on, one by one
 };
 
 export const SCENES = {

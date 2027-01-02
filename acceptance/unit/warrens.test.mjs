@@ -3,12 +3,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAP } from '../../ship/content/seas/warrens/map.js';
-import { CELL, WAVE_R } from '../../ship/content/tuning.js';
+import { CELL, CP_R, SHIP_R, STATION, WAVE_R } from '../../ship/content/tuning.js';
 import { riseBoss } from '../../ship/rules/combat.js';
+import { copilot } from '../../ship/rules/copilot.js';
 import { isSolid, solidAt } from '../../ship/rules/sea.js';
 import { newState } from '../../ship/rules/state.js';
+import { step } from '../../ship/rules/step.js';
 import { doorMiddle } from '../../ship/rules/world.js';
 import { wrongWithMap } from '../check-seas.mjs';
+import { DT, still } from './sea.mjs';
 
 const RING = 720;
 const warrens = () => newState('warrens');
@@ -85,9 +88,12 @@ test('each comb has a gem at its heart, which a crew comes up into from below', 
   for (const g of lv.gems.filter(g => g.y < chamber('hive').y)) assert.ok(down.has(cellOf(g)), 'the gem of the first comb is not reached from the hive');
 });
 
-test('the last chamber before the hall is calm: a crystal and moss in it, and no wave within reach', () => {
+test('the last chamber before the hall is calm: moss in it, no wave within reach, and a crystal nobody can pass on the way down to the hall', () => {
   const { lv } = warrens(), rest = chamber('rest'), near = p => from(p, rest) < 4.5 * CELL;
-  assert.ok(lv.checkpoints.some(near), 'no crystal'); assert.ok(lv.moss.some(near), 'no moss');
+  const crystal = lv.checkpoints.find(c => c.y > rest.y && c.y < lv.boss.y - RING && Math.abs(c.x - rest.x) < CELL); assert.ok(crystal, 'no crystal between the chamber and the hall');
+  const col = Math.floor(crystal.x / CELL), row = Math.floor(crystal.y / CELL), water = c => lv.grid[row][c] !== '#'; let left = col, right = col; while (water(left - 1)) left--; while (water(right + 1)) right++;
+  assert.ok(Math.max(crystal.x - left * CELL, (right + 1) * CELL - crystal.x) - SHIP_R < CP_R, 'a ship hugging the wall of the tunnel would miss the crystal');
+  assert.ok(lv.moss.some(near), 'no moss');
   assert.ok(lv.waves.every(w => from(w, rest) > WAVE_R + 4 * CELL)); assert.ok(lv.statics.every(s => !near(s)) && lv.lurkers.every(l => !near(l)));
 });
 
@@ -112,4 +118,18 @@ test('the hall of the Shell King is his own: round, the nest in the middle, four
 test('a ship that goes dark in the hall wakes in water: in the tunnel it came down', () => {
   const st = warrens(); riseBoss(st); const A = st.arena;
   assert.ok(!solidAt(st, A.ex, A.ey), 'it would wake in the bark'); assert.ok(A.ey < A.y - A.r, 'it would wake below the hall, where nothing leads');
+});
+
+test('a copilot flying the ship does not leave the helm for a shadow on the far side of the rock', () => {
+  const st = newState('warrens'); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0;
+  st.waves.fill(true); st.ambientT = 1e6; st.introT = 0; st.ship.inv = 1e6;
+  // two waters with two cells of rock between them, somewhere in the first comb
+  const water = (c, r) => !isSolid(st, c, r); let ship = null, shadow = null;
+  for (let r = 26; r < 38 && !ship; r++) for (let c = 2; c < st.lv.cols - 5 && !ship; c++) if (water(c, r) && !water(c + 1, r) && !water(c + 2, r) && water(c + 3, r)) { ship = { x: (c + .5) * CELL, y: (r + .5) * CELL }; shadow = { x: (c + 3.5) * CELL, y: (r + .5) * CELL }; }
+  assert.ok(ship, 'no such place'); assert.ok(from(ship, shadow) < 380);
+  Object.assign(st.ship, ship, { vx: 0, vy: 0 }); st.crew[0].station = STATION.FRONT_LIGHT; st.crew[1].station = STATION.HELM; st.crew[1].travel = 0;
+  st.enemies.push({ id: 900, type: 'wisp', x: shadow.x, y: shadow.y, vx: 0, vy: 0, hp: 1, r: 12, t: 0, cool: 9, stun: 99 });
+  copilot.reset(); let atHelm = 0;
+  for (let i = 0; i < 60 * 4; i++) { Object.assign(st.enemies[0], shadow, { stun: 99 }); Object.assign(st.ship, ship); step(st, [still, copilot.update(st, DT)], DT); st.scene.length = 0; if (st.crew[1].station === STATION.HELM) atHelm++; }
+  assert.equal(atHelm, 60 * 4, 'it went to a light to shoot at the rock');
 });

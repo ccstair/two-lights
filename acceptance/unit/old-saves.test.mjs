@@ -38,5 +38,5 @@ RELAID.forEach(name => test(`a journey saved in ${name}, which has since been la
 test('the seas have the shape that saves were made in', () => {
   const shape = sea => createHash('sha256').update(sea.map.join('\n')).digest('hex').slice(0, 12);
   assert.equal(LAYOUT, 2); assert.deepEqual(JOURNEY.slice(0, 5).map(sea => layoutOf(sea.id)), [2, 3, 3, 3, 2]);
-  assert.deepEqual(JOURNEY.slice(0, 5).map(shape), ['a8a3a564ca8f', 'ced91ea4f3ce', 'b3cab4789268', '2f6d2b0c63ed', '08dca4b9b504']);
+  assert.deepEqual(JOURNEY.slice(0, 5).map(shape), ['a8a3a564ca8f', '63f57b1f2144', 'b3cab4789268', '2f6d2b0c63ed', '08dca4b9b504']);
 });
