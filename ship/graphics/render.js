@@ -9,7 +9,7 @@ import { drawCanopy, drawForest } from './forest.js';
 import { drawGuide } from './guide.js';
 import { drawMini } from './map.js';
 import { drawGuardianBar, drawHurt, drawStick, drawTally, drawTheft, drawTitleCard, drawVictory, drawVignette } from './overlay.js';
-import { drawBeacons, drawBlobs, drawCages, drawChunks, drawCrystals, drawCurrents, drawDarkness, drawDoors, drawFly, drawGems, drawMoss, drawNest, drawRing, drawSlime, drawSparks, drawTorches, drawWebs } from './sea.js';
+import { drawBeacons, drawBlobs, drawCages, drawChunks, drawCrystals, drawCurrents, drawDarkness, drawDoors, drawFly, drawGems, drawMoss, drawNest, drawRing, drawSlime, drawTurningEye, drawSparks, drawTorches, drawWebs } from './sea.js';
 import { drawShadows } from './shadows.js';
 import { burner, drawBramble, drawBullets, drawLightArcs, drawShield, drawShip } from './ship.js';
 import { drawBanks } from './terrain.js';
@@ -53,6 +53,7 @@ export function render(v, now, dt) {
 
   drawBanks(f);
   drawCurrents(f);
+  drawTurningEye(f);
   drawMoss(f);
   drawCages(f);
   drawDoors(f);

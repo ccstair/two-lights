@@ -1,6 +1,7 @@
 /* What came out, and when in the order of things: the newest first. Players read it under "What's new".
    Every release is a new entry here. Phones compare its number before they say anything else, so two that differ never play together (see `hello` in ship/app/messages.js). */
 export const RELEASES = [
+  { n: 9, name: 'Three voices', seas: [], news: ['The Siren Mother is a new fight: three trumpets sing for her, and her maw only opens when one falls.', 'Alone, your copilot aims truer at anything rooted, her most of all.'] },
   { n: 8, name: 'Undertow turns', seas: [], news: ['Undertow is a new sea: two rings of current round a still eye. Ride them, cross them, and light three beacons to open her gate.', 'A journey that was part-way through the old Undertow starts that sea again, with its gems.'] },
   { n: 7, name: 'An even keel', seas: [], news: ['On uneven Wi-Fi, the ship and the shadows move evenly on the other phone.', 'After a short gap in the connection, the other phone catches up sooner.'] },
   { n: 6, name: 'Back in your seat', seas: [], news: ['When one of you puts the phone away, the other is told, and the sea waits.', 'A phone that died gets its own place back as soon as it joins again.'] },

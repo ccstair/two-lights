@@ -52,5 +52,6 @@ export const audio = {
   beep() { [0, .4, .8, 1.2, 1.6, 2, 2.3, 2.6, 2.8, 3].forEach(w => this.tone(1400, .08, 'square', .03, w)); },
   crack() { this.noise(.35, .08, 900); this.tone(220, .4, 'sawtooth', .05, 0, 80); },
   rear() { this.tone(90, .5, 'sawtooth', .04, 0, 160); },
+  trumpet(job, sings) { const f = { pull: 98, seed: 146.83, spit: 196 }[job] || 98; if (sings) this.tone(f, 1.1, 'sawtooth', .035, 0, f * 1.02); else this.tone(f * .75, 1, 'sine', .04, 0, f); },   // each of the Siren Mother's trumpets has its own note: it slides up to it, then holds it
   maw() { this.tone(60, 1.2, 'sine', .07, 0, 140); this.noise(.8, .03, 200); },
 };

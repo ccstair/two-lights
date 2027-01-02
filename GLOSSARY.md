@@ -87,6 +87,10 @@ The word on the left is the one to use. Some of the code is older than the words
 
 **Shadow**: anything hostile. In code: `enemies`, `ETYPES`. _Avoid_: enemy, monster, mob.
 **Guardian**: the great shadow of a sea. In code: `boss`, `BOSS_DEF`. _Avoid_: boss.
+**Limb**: a shadow that stands round a guardian and is part of it. Shoot one off and the guardian changes what it does. In code: `limbs`, `limbsOf()`, and `of` on the limb. _Avoid_: part, which is a piece of a snapshot.
+**Trumpet**: a limb of the Siren Mother. She has three, each with a **job**: pull, seed or spit. A trumpet **swells**, so the crew can see it coming, and then **sings**, which is when it does its job and can be hurt.
+**Reel**: what the Siren Mother does when a trumpet falls: her maw hangs open and soft until she has her breath back, or until the crew has taken the share of her strength that trumpet was worth.
+**Turning eye**: the water of Undertow's eye once her last trumpet is gone: it carries the ship round her. In code: `eyeTurns()`, `turns`.
 **Firefly**: gather them all to raise the guardian. In code: `ff`, with a `status` from `FIREFLY`: loose, aboard, stolen or caged. A **heart firefly** is a cave's prize; a **caged firefly** has to be shot free.
 **Heart**: what the last Big Dark leaves, for the lantern to be carried into. Its event is `bossheart`; the heart firefly's is `heart`.
 

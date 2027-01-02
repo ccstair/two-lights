@@ -44,10 +44,14 @@ test('the last guardian’s open heart is announced', async ({ crew }) => {
   await p.until(ls => ls.titles.phase && ls.titles.phase.p === 'heart');
 });
 
-test('the Siren Mother opens her maw and pulls, and no message says what to do about it', async ({ crew }) => {
+test('a trumpet shot off throws the Siren Mother’s maw open, and no message says what to do about it', async ({ crew }) => {
   const p = await crew.solo(); await p.sim(ls => { ls.level('undertow'); }); await p.calmSea(); await p.sim(ls => { ls.boss(); });
   await p.page.evaluate(() => { window.__said = []; new MutationObserver(() => window.__said.push(document.querySelector('#toast').textContent)).observe(document.querySelector('#toast'), { childList: true, characterData: true, subtree: true }); });
-  await p.until(ls => { const s = ls.state, b = s.enemies.find(e => e.type === 'boss'); if (b) { s.ship.x = b.x; s.ship.y = b.y + 300; s.ship.inv = 1e6; } ls.talkSkip(); return !!b && b.mode === 'open'; }, null, 20_000);
+  await p.until(ls => {
+    const s = ls.state, b = s.enemies.find(e => e.type === 'boss'), trumpets = s.enemies.filter(e => e.type === 'trumpet'); if (b) { s.ship.x = b.x; s.ship.y = b.y + 300; s.ship.inv = 1e6; } ls.talkSkip();
+    if (b && !b.lurk && !(b.roar > 0) && trumpets.length === 3) trumpets[0].hp = 0;
+    return !!b && b.mode === 'open';
+  }, null, 20_000);
   await p.page.waitForTimeout(400);
   expect((await p.page.evaluate(() => window.__said)).filter(t => /siphon|hit it/i.test(t))).toEqual([]);
 });
@@ -69,4 +73,14 @@ test('Undertow’s stream carries a ship nobody steers, and the guest sees it go
   const from = await host.sim(ls => { const s = ls.state, cell = s.lv.W / s.lv.cols, mid = s.lv.cols / 2; s.ship.x = (mid - 30) * cell; s.ship.y = mid * cell; s.ship.vx = s.ship.vy = 0; return { y: s.ship.y, cell }; });
   await host.until((ls, { y, cell }) => ls.state.ship.y < y - 4 * cell, from);
   await guest.until((ls, { y, cell }) => ls.view && ls.view.ship.y < y - 4 * cell, from);
+});
+
+test('the other phone sees her three trumpets, and the eye turn when the last of them falls', async ({ crew }) => {
+  const { host, guest } = await crew.pair(); await host.sim(ls => { ls.level('undertow'); }); await expect(guest.$('#hud-level')).toContainText('Undertow'); await host.calmSea(); await host.sim(ls => { ls.boss(); });
+  await host.until(ls => { const s = ls.state, b = s.enemies.find(e => e.type === 'boss'); if (b) { s.ship.x = b.x; s.ship.y = b.y + 420; s.ship.inv = 1e6; } ls.talkSkip(); return !!b && !b.lurk && !(b.roar > 0); }, null, 20_000);
+  await guest.until(ls => { ls.talkSkip(); return !!ls.view && ls.view.enemies.filter(e => e.type === 'trumpet').map(e => e.job).join() === 'pull,seed,spit'; });
+  await host.sim(ls => { ls.state.enemies.forEach(e => { if (e.type === 'trumpet') e.hp = 0; }); });
+  await guest.until(ls => { ls.talkSkip(); const b = ls.view && ls.view.enemies.find(e => e.type === 'boss'); return !!b && b.mode === 'open' && !ls.view.enemies.some(e => e.type === 'trumpet'); });
+  const from = await host.sim(ls => { const s = ls.state, b = s.enemies.find(e => e.type === 'boss'); s.ship.x = b.x; s.ship.y = b.y + 420; s.ship.vx = s.ship.vy = 0; s.ship.inv = 1e6; return s.ship.x; });
+  await guest.until((ls, x) => { ls.talkSkip(); return ls.view.ship.x < x - 60; }, from);   // below her, clockwise is to the left
 });

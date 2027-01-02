@@ -6,6 +6,7 @@ import { CELL, FIREFLY } from '../content/tuning.js';
 import { bossPhase, hurtShip, lightNear, seek, spawnEnemy } from './combat.js';
 import { GUARDIAN_MINDS, guardianAsleep, guardianBlink, guardianHeart, guardianRoar } from './guardians.js';
 import { isSolid, los, rockAdj } from './sea.js';
+import { trumpetMind } from './siren-mother.js';
 
 function wispMind(st, e, go, { ship }) {
   const w = Math.sin(e.wob * 1.6) * .5; const s = seek(st, e, ship.x, ship.y); go.tx = s.x - s.y * w; go.ty = s.y + s.x * w;
@@ -162,7 +163,7 @@ export function drawnToLight(st, e, go, lure) {
 }
 
 // what each shadow does with itself, by type. A new shadow needs a line here, one in ETYPES and one in PORTRAITS
-const MINDS = { wisp: wispMind, hunter: hunterMind, spitter: spitterMind, magpie: magpieMind, lurker: lurkerMind, barnacle: barnacleMind, husk: huskMind, carapace: carapaceMind, siphon: siphonMind, brood: broodMind, spore: sporeMind, skater: skaterMind };
+const MINDS = { wisp: wispMind, hunter: hunterMind, spitter: spitterMind, magpie: magpieMind, lurker: lurkerMind, barnacle: barnacleMind, husk: huskMind, carapace: carapaceMind, siphon: siphonMind, trumpet: trumpetMind, brood: broodMind, spore: sporeMind, skater: skaterMind };
 
 export function mindOf(st, e) {
   if (e.type !== 'boss') return MINDS[e.type];

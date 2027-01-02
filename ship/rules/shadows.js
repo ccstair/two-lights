@@ -151,7 +151,7 @@ export function sendShadows(st, got, { dt, ship, lv }) {
       const A = st.arena, b = st.enemies.find(e => e.type === 'boss');
       if (b && b.lurk && dist(ship.x, ship.y, A.x, A.y) < A.r - 150) {
         st.arenaClosed = true; const d = dist(ship.x, ship.y, A.x, A.y) || 1; A.ex = A.x + (ship.x - A.x) / d * (A.r + 150); A.ey = A.y + (ship.y - A.y) / d * (A.r + 150);
-        b.lurk = false; b.roar = 1.1; b.tele = 0; if (kindOf(b).maw) { b.mode = 'closed'; b.cool = 2.5; }
+        b.lurk = false; st.enemies.forEach(z => { if (z.of === b.id) z.lurk = false; }); b.roar = 1.1; b.tele = 0; if (kindOf(b).maw) { b.mode = 'closed'; b.cool = 2.5; }
         st.events.push({ e: 'boss', variant: b.variant }); st.events.push({ e: 'gate', x: A.x, y: A.y }); st.shake = .8; cueStory(st, 'guardian');
       }
     }

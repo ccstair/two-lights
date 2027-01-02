@@ -24,6 +24,7 @@ export const ETYPES = {
   spore:   { r: 18, hp: 4,  speed: 0 },
   skater:  { r: 17, hp: 3,  speed: 60,  lured: true, webbed: true, eatenAt: 2 },
   mine:    { r: 11, hp: 1,  speed: 0,   big: true },
+  trumpet: { r: 26, hp: 18, speed: 0,   big: true, stays: true, rooted: true, shut: .2, rests: { mode: '', tele: 0 } },   // a limb of the Siren Mother: tough until it sings
 };
 
 /* The guardians: each a bigger, meaner cousin of a shadow the crew has already met. Besides the traits above:
@@ -31,6 +32,9 @@ export const ETYPES = {
    wounded, desperate   the share of its strength at which it changes              unstuck  how it gets to a ship it cannot reach: 'burrow', 'blink'
    blinkTo    how near the ship it steps out of the dark                            flees    wounded, it runs rather than dies
    heart      at the end a heart is left, for the lantern to be carried into        ending   the phase its fall brings instead of an open nest, and how long that lasts
+   limbs      the shadows that stand round it and are shot off one by one: which, the job of each, how far out
+   floor      the share of its strength that is left for when its limbs are gone: each limb lost frees an equal share of the rest
+   turns      how fast it turns the water round itself at the last            maw      shut, soft: how much of a shot gets through it shut, and while it reels
    lines      what is said of it, by id */
 export const BOSS_DEF = {
   queen:  { name: 'the Hollow Mother', r: 54, hp: 55,  look: 'brood',    ep: 'First brood of the Dark',           ph: { 2: 'Wounded. She calls her hunters.' },
@@ -39,8 +43,8 @@ export const BOSS_DEF = {
     wounded: .5, unstuck: 'blink', blinkTo: 300, rests: { chargeT: 5 }, lines: { wounded: 'winterp2' } },
   king:   { name: 'the Shell King',    r: 50, hp: 75,  look: 'carapace', ep: 'A shell like a mountain',           ph: { 2: 'He charges twice now. Block, then burn.' },
     wounded: .5, unstuck: 'burrow', blinkTo: 230, shell: true, rests: { chargesAgain: true }, lines: { wounded: 'kingp2', burrow: 'king_burrow', crack: 'king_crack' } },
-  mother: { name: 'the Siren Mother',  r: 62, hp: 95,  look: 'siphon',   ep: 'Keeper of the Dark\u2019s gate',    ph: { 2: 'She spits between the pulls.' },
-    wounded: .5, rooted: true, maw: { pull: 390, wounded: 470, reach: 760 }, rests: { mawOpen: 0 }, ending: { phase: 'theft', lasts: 16 }, lines: { wounded: 'motherp2' } },
+  mother: { name: 'the Siren Mother',  r: 62, hp: 100,  look: 'siphon',   ep: 'Keeper of the Dark\u2019s gate',    ph: { 2: 'One voice gone.', 3: 'Two voices gone.', 4: 'No voice left. She turns the sea itself.' },
+    rooted: true, limbs: { type: 'trumpet', jobs: ['pull', 'seed', 'spit'], out: 230 }, floor: .4, turns: 130, maw: { pull: 390, reach: 760, shut: 0, soft: 2 }, rests: { mawOpen: 0 }, ending: { phase: 'theft', lasts: 16 }, lines: { first: 'mother_voice', last: 'motherp2' } },
   dark:   { name: 'the Big Dark',      r: 72, hp: 90,  look: 'boss',     ep: 'Everything the lights left behind', ph: { 2: 'It rears.' },
     wounded: .5, unstuck: 'blink', blinkTo: 230, flees: true, rests: { chargeT: 5 }, lines: { wounded: 'darkp2' } },
   dark2:  { name: 'the Big Dark',      r: 78, hp: 150, look: 'boss',     ep: 'Where it all began',                ph: { 2: 'It rears.', 3: 'Everything it has, all at once.' },
