@@ -303,7 +303,7 @@ test('a copilot at a light shoots into the maw when it opens, though a mine is n
 });
 
 test('a copilot at the helm lets the maw drag the ship near enough to open it, and holds it there out of the bite', () => {
-  const { st, dark } = crown({ off: ['shell'] }), maw = cold(st, 'maw'); st.ship.inv = 0; st.crew[0].station = STATION.FRONT_LIGHT; st.crew[1].station = STATION.HELM; st.crew[1].travel = 0; copilot.reset();
+  const { st } = crown({ off: ['shell'] }), maw = cold(st, 'maw'); st.ship.inv = 0; st.crew[0].station = STATION.FRONT_LIGHT; st.crew[1].station = STATION.HELM; st.crew[1].travel = 0; copilot.reset();
   let open = 0; const had = st.ship.light;
   for (let i = 0; i < 16 * 60; i++) { const two = copilot.update(st, DT); step(st, [still, two], DT); st.scene.length = 0; st.events.length = 0; for (const m of of(st, 'mine')) m.hp = 0; if (maw.mode === OPEN) open += DT; }
   assert.ok(open > 3, `in sixteen seconds the maw was open for ${open.toFixed(1)}s`); assert.equal(st.ship.light, had, 'it let the ship be bitten');
