@@ -8,11 +8,13 @@ import { guardianFindsAWay } from './guardians.js';
 import { finishSea } from './log.js';
 import { drawnToLight, mindOf } from './minds.js';
 import { freeLight } from './night-dark.js';
+import { sirenKeeps } from './siren-mother.js';
 import { collide, curAt, solidAt } from './sea.js';
 import { cueStory, say } from './story.js';
 
 // at the end of its strength: most shadows are gone, but a husk is left behind, and in the last guardian a heart
 function shadowFalls(st, e, i) {
+  if (e.hp <= 0 && sirenKeeps(st, e)) return true;
   if (e.hp <= 0 && e.type === 'barnacle' && e.husky) { e.type = 'husk'; e.hp = ETYPES.husk.hp; e.cool = 7; e.mode = ''; e.husky = false; st.events.push({ e: 'pop', x: e.x, y: e.y, big: false }); st.events.push({ e: 'husk', x: e.x, y: e.y }); return true; }
   if (e.hp <= 0 && ETYPES[e.type].cage) { freeLight(st, e); st.enemies.splice(i, 1); return true; }
   if (e.hp <= 0 && kindOf(e).heart && !e.heart) {
@@ -34,7 +36,7 @@ function shadowFalls(st, e, i) {
       else cueStory(st, 'won');
     }
     const ks = st.lv.gemKinds;
-    if (e.type === 'boss') for (let k = 0; k < 1; k++) st.drops.push({ id: st.nextId++, x: e.x + rnd(-40, 40), y: e.y + rnd(-40, 40), k: ks[Math.floor(Math.random() * ks.length)], t: 0 });
+    if (e.type === 'boss' && !kindOf(e).falls) for (let k = 0; k < 1; k++) st.drops.push({ id: st.nextId++, x: e.x + rnd(-40, 40), y: e.y + rnd(-40, 40), k: ks[Math.floor(Math.random() * ks.length)], t: 0 });
     else if (e.type === 'spitter' && Math.random() < .08) st.drops.push({ id: st.nextId++, x: e.x, y: e.y, k: ks[Math.floor(Math.random() * ks.length)], t: 0 });
     st.enemies.splice(i, 1); return true;
   }

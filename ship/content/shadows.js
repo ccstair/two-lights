@@ -24,7 +24,8 @@ export const ETYPES = {
   spore:   { r: 18, hp: 4,  speed: 0 },
   skater:  { r: 17, hp: 3,  speed: 60,  lured: true, webbed: true, eatenAt: 2 },
   mine:    { r: 11, hp: 1,  speed: 0,   big: true },
-  trumpet: { r: 26, hp: 18, speed: 0,   big: true, stays: true, rooted: true, shut: .2, rests: { mode: '', tele: 0 } },   // a limb of the Siren Mother: tough until it sings
+  trumpet: { r: 26, hp: 18, speed: 0,   big: true, stays: true, rooted: true, shut: .2, leaves: 'stump', rests: { mode: '', tele: 0 } },   // a limb of the Siren Mother: tough until it sings. Shot off, it leaves its stump
+  stump:   { r: 20, hp: 10, speed: 0,   big: true, stays: true, rooted: true, shut: 0, lit: true },   // what is left of a trumpet: nothing marks it until it hums, and then shots light it
   lightcage: { r: 24, hp: 8, speed: 0,  big: true, stays: true, rooted: true, cage: true },   // a limb of the Big Dark in the Night Sea: one of the lantern's lights, caged
 };
 
@@ -37,6 +38,7 @@ export const ETYPES = {
    floor      the share of its strength that is left for when its limbs are gone: each limb lost frees an equal share of the rest
    turns      how fast it turns the water round itself at the last            maw      shut, soft: how much of a shot gets through it shut, and while it reels
    cloak      wrapped in the dark: nothing hurts it but in a freed light
+   falls      how long it takes to go under once its strength is gone, with all that is its own
    lines      what is said of it, by id */
 export const BOSS_DEF = {
   queen:  { name: 'the Hollow Mother', r: 54, hp: 55,  look: 'brood',    ep: 'First brood of the Dark',           ph: { 2: 'Wounded. She calls her hunters.' },
@@ -46,7 +48,7 @@ export const BOSS_DEF = {
   king:   { name: 'the Shell King',    r: 50, hp: 75,  look: 'carapace', ep: 'A shell like a mountain',           ph: { 2: 'He charges twice now. Block, then burn.' },
     wounded: .5, unstuck: 'burrow', blinkTo: 230, shell: true, rests: { chargesAgain: true }, lines: { wounded: 'kingp2', burrow: 'king_burrow', crack: 'king_crack' } },
   mother: { name: 'the Siren Mother',  r: 62, hp: 100,  look: 'siphon',   ep: 'Keeper of the Dark\u2019s gate',    ph: { 2: 'One voice gone.', 3: 'Two voices gone.', 4: 'No voice left. She turns the sea itself.' },
-    rooted: true, limbs: { type: 'trumpet', jobs: ['pull', 'seed', 'spit'], out: 230 }, floor: .4, turns: 130, maw: { pull: 390, reach: 760, shut: 0, soft: 2 }, rests: { mawOpen: 0 }, ending: { phase: 'theft', lasts: 16 }, lines: { first: 'mother_voice', last: 'motherp2' } },
+    rooted: true, limbs: { type: 'trumpet', jobs: ['pull', 'seed', 'spit'], out: 230 }, floor: .3, turns: 130, maw: { pull: 390, reach: 760, shut: 0, soft: 2 }, rests: { mawOpen: 0 }, falls: 2.8, ending: { phase: 'theft', lasts: 16 }, lines: { first: 'mother_voice', last: 'motherp2' } },
   dark:   { name: 'the Big Dark',      r: 72, hp: 90,  look: 'boss',     ep: 'Everything the lights left behind', ph: { 2: 'One light freed.', 3: 'Two lights freed.', 4: 'The last light. It has nowhere to hide.' },
     cloak: true, limbs: { type: 'lightcage', jobs: ['west', 'east', 'north'], out: 560 }, floor: .5, flees: .5, unstuck: 'blink', blinkTo: 230, lines: { first: 'darkp2', last: 'dark_bare' } },
   dark2:  { name: 'the Big Dark',      r: 78, hp: 150, look: 'boss',     ep: 'Where it all began',                ph: { 2: 'It rears.', 3: 'Everything it has, all at once.' },

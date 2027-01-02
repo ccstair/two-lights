@@ -4,8 +4,8 @@ import { DARK_RES, ctx, dark, dctx, glow, particles, quality, rings } from '../.
 import { lightOf } from '../content/gems.js';
 import { kindOf } from '../content/shadows.js';
 import { CELL, FIREFLY, FREED_R } from '../content/tuning.js';
-import { solidAt } from '../rules/sea.js';
-import { eyeTurns } from '../rules/siren-mother.js';
+import { los, solidAt } from '../rules/sea.js';
+import { eyeTurn } from '../rules/siren-mother.js';
 import { blobPath, drawGem } from './brushes.js';
 
 /* the fireflies: little beetles with a lit tail and a blur of wings. One that is waiting hovers about its spot in a lazy figure of eight with quick
@@ -71,16 +71,17 @@ export function drawCurrents({ lv, t, c0, c1, r0, r1 }) {
   ctx.stroke();
 }
 
-// the eye of Undertow, once the Siren Mother has set it turning: the same arrows as a current, going round her
+// the eye of Undertow, once the Siren Mother has set it turning: the same arrows as a current, going round her. Faint and slow while it only stirs.
+// None in rock, and none where she cannot see: behind a pillar the water is still
 export function drawTurningEye({ v, t, seen }) {
-  if (!eyeTurns(v.enemies) || !v.arena) return;
-  const m = v.enemies.find(e => e.type === 'boss'), speed = kindOf(m).turns, A = v.arena;
-  ctx.strokeStyle = 'rgba(159,243,236,0.22)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath();
+  const turn = eyeTurn(v.enemies); if (!turn || !v.arena) return;
+  const m = v.enemies.find(e => e.type === 'boss'), speed = kindOf(m).turns * turn, A = v.arena;
+  ctx.strokeStyle = `rgba(159,243,236,${(.1 + .14 * turn).toFixed(3)})`; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath();
   for (let R = 150; R < A.r * 2; R += 96) {
     const n = Math.floor(TAU * R / 110);
     for (let k = 0; k < n; k++) {
       const a = k / n * TAU + t * speed / R, x = m.x + Math.cos(a) * R, y = m.y + Math.sin(a) * R, dx = -Math.sin(a), dy = Math.cos(a), px = -dy, py = dx;
-      if (!seen(x, y, 20) || dist(x, y, A.x, A.y) > A.r - 10) continue;
+      if (!seen(x, y, 20) || dist(x, y, A.x, A.y) > A.r - 10 || solidAt(v, x, y) || !los(v, m.x, m.y, x, y)) continue;
       ctx.moveTo(x - dx * 7 + px * 12, y - dy * 7 + py * 12); ctx.lineTo(x + dx * 5, y + dy * 5); ctx.lineTo(x - dx * 7 - px * 12, y - dy * 7 - py * 12);
     }
   }
