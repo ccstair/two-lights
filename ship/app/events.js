@@ -21,21 +21,26 @@ const BUZZ = { hurt: [60, 40, 60], wallhit: 50, dash: 18, firefly: 12, heart: [2
 function seaNow() {
   if (session.state) return session.state;
   const r = session.remote, last = r && r.lv && r.snaps.length ? r.snaps[r.snaps.length - 1].s : null;
-  return last ? { lv: r.lv, beacon: last.bc, ship: { x: last.sh[0], y: last.sh[1] } } : null;
+  return last ? { lv: r.lv, beacon: last.bc, ship: { x: last.sh[0], y: last.sh[1] }, arenaClosed: !!(last.ar && last.ar[3]) } : null;
 }
 
 const HOW_MANY = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
 
+// the lamps and the door of a guardian's den, with the ring shut round the ship: what they are for is the crew's to find out
+const denInFight = (sea, g) => !!sea && !!sea.arenaClosed && g === (BOSS_DEF[sea.lv.bossKind] || {}).den;
+
 // a beacon is lit. If its door needs more of them, say how many and show the way to the nearest
 function beaconLit(ev) {
   const sea = seaNow(), k = sea ? beaconAt(sea.lv, ev.x, ev.y) : -1, dark = k < 0 ? [] : darkBeacons(sea.lv, sea.beacon, k, sea.ship);
+  if (k >= 0 && denInFight(sea, sea.lv.beacons[k].g)) return;
   if (!dark.length) { toast('Beacon lit'); return; }
   pointTo(sea.lv, dark[0].x, dark[0].y, 'beacon'); toast(`Beacon lit. ${HOW_MANY[dark.length] || dark.length} more to open the door`, 3400);
 }
 
 // a door opened: show the way to it
 function doorOpened(ev) {
-  const sea = seaNow(), at = sea && doorMiddle(sea.lv, ev.g);
+  const sea = seaNow(); if (denInFight(sea, ev.g)) return;
+  const at = sea && doorMiddle(sea.lv, ev.g);
   if (at) pointTo(sea.lv, at.x, at.y, 'door');
   toast(TIMED[ev.g] ? 'A door opened, but not for long. Follow the arrow' : 'A door opened. Follow the arrow', 3400);
 }
