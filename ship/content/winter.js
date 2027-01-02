@@ -8,7 +8,7 @@
    shard         how long she draws breath; shards: how many she throws; fan: how far apart; speed
    snow          how long the circle lies round the ship; snowR: how wide it is
    reel          how long she stands open when a lamp is shot off, unless the crew takes all that lamp was worth sooner
-   home          how fast she goes to the middle of her hall at the last */
+   home          how fast she goes to the middle of her hall at the last; post: how fast she goes back to her post before the Door between moves */
 export const WINTER = {
   mark: 1.1, again: 1, glide: 520, past: 300, legs: { 3: 1, 2: 2, 1: 3 }, beat: { 3: 2.6, 2: 2, 1: 1.5 },
   call: 1.2, skaters: 3, rise: 380,
