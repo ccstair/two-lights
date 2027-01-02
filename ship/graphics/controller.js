@@ -24,12 +24,20 @@ function bossTell(b) {
   if (b.exposed || b.crack) return `${name} is open`;
   if (b.mode === 'sink' || b.mode === 'burrow') return `${name} has gone under`;
   if (b.mode === 'rumble') return 'the ground shakes';
+  if (b.mode === 'reel') return `${name} reels`;
+  if (b.mode === 'scoop') return `${name} scoops up the ground`;
+  if (b.mode === 'bolt' || b.mode === 'den') return `${name} has gone to his den`;
   if (b.mode === 'skitter') return `${name} sidesteps`;
   if (b.mode === 'throw') return `${name} throws`;
   if (b.mode === 'blink') return `${name} slips into the dark`;
+  if (b.mode === 'gape') return `${name} drags you in`;
   if (b.mode === 'windup') return `${name} winds up`;
   if (b.mode === 'charge') return `${name} is charging!`;
   if (b.mode === 'stun' || b.mode === 'stunned') return `${name} reels`;
+  if (b.mode === 'fall') return `${name} goes under`;
+  if (D.maw && D.limbs) return b.mode === 'open' ? `${name}\u2019s maw is open` : `${name}\u2019s maw is shut`;   // hers opens when the crew opens it, not on a clock
+  if (D.rime) return b.mode === 'mark' ? `${name} scores the ice` : b.mode === 'glide' ? `${name} glides` : b.mode === 'call' ? `${name} lifts a lamp` : b.mode === 'hide' ? `${name} is in the ice` : `${name} keeps her door`;
+  if (D.basks) return b.mode === 'bask' ? `${name} opens her wings` : `${name} circles the lantern`;
   if (D.maw) return b.mode === 'open' ? `maw open — ${b.cool.toFixed(1)} s` : `maw opens in ${b.cool.toFixed(1)} s`;
   if (D.shell) return b.cool > 0 ? `${name} prowls` : `${name} is about to move`;
   return b.cool > 0 ? `${name} gathers itself` : `${name} spits`;

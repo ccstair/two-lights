@@ -5,7 +5,7 @@ import { TUNE } from './tune.js';
 
 export default {
   id: 'night-sea', name: 'The Night Sea', act: 'Act IV · The Road Back',
-  hint: 'The Dark took your fireflies and most of your light. They are caged in these caves. Shoot the cages, mind what guards them, and hunt the moss.',
+  hint: 'The Dark took your fireflies and most of your light. They are out on this dark water, some of them in cages. Shoot a lighthouse to light it: it shows the way to the next.',
   guardian: 'dark', dim: true,
   kit: [['ember', 'metal'], ['metal', 'mire'], ['ember'], ['mire', 'mire', 'ember']],   // the gems it gives to those who pick it: helm, front light, back light, shield
   map: MAP, palette: PALETTE, tune: TUNE, lines: LINES, story: STORY, scenes: SCENES,
