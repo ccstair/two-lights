@@ -1,6 +1,6 @@
-/* The lie of Undertow: two gyres round an eye, the pools off their banks, and what is in the stream. What each setting does: ship/content/gyres.js. */
+/* The lie of Undertow: two gyres round an eye, the Siren Mother's choir in the eye, the pools off their banks, and what is in the stream. What each setting does: ship/content/gyres.js. */
 export const MAP = {
-  plan: 'gyres', layout: 3, seed: 3303, caves: [],
+  plan: 'gyres', layout: 4, lair: 'choir', seed: 3303, caves: [],
   pools: [
     // the shore, going clockwise from the harbour at the bottom: calm water leads to every one of these
     { pool: 'harbour', bank: 'shore', side: 'B', at: 0 },

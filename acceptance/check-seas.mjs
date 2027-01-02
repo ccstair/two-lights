@@ -10,9 +10,9 @@ import { JOURNEY, layOut } from '../ship/content/journey.js';
 import { RELEASES } from '../ship/content/releases.js';
 import { SCENES, SCRIPT } from '../ship/content/script.js';
 import { BOSS_DEF, STATIC_CH, WAVES } from '../ship/content/shadows.js';
-import { LIMB_CH, STATIONS } from '../ship/content/tuning.js';
+import { LIGHTHOUSE_CH, LIMB_CH, STATIONS } from '../ship/content/tuning.js';
 
-const LEGEND = new Set(['#.SNfgcLBuvtxyzUVTXYZojOJ<>^_Fhd', LIMB_CH, ...Object.keys(GEM_CH), ...Object.keys(STATIC_CH), ...Object.keys(WAVES)].join('')), MODES = ['phrygian', 'phrygDom', 'aeolian', 'dorian', 'harmMinor'];
+const LEGEND = new Set(['#.SNfgcLBuvtxyzUVTXYZojOJ<>^_Fhd', LIMB_CH, LIGHTHOUSE_CH, ...Object.keys(GEM_CH), ...Object.keys(STATIC_CH), ...Object.keys(WAVES)].join('')), MODES = ['phrygian', 'phrygDom', 'aeolian', 'dorian', 'harmMinor'];
 const PAINTS = ['sky', 'bark', 'lit', 'rim', 'moss', 'haze', 'canopy', 'fg', 'shaft', 'mote', 'dark', 'water'], MOMENTS = ['start', 'guardian', 'won', 'flee', 'heart', 'theft', 'victory'];
 const DOORS = 'uvtxyzoj', THINGS = { f: 'firefly', g: 'heart firefly', F: 'caged firefly', N: 'nest', B: 'guardian', c: 'crystal' };
 

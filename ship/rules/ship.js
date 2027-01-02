@@ -170,7 +170,7 @@ export function goDark(st, { ship }) {
     st.enemies = st.enemies.filter(e => STATIC[e.type] || (e.type === 'magpie' && st.ff.some(f => f.status === FIREFLY.STOLEN && f.by === e.id)));
     st.enemies.forEach(e => { if (STATIC[e.type]) { e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; e.tx = undefined; if (e.type === 'boss') { e.mode = ''; e.exposed = 0; } Object.assign(e, kindOf(e).rests); } });
     st.ambientT = 10;
-    if (inRing) { st.enemies = st.enemies.filter(e => e.type !== 'boss' && e.of === undefined); riseBoss(st); }   // the scenario is strung again: the guardian back in the nest, whole, the ring open
+    if (inRing) { const was = st.enemies.find(e => e.type === 'boss'); st.enemies = st.enemies.filter(e => e.type !== 'boss' && e.of === undefined); const now = riseBoss(st, was || true); if (was) st.ff.forEach(f => { if (f.status === FIREFLY.STOLEN && f.by === was.id) f.by = now.id; }); }   // the scenario is strung again: the guardian back in the nest, the ring open
   }
 }
 

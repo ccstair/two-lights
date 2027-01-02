@@ -54,7 +54,15 @@ export const audio = {
   rear() { this.tone(90, .5, 'sawtooth', .04, 0, 160); },
   trumpet(job, sings) { const f = { pull: 98, seed: 146.83, spit: 196 }[job] || 98; if (sings) this.tone(f, 1.1, 'sawtooth', .035, 0, f * 1.02); else this.tone(f * .75, 1, 'sine', .04, 0, f); },   // each of the Siren Mother's trumpets has its own note: it slides up to it, then holds it
   maw() { this.tone(60, 1.2, 'sine', .07, 0, 140); this.noise(.8, .03, 200); },
+  stump(job) { const f = { pull: 98, seed: 146.83, spit: 196 }[job] || 98; this.tone(f * 4, .5, 'sine', .05); this.tone(f * 6, .4, 'triangle', .02, .05); },   // a stump lit: the note its trumpet had, high and clear
+  gasp() { this.noise(1.1, .05, 400); this.tone(70, 1.1, 'sine', .05, 0, 180); },   // the Siren Mother draws breath
+  wail() { [196, 146.83, 98].forEach((f, i) => this.tone(f * 2, 1.6, 'sawtooth', .035, i * .5, f * .5)); this.noise(2.2, .04, 240); },   // and goes under: her three notes, one after another, each sliding down
   freed() { this.noise(.4, .06, 2200); [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, .7, 'sine', .05, i * .09)); },   // a cage gives, and the light in it rises
   sink() { this.tone(70, .12, 'sine', .035, 0, 45); },                                  // a shot gone into the cloak: nothing rings
   pall(breath) { if (breath) this.noise(1.1, .04, 300); else { this.tone(196, 1.2, 'sawtooth', .04, 0, 49); this.noise(.6, .05, 180); } },   // it draws breath; it puts a light out
+  lighthouse() { this.noise(.25, .04, 1800); [392, 523.25, 659.25, 783.99].forEach((f, i) => this.tone(f, .9, 'sine', .05, i * .11)); this.tone(196, 1.4, 'triangle', .03); },   // a lamp catches, over a low note that stays
+  gather() { this.tone(330, 1, 'triangle', .03, 0, 990); },                            // the Big Dark gathers its spit: a thin note that climbs for as long as it gathers
+  thief() { [740, 988].forEach((f, i) => this.tone(f, .12, 'square', .02, i * .07)); },   // it lets a thief out of its cloak
+  fed() { this.tone(160, .5, 'sine', .06, 0, 70); this.tone(1046.5, .3, 'sine', .03, 0, 260); },   // a firefly is brought home to it: a high light going down into something low
+  cower() { this.tone(150, 1, 'sawtooth', .04, 0, 55); },                              // a light has done all it can: it draws its cloak about it
 };
