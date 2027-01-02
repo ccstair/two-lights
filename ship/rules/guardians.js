@@ -5,6 +5,7 @@ import { bossSpot, hurtShip, seek, spawnEnemy, spawnRing } from './combat.js';
 import { los, solidAt } from './sea.js';
 import { nightDarkMind } from './night-dark.js';
 import { motherMind } from './siren-mother.js';
+import { winterMind } from './winter-mother.js';
 import { cue, say } from './story.js';
 
 export function guardianAsleep(st, e, go) {
@@ -163,7 +164,7 @@ function darkMind(st, e, go, { dt, ship, openSide }) {
   }
 }
 
-export const GUARDIAN_MINDS = { queen: queenMind, winter: queenMind, king: kingMind, mother: motherMind, dark: nightDarkMind, dark2: darkMind };
+export const GUARDIAN_MINDS = { queen: queenMind, winter: winterMind, king: kingMind, mother: motherMind, dark: nightDarkMind, dark2: darkMind };
 
 export function guardianFindsAWay(st, e, go, { dt, ship }) {
   /* a guardian that cannot get at the ship does something about it. Out of sight for a few seconds, pushing at the bark and getting nowhere,

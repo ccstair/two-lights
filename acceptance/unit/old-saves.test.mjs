@@ -40,3 +40,12 @@ test('the seas have the shape that saves were made in', () => {
   assert.equal(LAYOUT, 2); assert.deepEqual(JOURNEY.slice(0, 5).map(sea => layoutOf(sea.id)), [2, 2, 4, 4, 2]);
   assert.deepEqual(JOURNEY.slice(0, 5).map(shape), ['a8a3a564ca8f', '9a48d4622072', '093426a6a4da', '265adb51ed6f', '08dca4b9b504']);
 });
+
+// the Frozen Mere came out as a field with caves (layout 2) and is one round lake now (layout 3). No save of it is in the fixtures, which are older than it is
+test('a journey saved in the Frozen Mere when it was a field with caves starts that sea again, and keeps its gems, its hold and its log', () => {
+  const old = { sea: 'frozen-mere', lay: 2, gems: [{ k: 'ice', tier: 2 }, null, { k: 'ember', tier: 1 }, null], hold: ['metal'], log: { heartwood: { t: 500, h: 2, d: 1, s: 3, k: 30, x: 1, f: 9, n: 9, when: 1 } }, cps: [1, 1], ff: Array(32).fill(1), waves: [1, 1, 1], cages: [], when: 1 };
+  const st = resumed(JSON.stringify(old));
+  assert.equal(layoutOf('frozen-mere'), 3); assert.equal(st.lv.name, 'The Frozen Mere'); assert.deepEqual([st.ship.x, st.ship.y], [st.lv.start.x, st.lv.start.y], 'it starts where the sea starts');
+  assert.ok(st.ff.every(f => f.status !== ABOARD), 'with no fireflies aboard'); assert.ok(st.waves.every(w => !w)); assert.ok(st.pillars.every(p => !p.free));
+  assert.deepEqual(JSON.parse(JSON.stringify(st.gems)), old.gems); assert.deepEqual(st.hold, old.hold); assert.equal(logLine(st.log), logLine(old.log));
+});
