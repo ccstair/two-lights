@@ -32,9 +32,14 @@ export function gatherGems(st, { dt, ship, lv }) {
   for (let i = st.drops.length - 1; i >= 0; i--) { const d = st.drops[i]; d.t += dt; if (dist(d.x, d.y, ship.x, ship.y) < FF_PICK_R && st.hold.length < HOLD_MAX) { st.hold.push(d.k); st.events.push({ e: 'gem', k: d.k, x: d.x, y: d.y }); st.drops.splice(i, 1); } }
 }
 
+// a crystal is lit, if it is not yet: the ship will wake there, and has a light back
+export function lightCrystal(st, i) {
+  const c = st.lv.checkpoints[i], { ship } = st; if (!c || st.cps[i]) return;
+  st.cps[i] = true; st.cp = { x: c.x, y: c.y }; st.events.push({ e: 'checkpoint', x: c.x, y: c.y }); if (ship.light < LIGHT_MAX) ship.light = Math.min(LIGHT_MAX, ship.light + 1);
+}
+
 export function lightCrystals(st, { ship, lv }) {
-  /* checkpoints, waves, boss */
-  lv.checkpoints.forEach((c, i) => { if (!st.cps[i] && dist(c.x, c.y, ship.x, ship.y) < CP_R) { st.cps[i] = true; st.cp = { x: c.x, y: c.y }; st.events.push({ e: 'checkpoint', x: c.x, y: c.y }); if (ship.light < LIGHT_MAX) ship.light = Math.min(LIGHT_MAX, ship.light + 1); } });
+  lv.checkpoints.forEach((c, i) => { if (dist(c.x, c.y, ship.x, ship.y) < CP_R) lightCrystal(st, i); });
 }
 
 export function workDoors(st, { dt, ship, lv }) {

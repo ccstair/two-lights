@@ -168,6 +168,9 @@ export function handleEvents(evs) {
       case 'motherfall': audio.wail(); screen.hitStop = Math.max(screen.hitStop, .2); screen.kick = .12; spawnParticles(ev.x, ev.y, '#ff96c8', 50, 240, 3, 1.6); [300, 520, 720].forEach((far, k) => ring(ev.x, ev.y, 40, far, 1 + k * .6, 'rgba(255,200,230,.85)', 4)); break;
       case 'wake': audio.rear(); break;
       case 'doorshut': audio.door(); doorShut(ev); break;
+      case 'lockshut': audio.door(); stopGuide(); toast('The way back is shut', 2400); break;
+      case 'rattle': audio.cage(); if (ev.open) ring(ev.x, ev.y, 30, 150, .55, '#ffd3e4', 3); else spawnParticles(ev.x, ev.y, '#d6dcea', 8, 90, 1.6, .5); break;
+      case 'gape': audio.crack(); ring(ev.x, ev.y, 110, 30, .5, '#ffd3e4', 3); break;
       case 'doorlatch': audio.checkpoint(); stopGuide(); toast('Through! That door stays open now', 2600); break;
       case 'eat': audio.eat(); spawnParticles(ev.x, ev.y, '#8dff6a', 20, 90, 2.5, .9); break;
       case 'wallhit': audio.hurt(); audio.clank(); spawnParticles(ev.x, ev.y, '#8a7fcf', 14, 120, 2, .6); screen.hitStop = Math.max(screen.hitStop, .06); screen.kick = .1; if (!session.wallToastShown) { session.wallToastShown = true; toast('Hitting rock that hard costs a light — ease off near walls', 3000); } break;
