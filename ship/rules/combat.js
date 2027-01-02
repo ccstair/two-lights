@@ -10,12 +10,16 @@ export function igniteNear(st, x, y, extra, ct) { for (const sl of st.slime) if 
 
 export function damageEnemy(st, e, dmg, x, y) {
   if (e.mode === 'hide' || e.hp <= 0 || e.heart || e.lurk || e.sink > .5) return;   // nothing hurts an open heart, a guardian still sunk in the nest, or one gone under
+  const wings = basker(st, e);   // a guardian that basks: shut, a shot on it or its limbs only warms it; open, a shot on it lands on the limb it is nearest
+  if (wings && !wingsOpen(wings)) { wings.lit = (wings.lit || 0) + dmg; st.events.push({ e: 'warm', x: x === undefined ? e.x : x, y: y === undefined ? e.y : y }); return; }
+  if (wings === e) { const sx = x === undefined ? e.x : x, sy = y === undefined ? e.y : y, limb = limbsOf(st, e).reduce((a, z) => !a || dist(z.x, z.y, sx, sy) < dist(a.x, a.y, sx, sy) ? z : a, null); if (limb) return damageEnemy(st, limb, dmg, x, y); }
   if (kindOf(e).shell && e.crack <= 0) dmg *= .12;          // armoured until a blocked charge cracks it
   const K = kindOf(e);
   if (cloaked(st, e)) { st.events.push({ e: 'sink', x: x === undefined ? e.x : x, y: y === undefined ? e.y : y }); return; }   // the shot is gone into the dark
   if (K.maw) dmg *= e.mode !== 'open' ? K.maw.shut ?? .25 : e.reel > 0 ? K.maw.soft : 1;   // tough while the maw is shut, and soft while it reels
   if (K.shut !== undefined && e.mode !== (K.opens || 'sing')) dmg *= K.shut;   // and a trumpet until it sings, a cold lamp until it is soft
   if (K.rime && e.hp <= floorOf(st, e)) dmg = 0;   // rimed: nothing gets through while its limbs keep it whole
+  if (K.loosens && !(e.crack > 0)) dmg = 0;                 // and a plate until it is loose
   if (dmg <= 0) { st.events.push({ e: 'clank', x: x === undefined ? e.x : x, y: y === undefined ? e.y : y }); return; }
   if (e.type === 'spore' && e.mode === 'bloom') return;            // too late once it has bloomed
   if (e.type === 'boss' && e.exposed > 0) dmg *= 3;
@@ -53,6 +57,11 @@ export const inLight = (st, x, y, pad = 0) => inFreedLight(st, x, y, pad) || inL
 // a cloak comes off in a light, and off whatever reels from a charge that went wrong. It holds again once the lights freed so far have done all they can
 export const cloaked = (st, e) => !!kindOf(e).cloak && (e.hp <= floorOf(st, e) || !(e.mode === 'stun' || inLight(st, e.x, e.y)));
 
+// a guardian that basks has its wings open while it basks, and while it reels
+export const wingsOpen = m => m.mode === 'bask' || m.mode === 'stun';
+// the guardian that basks, if this is one or a limb of one
+const basker = (st, e) => { const m = e.of === undefined ? e : st.enemies.find(z => z.id === e.of); return m && kindOf(m).basks ? m : null; };
+
 // the limbs of a guardian that still stand
 export const limbsOf = (st, e) => st.enemies.filter(z => z.of === e.id && z.hp > 0 && !ETYPES[z.type].lit);   // a stump is not one
 // how low it can be brought for now: each limb lost frees a share of its strength, and the last share is free once it has stopped reeling from the last limb
@@ -73,7 +82,8 @@ export function riseBoss(st, again) {
   if (D.limbs) D.limbs.jobs.forEach((job, k) => { if (st.freed.some(f => f.room === job)) return; const a = Math.PI / 2 + k * TAU / D.limbs.jobs.length, at = lv.limbs[k] || { x: e.x + Math.cos(a) * D.limbs.out, y: e.y + Math.sin(a) * D.limbs.out }; Object.assign(spawnEnemy(st, D.limbs.type, at.x, at.y), { job, of: e.id, lurk: true, cool: 0 }); });
   if (again && st.freed.length) e.rose = st.freed.length;   // how many of its lights were already free when it rose
   if (again && st.freed.length) e.hp = Math.max(again.hp || 0, D.hp * (1 - (1 - D.floor) * (st.freed.length - 1) / D.limbs.jobs.length));
-  st.arena = { x: lv.boss.x, y: lv.boss.y - 90, r: 720, ex: lv.boss.x, ey: lv.boss.y + 900 }; st.arenaClosed = false;
+  const way = solidAt(st, lv.boss.x, lv.boss.y + 900) ? -1 : 1;   // the way in is from below, or from above in a sea that is flown downward
+  st.arena = { x: lv.boss.x, y: lv.boss.y - 90, r: 720, ex: lv.boss.x, ey: lv.boss.y + 900 * way }; st.arenaClosed = false;
   return e;
 }
 
