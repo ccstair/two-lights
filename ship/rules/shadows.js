@@ -2,7 +2,7 @@
 import { adiff, dist, lerp, rnd } from '../../engine/math.js';
 import { ETYPES, STATIC, WAVES, kindOf } from '../content/shadows.js';
 import { CUR_SPEED, FIREFLY, INVUL, SHIELD_R, SHIP_R, WAVE_R } from '../content/tuning.js';
-import { burst, cloaked, damageEnemy, hurtShip, igniteNear, inFreedLight, lureFor, pickSpawnPoint, riseBoss, spawnEnemy, spawnRing } from './combat.js';
+import { burst, cloaked, damageEnemy, hurtShip, igniteNear, inLight, lureFor, pickSpawnPoint, riseBoss, spawnEnemy, spawnRing } from './combat.js';
 import { SHIELDS } from './gems.js';
 import { guardianFindsAWay } from './guardians.js';
 import { finishSea } from './log.js';
@@ -49,7 +49,7 @@ function shadowAilments(st, e, { dt }) {
   if (e.burn > 0 && !shut) { e.hp -= dt * .9; if (Math.random() < dt * 6) st.events.push({ e: 'ember', x: e.x, y: e.y }); igniteNear(st, e.x, e.y, e.r, 1); }
   if (e.barb > 0) { e.barb -= dt; if (!shut && (!ETYPES[e.type].shell || e.crack > 0)) { e.hp -= (.45 + .3 * (e.barbCt || 1)) * dt; e.slow = Math.max(e.slow, .2); } }
   if (e.flare > 0) { e.flare -= dt; if (e.flare <= 0) { e.flare = 0; burst(st, e.x, e.y, 90 + 30 * (e.flareCt || 1), 2 + (e.flareCt || 1), null); st.events.push({ e: 'flareburst', x: e.x, y: e.y }); } }
-  if (e.mode !== 'hide' && e.type !== 'boss') for (const sl of st.slime) { const f = sl.life / sl.life0; if (dist(sl.x, sl.y, e.x, e.y) < sl.r * (.5 + .5 * f) + e.r * .5) { e.hp -= sl.dps * (sl.lit || sl.hot ? 1 : f) * dt; e.slow = Math.max(e.slow, .2); if (sl.lit || sl.hot) e.burn = Math.max(e.burn, 1); break; } }
+  if (!shut && e.type !== 'boss') for (const sl of st.slime) { const f = sl.life / sl.life0; if (dist(sl.x, sl.y, e.x, e.y) < sl.r * (.5 + .5 * f) + e.r * .5) { e.hp -= sl.dps * (sl.lit || sl.hot ? 1 : f) * dt; e.slow = Math.max(e.slow, .2); if (sl.lit || sl.hot) e.burn = Math.max(e.burn, 1); break; } }
 }
 
 function shadowDigested(st, e, near) {
@@ -94,12 +94,12 @@ function shadowTouchesShip(st, e, near) {
       if (e.type === 'mine') { e.hp = 0; st.events.push({ e: 'block', x: e.x, y: e.y }); return; }
       e.x = ship.x + ax * (SHIELD_R + e.r + 4); e.y = ship.y + ay * (SHIELD_R + e.r + 4);
       e.vx = ax * 260; e.vy = ay * 260; e.stun = .7;
-      if (e.type !== 'boss') e.hp -= .5;
+      if (e.type !== 'boss' && !cloaked(st, e)) e.hp -= .5;
       const S = SHIELDS[near.shieldGem]; if (S && S.meets) S.meets(st, e, { ax, ay }, near);
       if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return';
       st.events.push({ e: 'block', x: ship.x + ax * SHIELD_R, y: ship.y + ay * SHIELD_R });
-    } else if (kindOf(e).cloak && e.mode !== 'charge' && (e.mode === 'stun' || inFreedLight(st, e.x, e.y))) {
-      e.x = ship.x + ax * (SHIP_R + e.r + 6); e.y = ship.y + ay * (SHIP_R + e.r + 6);   // in a freed light, or reeling, it has no bite but its charge: the two only push apart
+    } else if (kindOf(e).cloak && e.mode !== 'charge' && (e.mode === 'stun' || e.mode === 'blink' || inLight(st, e.x, e.y))) {
+      e.x = ship.x + ax * (SHIP_R + e.r + 6); e.y = ship.y + ay * (SHIP_R + e.r + 6);   // in a light, reeling, or still coming out of the dark, it has no bite but its charge: the two only push apart
     } else if (e.type === 'magpie') {
       const f = followers.find(z => z.status === FIREFLY.ABOARD);
       if (f && e.mode !== 'flee' && e.mode !== 'hover') { f.status = FIREFLY.STOLEN; f.by = e.id; st.events.push({ e: 'steal', x: e.x, y: e.y }); e.mode = 'flee'; e.fleeT = 6; e.far = pickSpawnPoint(st, 650, 1100) || [e.sx, e.sy]; }
@@ -138,8 +138,8 @@ export function moveShadows(st, near) {
 }
 
 export function magpiesCarry(st, { dt }) {
-  // stolen fireflies ride with their magpie
-  st.ff.forEach(f => { if (f.status === FIREFLY.STOLEN) { const m = st.enemies.find(e => e.id === f.by); if (m) { f.x = lerp(f.x, m.x + Math.cos(f.ph + st.time * 3) * 14, Math.min(1, dt * 8)); f.y = lerp(f.y, m.y + Math.sin(f.ph + st.time * 3) * 14, Math.min(1, dt * 8)); } else { f.status = FIREFLY.LOOSE; f.by = -1; } } });
+  // stolen fireflies ride with their magpie. Round a guardian that keeps them, they circle where they can be seen
+  st.ff.forEach(f => { if (f.status === FIREFLY.STOLEN) { const m = st.enemies.find(e => e.id === f.by); if (m) { const out = m.r > 40 ? m.r * 1.7 : 14; f.x = lerp(f.x, m.x + Math.cos(f.ph + st.time * 3) * out, Math.min(1, dt * 8)); f.y = lerp(f.y, m.y + Math.sin(f.ph + st.time * 3) * out, Math.min(1, dt * 8)); } else { f.status = FIREFLY.LOOSE; f.by = -1; } } });
 }
 
 export function sendShadows(st, got, { dt, ship, lv }) {

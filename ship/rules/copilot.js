@@ -3,7 +3,7 @@
 import { TAU, adiff, clamp, dist, lerpAngle, rnd } from '../../engine/math.js';
 import { BOSS_DEF, STATIC, kindOf } from '../content/shadows.js';
 import { BULLET_SPEED, CELL, FIREFLY, HOLD_MAX, LANTERN_ARC, SHIP_MAX, SHIP_R, STATION } from '../content/tuning.js';
-import { cloaked, floorOf, limbsOf, seek } from './combat.js';
+import { cloaked, floorOf, inLight, limbsOf, seek } from './combat.js';
 import { curAt, isSolid, solidAt } from './sea.js';
 import { setStation, shieldArc } from './stations.js';
 
@@ -26,9 +26,9 @@ export const copilot = {
     const { ship, lv } = st;
     const near = (p) => dist(p.x, p.y, ship.x, ship.y);
     if (st.nestOpen) return { x: lv.nestC.x, y: lv.nestC.y, why: 'nest' };
-    const stolen = st.ff.filter(f => f.status === FIREFLY.STOLEN); if (stolen.length) return { x: stolen[0].x, y: stolen[0].y, why: 'magpie' };
     const b = lv.boss && !st.bossDead && st.enemies.find(e => e.type === 'boss' && !e.lurk);
-    if (b && kindOf(b).cloak) return this.inItsLair(st, b);   // where the ship stands is the whole of that fight: no errands
+    if (b && kindOf(b).cloak) return this.inItsLair(st, b);   // where the ship stands is the whole of that fight: no errands, not even after a firefly it has taken
+    const stolen = st.ff.filter(f => f.status === FIREFLY.STOLEN); if (stolen.length) return { x: stolen[0].x, y: stolen[0].y, why: 'magpie' };
     let best = null;
     const cur = this.target;
     const consider = (p, why, bias) => { const d = near(p) + bias - (cur && dist(p.x, p.y, cur.x, cur.y) < 30 ? 140 : 0); if (!best || d < best.d) best = { x: p.x, y: p.y, why, d }; };   // stick with the current goal unless something is clearly better
@@ -96,6 +96,14 @@ export const copilot = {
     let guard = 0; while (P.length > 1 && guard++ < 6 && this.clear(st, ship.x, ship.y, P[1][0], P[1][1])) P.shift();
     let k = 0; for (let i = 1; i < Math.min(P.length, 6); i++) { if (dist(P[i][0], P[i][1], ship.x, ship.y) > 230) break; if (this.clear(st, ship.x, ship.y, P[i][0], P[i][1])) k = i; else break; }
     const wx = P[k][0], wy = P[k][1], d = dist(wx, wy, ship.x, ship.y), goalD = dist(ob.x, ob.y, ship.x, ship.y);
+    // a cloaked guardian rears at the edge of a light and comes straight through it: step off its line at the last, to whichever side has water
+    const rears = st.enemies.find(e => e.type === 'boss' && kindOf(e).cloak && ((e.mode === 'windup' && e.modeT < .35) || e.mode === 'charge') && dist(e.x, e.y, ship.x, ship.y) < 560);
+    if (rears) {
+      const ed = dist(rears.x, rears.y, ship.x, ship.y) || 1, going = rears.mode === 'charge', ux = going ? rears.dvx : (ship.x - rears.x) / ed, uy = going ? rears.dvy : (ship.y - rears.y) / ed;
+      const off = (ship.x - rears.x) * -uy + (ship.y - rears.y) * ux, side = Math.abs(off) > 12 ? Math.sign(off) : solidAt(st, ship.x - uy * 130, ship.y + ux * 130) ? -1 : 1;   // the side it is already on, or else the side with water
+      if (Math.abs(off) > 120) return { x: clamp(-ship.vx / SHIP_MAX * 2, -1, 1), y: clamp(-ship.vy / SHIP_MAX * 2, -1, 1) };   // clear of it: stop, before the bark does the stopping
+      return { x: -uy * side, y: ux * side };
+    }
     if (ob.why === 'beacon' && goalD < 60) return { x: 0, y: 0 };
     if (ob.why === 'wait' && goalD < 100) return { x: 0, y: 0 };
     let dx = (wx - ship.x) / (d || 1), dy = (wy - ship.y) / (d || 1);
@@ -130,8 +138,11 @@ export const copilot = {
   update(st, dt) {
     const { ship, lv } = st, human = st.crew[0], me = st.crew[1];
     const foes = st.enemies.filter(e => e.mode !== 'hide' && !cannotBeHurt(st, e) && dist(e.x, e.y, ship.x, ship.y) < (e.type === 'boss' || e.of !== undefined ? 560 : 380));
-    const threats = st.blobs.filter(b => { const d = dist(b.x, b.y, ship.x, ship.y); return d < 260 && (b.vx * (ship.x - b.x) + b.vy * (ship.y - b.y)) > 0; });
+    const safe = inLight(st, ship.x, ship.y);   // spit dies at the edge of a light: in one, it is not worth the shield
+    const threats = st.blobs.filter(b => { const d = dist(b.x, b.y, ship.x, ship.y); return !safe && d < 260 && (b.vx * (ship.x - b.x) + b.vy * (ship.y - b.y)) > 0; });
     const beaconNear = lv.beacons.findIndex((b, i) => st.beacon[i] < 1 && dist(b.x, b.y, ship.x, ship.y) < 330);
+    const lamp = beaconNear >= 0 && lv.beacons[beaconNear].lighthouse ? lv.beacons[beaconNear] : null;   // a dark lighthouse beside the ship: lit, spit dies round it and cloaks are off, so it comes before a shot at what is about
+    const cageNear = lv.cages.findIndex((c, i) => !st.cages[i].open && dist(c.x, c.y, ship.x, ship.y) < 380);
     const nearest = foes.reduce((a, e) => (!a || worth(e, ship) < worth(a, ship)) ? e : a, null);
     const combat = foes.length > 0 || threats.length > 0;
     /* choose a station, but not too eagerly */
@@ -142,11 +153,13 @@ export const copilot = {
       const lightFor = (x, y) => Math.abs(adiff(Math.atan2(y - ship.y, x - ship.x), ship.a)) < LANTERN_ARC / 2 ? STATION.FRONT_LIGHT : STATION.BACK_LIGHT;
       let want = -1;
       if (this.idleT > 2.5 && free(STATION.HELM)) want = STATION.HELM;   // nothing to shoot from here: get the ship moving instead
+      else if (lamp && free(lightFor(lamp.x, lamp.y))) want = lightFor(lamp.x, lamp.y);   // before the shield too: its light is the better shield
       else if (combat) {
         const diving = foes.some(e => e.mode === 'dive' || e.mode === 'lunge');
         if ((threats.length || diving) && free(STATION.SHIELD) && !(nearest && prized(nearest))) want = STATION.SHIELD;   // but an opening is worth a hit
         else if (nearest) { const L = lightFor(nearest.x, nearest.y); want = free(L) ? L : free(otherLight(L)) ? otherLight(L) : free(STATION.SHIELD) ? STATION.SHIELD : STATION.HELM; }
       } else if (beaconNear >= 0) { const b = lv.beacons[beaconNear], L = lightFor(b.x, b.y); want = free(L) ? L : free(STATION.HELM) ? STATION.HELM : otherLight(L); }
+      else if (cageNear >= 0 && !free(STATION.HELM)) { const L = lightFor(lv.cages[cageNear].x, lv.cages[cageNear].y); want = free(L) ? L : otherLight(L); }   // a cage behind the ship is shot from the back light
       else want = free(STATION.HELM) ? STATION.HELM : STATION.FRONT_LIGHT;
       if (want < 0 || !free(want)) want = [STATION.HELM, STATION.FRONT_LIGHT, STATION.SHIELD, STATION.BACK_LIGHT].find(free);
       if (want !== me.station) { setStation(st, 1, want); this.react = .3; this.idleT = 0; }
@@ -175,7 +188,8 @@ export const copilot = {
     const inArc = (x, y) => Math.abs(adiff(Math.atan2(y - ship.y, x - ship.x), centre)) < LANTERN_ARC / 2 + .1;
     let aimAt = null;
     const cand = foes.filter(e => inArc(e.x, e.y)).sort((a, b) => worth(a, ship) - worth(b, ship));
-    if (cand.length) { const e = cand[0], tt = dist(e.x, e.y, ship.x, ship.y) / BULLET_SPEED; aimAt = { x: e.x + e.vx * tt * .6, y: e.y + e.vy * tt * .6 }; }
+    if (lamp && inArc(lamp.x, lamp.y)) aimAt = lamp;
+    else if (cand.length) { const e = cand[0], tt = dist(e.x, e.y, ship.x, ship.y) / BULLET_SPEED; aimAt = { x: e.x + e.vx * tt * .6, y: e.y + e.vy * tt * .6 }; }
     else if (beaconNear >= 0 && inArc(lv.beacons[beaconNear].x, lv.beacons[beaconNear].y)) aimAt = lv.beacons[beaconNear];
     else { const ci = lv.cages.findIndex((c, i) => !st.cages[i].open && dist(c.x, c.y, ship.x, ship.y) < 380 && inArc(c.x, c.y)); if (ci >= 0) aimAt = lv.cages[ci]; }
     if (!aimAt) { this.idleT += dt; if (this.idleT > 2.5) this.think = Math.min(this.think, .1); return { x: 0, y: 0 }; }
