@@ -19,7 +19,7 @@ const CIRCLE = { out: 210, sway: 70, drawn: 60, ahead: .45, speed: [165, 135, 11
 const SWELL = 1.1, EVERY = [0, 3, 3.8, 4.6];       // how long a sac swells before it does its thing; and from one sac's thing to the next one's, by sacs left
 const BROOD = { spit: 170, fan: .45, wisps: [0, 3, 2, 2], swarm: [0, 4, 3, 3], hunters: [0, 2, 1, 1], pack: [0, 2, 1, 1] };   // how fast she spits; how many hatch at once, and how many may be about, by sacs left
 const REAR = 1.2, SET = .35;                         // how long she rears before a swoop; and for how long at the end of that her mind is made up
-const SWOOP = { speed: 430, lasts: .85, spent: 1.1, every: [2, 7.5, 10.5], first: 4, within: 480 };   // spent: how long a swoop that met nothing leaves her hanging, wings open. every: how often she swoops, by sacs left. first: how soon after a sac has gone. within: only at a ship so near
+const SWOOP = { speed: 430, lasts: .85, spent: 1.1, every: [2, 7.5, 10.5], first: 4, within: 480, back: 1 };   // spent: how long a swoop that met nothing leaves her hanging, wings open. every: how often she swoops, by sacs left. first: how soon after a sac has gone. back: with so few sacs left, a swoop that met nothing comes back once before she is spent. within: only at a ship so near
 
 const still = go => { go.tx = go.ty = 0; go.lock = true; };
 const strength = (D, left) => D.hp * (D.floor + (1 - D.floor) * left / D.limbs.jobs.length);   // what she has while so many sacs are left
@@ -66,7 +66,7 @@ function sacsTakeTurns(st, e, go, sacs, { dt, ship }) {
 function sacBursts(st, e, sacs) {
   const D = kindOf(e), left = sacs.length;
   e.sacs = left; e.hp = e.kept = Math.min(e.hp, strength(D, left)); e.mawOpen = 0; e.lit = 0; e.unlit = 0;
-  e.mode = ''; e.exposed = 0; e.tele = 0; e.roar = 1.1; e.cool = 2.6; e.swoopT = SWOOP.first; sacs.forEach(s => { s.mode = ''; s.tele = 0; });
+  e.mode = ''; e.exposed = 0; e.tele = 0; e.swooped = e.back = false; e.roar = 1.1; e.cool = 2.6; e.swoopT = SWOOP.first; sacs.forEach(s => { s.mode = ''; s.tele = 0; });
   st.shake = Math.max(st.shake, .9); st.events.push({ e: 'phase', variant: e.variant, p: 1 + D.limbs.jobs.length - left, x: e.x, y: e.y });
   say(st, left ? D.lines.first : D.lines.last);
 }
@@ -99,7 +99,7 @@ export function hollowMotherMind(st, e, go, near) {
   // the light warms her, and out of it she cools
   if (e.lit > 0) { e.mawOpen = Math.min(1, e.mawOpen + e.lit / HITS); e.lit = 0; e.unlit = 0; }
   else if ((e.unlit += dt) > COOLS.after && !wingsOpen(e)) e.mawOpen = Math.max(0, e.mawOpen - COOLS.by * dt);
-  if (e.mode === 'stun') { still(go); e.swooped = false; e.modeT -= dt; if (e.modeT <= 0) { shuts(e, left, e.mawOpen); e.swoopT = SWOOP.every[left]; } }
+  if (e.mode === 'stun') { still(go); e.swooped = e.back = false; e.modeT -= dt; if (e.modeT <= 0) { shuts(e, left, e.mawOpen); e.swoopT = SWOOP.every[left]; } }
   else if (e.mode === 'bask') {
     // she comes to the lantern, slowly, with her wings wide
     const s = seek(st, e, near.ship.x, near.ship.y), close = go.d < BASKS_AT; go.tx = close ? 0 : s.x; go.ty = close ? 0 : s.y; go.speed = 45; e.mawOpen = 1;
@@ -109,8 +109,13 @@ export function hollowMotherMind(st, e, go, near) {
     still(go); e.modeT -= dt; e.tele = clamp(1 - e.modeT / REAR, .05, 1); if (e.modeT > SET) { e.dvx = go.ux; e.dvy = go.uy; }
     if (e.modeT <= 0) { e.mode = 'charge'; e.modeT = SWOOP.lasts; e.tele = 0; e.swooped = true; st.events.push({ e: 'lunge', x: e.x, y: e.y }); }
   }
-  else if (e.mode === 'charge') { go.tx = e.dvx; go.ty = e.dvy; go.speed = SWOOP.speed; go.lock = true; e.modeT -= dt; if (e.modeT <= 0) { e.mode = 'stun'; e.modeT = SWOOP.spent; } }   // it met nothing: she hangs there, spent
-  else if (e.swooped) { e.swooped = false; shuts(e, left, e.mawOpen); e.swoopT = SWOOP.every[left]; circles(st, e, go, sacs, near); }   // her swoop landed: she goes round again
+  else if (e.mode === 'charge') {
+    go.tx = e.dvx; go.ty = e.dvy; go.speed = SWOOP.speed; go.lock = true; e.modeT -= dt;
+    // it met nothing. With two sacs she hangs there, spent; with one or none she rears again where she is and swoops back first
+    if (e.modeT <= 0 && left <= SWOOP.back && !e.back) { e.back = true; e.mode = 'windup'; e.modeT = REAR; e.tele = .05; st.events.push({ e: 'rear', x: e.x, y: e.y }); }
+    else if (e.modeT <= 0) { e.back = false; e.mode = 'stun'; e.modeT = SWOOP.spent; }
+  }
+  else if (e.swooped) { e.swooped = e.back = false; shuts(e, left, e.mawOpen); e.swoopT = SWOOP.every[left]; circles(st, e, go, sacs, near); }   // her swoop landed: she goes round again
   else if (e.mawOpen >= 1) { still(go); e.mode = 'bask'; e.modeT = BASKS; sacs.forEach(z => { z.mode = 'bare'; z.tele = 0; }); st.events.push({ e: 'bask', x: e.x, y: e.y }); }
   else circles(st, e, go, sacs, near);
   if (wingsOpen(e)) e.kept = e.hp; else e.hp = e.kept = Math.max(e.hp, e.kept || 0);   // and shut, nothing that is eating at her gets any further either

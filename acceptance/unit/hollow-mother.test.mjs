@@ -152,6 +152,16 @@ test('a swoop that meets nothing leaves her spent for a second, her wings open, 
   assert.ok(spent > .9 && spent < 1.5, `she was spent for ${spent.toFixed(2)} s`); assert.ok(!m.exposed); assert.equal(m.mode, '');
 });
 
+test('down to her last sac, a swoop that meets nothing is not the end of it: she rears again where she stopped and swoops back, and only then is she spent', () => {
+  const { st, m } = ground(); burst(st, m, 'spit'); burst(st, m, 'wisps'); const told = [];
+  run(st, 30, { each: events => { quiet(st); if (names(events).includes('lunge')) return false; } }); assert.equal(m.mode, 'charge');
+  const at = { x: st.ship.x, y: st.ship.y, vx: 0, vy: 0 }, aside = () => { at.x += m.dvy * 260; at.y -= m.dvx * 260; };   // the ship steps aside of each swoop, and waits there
+  aside(); let was = m.mode, reared = 0;
+  run(st, 8, { drift: true, each: () => { quiet(st); st.ship.light = LIGHT_MAX; if (m.mode !== was) { told.push(m.mode); if (m.mode === 'charge') aside(); was = m.mode; } Object.assign(st.ship, at); if (m.mode === 'windup') reared += DT; return m.mode !== 'stun'; } });
+  assert.deepEqual(told, ['windup', 'charge', 'stun'], 'what she did after the first swoop'); assert.ok(reared > 1 && reared < 1.5, `she reared for ${reared.toFixed(2)} s before coming back`);
+  run(st, 1.5); assert.equal(m.mode, '', 'she did not shut her wings and circle again');
+});
+
 test('she circles the lantern like a moth: in half a minute she has been in front of the ship and behind it', () => {
   const { st, m } = ground(); let front = 0, back = 0;
   run(st, 30, { each: () => { quiet(st); if (Math.abs(adiff(Math.atan2(m.y - st.ship.y, m.x - st.ship.x), st.ship.a)) < Math.PI / 2) front++; else back++; } });
