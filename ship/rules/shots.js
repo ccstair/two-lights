@@ -8,6 +8,7 @@ import { lightLighthouse } from './lighthouses.js';
 import { LIGHTS, SHIELDS } from './gems.js';
 import { hitPillar } from './pillars.js';
 import { solidAt } from './sea.js';
+import { hitShell, wearsPlates } from './shell-king.js';
 import { podReach } from './stations.js';
 
 export function flyBullets(st, dt) {
@@ -30,6 +31,7 @@ function endBullet(st, b, dt) {
 // each of these says whether the bullet hit, and is used up
 function hitShadow(st, b) {
   const e = st.enemies.find(z => z.mode !== 'hide' && !(z.sink > .5) && dist(b.x, b.y, z.x, z.y) < z.r + lightOf(b.k).room); if (!e) return false;
+  if (wearsPlates(e)) { if (hitShell(st, b, e)) { const L = LIGHTS[b.k]; if (L && L.strikes) L.strikes(st, b, e); } return true; }
   if (kindOf(e).shell && e.crack <= 0) { hitArmour(st, b, e); return true; }
   damageEnemy(st, e, b.dmg || 1, b.x, b.y); if (!kindOf(e).rooted) { e.vx += b.vx * .08; e.vy += b.vy * .08; }   // what is rooted is not pushed: its speed would only pile up, and throw off whoever leads it
   const L = LIGHTS[b.k]; if (L && L.strikes) L.strikes(st, b, e);

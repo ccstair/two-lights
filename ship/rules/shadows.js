@@ -5,11 +5,13 @@ import { CUR_SPEED, FIREFLY, INVUL, SHIELD_R, SHIP_R, WAVE_R } from '../content/
 import { burst, cloaked, damageEnemy, hurtShip, igniteNear, inLight, lureFor, pickSpawnPoint, riseBoss, spawnEnemy, spawnRing } from './combat.js';
 import { SHIELDS } from './gems.js';
 import { guardianFindsAWay } from './guardians.js';
+import { motherWakes } from './hollow-mother.js';
 import { finishSea } from './log.js';
 import { drawnToLight, mindOf } from './minds.js';
 import { freeLight } from './night-dark.js';
 import { sirenKeeps } from './siren-mother.js';
 import { collide, curAt, solidAt } from './sea.js';
+import { harmless } from './shell-king.js';
 import { cueStory, say } from './story.js';
 
 // at the end of its strength: most shadows are gone, but a husk is left behind, and in the last guardian a heart
@@ -32,6 +34,7 @@ function shadowFalls(st, e, i) {
     if (e.type === 'boss') {
       st.bossDead = true; st.arenaClosed = false; st.events.push({ e: 'bossdead', variant: e.variant, x: e.x, y: e.y }); st.shake = 1;
       const { ending } = kindOf(e);
+      if (kindOf(e).wakes) motherWakes(st, e);
       if (ending) { st.phase = ending.phase; st.completeT = ending.lasts; finishSea(st); st.enemies.forEach(z => { if (z !== e) z.hp = 0; }); st.blobs.length = 0; cueStory(st, ending.phase); }
       else cueStory(st, 'won');
     }
@@ -87,6 +90,7 @@ function shadowTouchesShip(st, e, near) {
   const { ship, followers, arc, eatable } = near;
   // contact with the ship
   const distance = dist(e.x, e.y, ship.x, ship.y) || 1;
+  if (kindOf(e).basks && e.mode !== 'charge' && distance < SHIP_R + e.r + 6) { e.x = ship.x + (e.x - ship.x) / distance * (SHIP_R + e.r + 6); e.y = ship.y + (e.y - ship.y) / distance * (SHIP_R + e.r + 6); return; }   // she has no bite but her swoop: at any other time the two only push apart
   if (distance < SHIP_R + e.r && !e.heart && !e.lurk) {
     const ax = (e.x - ship.x) / distance, ay = (e.y - ship.y) / distance;
     if (Math.abs(adiff(Math.atan2(ay, ax), ship.shieldA)) < arc / 2) {
@@ -100,7 +104,7 @@ function shadowTouchesShip(st, e, near) {
       const S = SHIELDS[near.shieldGem]; if (S && S.meets) S.meets(st, e, { ax, ay }, near);
       if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return';
       st.events.push({ e: 'block', x: ship.x + ax * SHIELD_R, y: ship.y + ay * SHIELD_R });
-    } else if (kindOf(e).cloak && e.mode !== 'charge' && (e.mode === 'stun' || e.mode === 'blink' || inLight(st, e.x, e.y))) {
+    } else if (harmless(e) || (kindOf(e).cloak && e.mode !== 'charge' && (e.mode === 'stun' || e.mode === 'blink' || inLight(st, e.x, e.y)))) {
       e.x = ship.x + ax * (SHIP_R + e.r + 6); e.y = ship.y + ay * (SHIP_R + e.r + 6);   // in a light, reeling, or still coming out of the dark, it has no bite but its charge: the two only push apart
     } else if (e.type === 'magpie') {
       const f = followers.find(z => z.status === FIREFLY.ABOARD);
@@ -110,7 +114,7 @@ function shadowTouchesShip(st, e, near) {
       const charging = (kindOf(e).shell || e.type === 'boss') && e.mode === 'charge';
       if (e.type === 'mine') { hurtShip(st, ax, ay, 200); e.hp = 0; st.events.push({ e: 'pop', x: e.x, y: e.y, big: true }); return; }
       hurtShip(st, ax, ay, charging ? 420 : 120);
-      if (charging) { if (ship.inv >= INVUL - .01) ship.light = Math.max(0, ship.light - 1); e.mode = (e.type === 'boss' && !kindOf(e).shell) ? 'stun' : 'stunned'; e.modeT = 1.2; st.shake = 1; }
+      if (charging) { if (ship.inv >= INVUL - .01 && !kindOf(e).gentle) ship.light = Math.max(0, ship.light - 1); e.mode = (e.type === 'boss' && !kindOf(e).shell) ? 'stun' : 'stunned'; e.modeT = 1.2; st.shake = 1; if (kindOf(e).gentle) e.mode = ''; }
       if (ETYPES[e.type].frail) e.hp = 0;
       else { e.x = ship.x + ax * (SHIP_R + e.r + 6); e.y = ship.y + ay * (SHIP_R + e.r + 6); e.vx = ax * 220; e.vy = ay * 220; e.stun = .9; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; }
     }

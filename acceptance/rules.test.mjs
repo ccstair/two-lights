@@ -32,7 +32,7 @@ for (let idx = 0; idx < JOURNEY.length; idx++) test(`sea ${idx + 1} survives car
       if (f % 90 === 0) setStation(st, 0, Math.floor(r() * 4));
       if (f % 150 === 0) { while (st.hold.length < 3) st.hold.push(pick(GEM_KINDS)); fitGem(st, pick(st.hold), Math.floor(r() * 4)); if (r() < .2 && st.gems[0]) unfitGem(st, 0, st.gems[0].mix ? Object.keys(st.gems[0].mix)[0] : st.gems[0].k); }
       if (f % 60 === 0) st.queue.push({ type: pick(kinds), t: 0 });
-      if (f % 400 === 399) { const to = pick([...st.ff, ...st.lv.gems, ...st.lv.checkpoints, ...st.lv.beacons].filter(p => !inRock(st, p))); st.ship.x = to.x; st.ship.y = to.y; }   // carried to open water somewhere else
+      if (f % 400 === 399 && !st.arenaClosed) { const to = pick([...st.ff, ...st.lv.gems, ...st.lv.checkpoints, ...st.lv.beacons].filter(p => !inRock(st, p))); st.ship.x = to.x; st.ship.y = to.y; }   // carried to open water somewhere else. Not out of a closed ring: the roots would haul it back, into whatever is there
       if (run % 2 && f === 1200) { st.bossSpawned = true; riseBoss(st); }
       if (run % 2 && f > 1200 && f % 600 === 0) { const b = st.enemies.find(e => e.type === 'boss'); if (b) { b.lurk = false; b.hp *= .4; } }
       step(st, [push[0], copilot.update(st, 1 / 60)], 1 / 60);
