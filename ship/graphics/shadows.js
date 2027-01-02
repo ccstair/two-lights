@@ -6,6 +6,7 @@ import { sideOf, wearsPlates } from '../rules/shell-king.js';
 import { SERIF, blobPath, leafPath } from './brushes.js';
 import { drawColdLamp, drawFlurry, drawWinterMother } from './mere.js';
 import { drawHollowMother, drawSac, drawWoken } from './hollow-mother.js';
+import { drawBared, drawCold } from './last-dark.js';
 
 export function eyes(g, x, y, dx, dy, r, col = '#efe6ff') { g.fillStyle = col; g.beginPath(); g.arc(x - dx, y + dy, r, 0, TAU); g.fill(); g.beginPath(); g.arc(x + dx, y + dy, r, 0, TAU); g.fill(); }
 
@@ -407,7 +408,7 @@ function drawSkater(g, e, t) {
 }
 
 // how each shadow looks, by type
-const PORTRAITS = { plate: drawPlate, wisp: drawWisp, skater: drawSkater, flurry: drawFlurry, hunter: drawHunter, shade: drawShade, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, lightcage: drawLightCage, trumpet: drawTrumpet, stump: drawStump, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter, coldlamp: drawColdLamp, winter: drawWinterMother, sac: drawSac, queen: drawHollowMother };   // a guardian with a look of its own goes by its name
+const PORTRAITS = { plate: drawPlate, wisp: drawWisp, skater: drawSkater, flurry: drawFlurry, hunter: drawHunter, shade: drawShade, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, lightcage: drawLightCage, trumpet: drawTrumpet, stump: drawStump, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter, coldlamp: drawColdLamp, winter: drawWinterMother, sac: drawSac, queen: drawHollowMother, cold: drawCold };   // a guardian with a look of its own goes by its name
 
 function drawEnemy(g, e, t, shipx, shipy) {
   const r = e.r;
@@ -451,7 +452,7 @@ function drawEnemy(g, e, t, shipx, shipy) {
     g.strokeStyle = `rgba(255,210,122,${.3 + .2 * Math.sin(t * 3)})`; g.lineWidth = 2; g.setLineDash([6, 9]); g.lineDashOffset = -t * 30; g.beginPath(); g.arc(e.x, e.y, r + 12, 0, TAU); g.stroke(); g.setLineDash([]);
     return;
   }
-  if (!kindOf(e).cage) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.4, '120,60,200', e.type === 'boss' ? .5 : .7); g.globalCompositeOperation = 'source-over'; }   // a shadow's own violet; a caged light is no shadow
+  if (!kindOf(e).cage && e.type !== 'cold') { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.4, '120,60,200', e.type === 'boss' ? .5 : .7); g.globalCompositeOperation = 'source-over'; }   // a shadow's own violet; a caged light is no shadow
   g.strokeStyle = RIM; g.lineWidth = 1.6;
   (PORTRAITS[e.variant] || PORTRAITS[e.type] || drawBigDark)(g, e, t, { r, shipx, shipy });
   if (kindOf(e).cloak) drawCloak(g, e, t, r, shipx, shipy);
@@ -463,7 +464,7 @@ function drawEnemy(g, e, t, shipx, shipy) {
 
 // limbs that grow out of a guardian are hers: a root runs under the water from each to her. A cage is only kept
 function drawRoots(v, t) {
-  const of = v.enemies.find(e => e.type === 'boss' && kindOf(e).limbs && !ETYPES[kindOf(e).limbs.type].cage && !ETYPES[kindOf(e).limbs.type].worn); if (!of) return;
+  const of = v.enemies.find(e => e.type === 'boss' && kindOf(e).limbs && !kindOf(e).limbs.layered && !ETYPES[kindOf(e).limbs.type].cage && !ETYPES[kindOf(e).limbs.type].worn); if (!of) return;
   ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.setLineDash([2, 12]);
   v.enemies.forEach(e => {
     // the root of a stump is dead and grey, until the stump is lit: then light runs down it to her
@@ -505,6 +506,7 @@ export function drawShadows({ v, s, t, seen }) {
     drawEnemy(ctx, e, t, s.x, s.y);
     const plated = wearsPlates(e) ? v.enemies.filter(p => p.type === kindOf(e).limbs.type) : null;   // the plates a guardian in plates still has on
     if (plated && !e.lurk && !(e.sink > .3)) { drawBareSides(ctx, e, t, plated); if (e.mode === 'scoop') drawScoop(ctx, e, t); }
+    if (e.type === 'boss' && kindOf(e).limbs && kindOf(e).limbs.layered) drawBared(ctx, e, t, v.enemies);
     if (e.tele > 0) {
       // about to strike: a ring closes in on it and its glow turns hot
       const u = e.tele; ctx.strokeStyle = `rgba(255,120,160,${.25 + .65 * u})`; ctx.lineWidth = 1.5 + 2.5 * u; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 18 - 13 * u, 0, TAU); ctx.stroke();
