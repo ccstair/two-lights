@@ -65,7 +65,7 @@ test('each lock is right across the way: with it shut there is no way up, and a 
   assert.equal(count('ojOJ'), 0, 'a door that shuts again could shut the ship in'); assert.equal(count('m'), 0, 'a magpie could carry a firefly over a lock');
 });
 
-test('the three stretches each bring back one sea: shell-backs in the Combs, streams and siphons in the Race, caged fireflies in the Dim', () => {
+test('the three stretches each bring back one sea: carapaces in the Combs, streams and siphons in the Race, caged fireflies in the Dim', () => {
   const has = (name, chars) => [...STRETCHES[name].join('')].filter(ch => chars.includes(ch)).length;
   assert.ok(has('combs', 'C') >= 3 && has('race', 'C') === 0 && has('dim', 'C') === 0);
   assert.ok(has('race', '<>') > 60 && has('race', 'Q') === 2 && has('combs', '<>^_Q') === 0 && has('dim', '<>^_Q') === 0);
@@ -99,6 +99,22 @@ test('the water between the second lock and the third is dim, and no other water
   assert.equal(dim(rowOf('S')), false); assert.equal(dim(rowOf('X') - 3), false);
   assert.equal(dim(rowOf('Y') - 3), true); assert.equal(dim(rowOf('Z') + 3), true);
   assert.equal(dim(rowOf('Z') - 3), false); assert.equal(dim(rowOf('B')), false);
+});
+
+test('a copilot at the helm does not make for the gem in the vault of the Combs while its door is shut, though it is the nearest thing', () => {
+  const st = climb(), vault = st.lv.gems.reduce((a, g) => Math.abs(g.x - 12 * CELL) < Math.abs(a.x - 12 * CELL) ? g : a), room = st.ff.reduce((a, f) => from(f, vault) < from(a, vault) ? f : a);
+  st.ff.forEach(f => { if (f.y >= room.y) f.status = FIREFLY.ABOARD; }); Object.assign(st.ship, { x: room.x + 2 * CELL, y: room.y, vx: 0, vy: 0 }); run(st); copilot.reset();
+  assert.equal(st.doorOpen.u, false); assert.equal(copilot.findPath(st, vault.x, vault.y), null, 'the vault is not shut in');
+  const goal = copilot.objective(st); assert.ok(copilot.findPath(st, goal.x, goal.y), `it makes for the ${goal.why} at ${Math.floor(goal.x / CELL)},${Math.floor(goal.y / CELL)}, which it cannot get to`);
+  st.doorOpen.u = true; st.beacon.fill(1); copilot.reset(); st.time += 2;
+  const then = copilot.objective(st); assert.deepEqual([then.why, then.x, then.y], ['gem', vault.x, vault.y], 'with the door open it is worth having');
+});
+
+test('a copilot at the helm in the Race does not sit under the shut door for the firefly beyond it: it makes for the beacon', () => {
+  const st = climb(), door = rowOf('V'); gather(st, 'x', []); st.ff.forEach(f => { if (f.y > door * CELL) f.status = FIREFLY.ABOARD; });   // everything below the door is aboard
+  sail(st, 14, door + 1); run(st); copilot.reset();
+  const goal = copilot.objective(st), beacon = st.lv.beacons.find(b => b.g === 'v');
+  assert.equal(goal.why, 'beacon', `it makes for the ${goal.why} at ${Math.floor(goal.x / CELL)},${Math.floor(goal.y / CELL)}`); assert.ok(from(goal, beacon) < 2 * CELL);
 });
 
 test('a copilot at a light with a cage behind the ship crosses to the other light, and opens it', () => {

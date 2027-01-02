@@ -68,7 +68,7 @@ export const STRETCHES = {
     '#########........#########',
     '###########....###########',
   ],
-  // the Warrens again: a honeycomb of small rooms with two ways up through it, and the shell-backs that live in them. The fireflies are up the left, a gem up the right,
+  // the Warrens again: a honeycomb of small rooms with two ways up through it, and the carapaces that live in them. The fireflies are up the left, a gem up the right,
   // and a vault in the middle opens from the hall at the top
   combs: [
     '###########....###########',

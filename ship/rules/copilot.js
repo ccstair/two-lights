@@ -24,8 +24,8 @@ const prized = e => openNow(e) || !!kindOf(e).cage;
 const worth = (e, ship) => dist(e.x, e.y, ship.x, ship.y) - (openNow(e) ? 400 : kindOf(e).cage ? 250 : 0);
 
 export const copilot = {
-  think: 0, path: null, pathT: 0, target: null, aim: 0, react: 0, idleT: 0, stuckT: 0, unstick: 0, unstickDir: null, lastDir: null,
-  reset() { this.think = 0; this.path = null; this.pathT = 0; this.target = null; this.react = 0; this.idleT = 0; this.stuckT = 0; this.unstick = 0; this.lastDir = null; },
+  think: 0, path: null, pathT: 0, target: null, aim: 0, react: 0, idleT: 0, stuckT: 0, unstick: 0, unstickDir: null, lastDir: null, reach: {},
+  reset() { this.think = 0; this.path = null; this.pathT = 0; this.target = null; this.react = 0; this.idleT = 0; this.stuckT = 0; this.unstick = 0; this.lastDir = null; this.reach = {}; },
   objective(st) {
     const { ship, lv } = st;
     const near = (p) => dist(p.x, p.y, ship.x, ship.y);
@@ -37,13 +37,17 @@ export const copilot = {
     if (b && wears(b)) return this.standOff(st, b);
     let best = null;
     const cur = this.target;
-    const consider = (p, why, bias) => { if (beyondLock(st, p)) return; const d = near(p) + bias - (cur && dist(p.x, p.y, cur.x, cur.y) < 30 ? 140 : 0); if (!best || d < best.d) best = { x: p.x, y: p.y, why, d }; };   // stick with the current goal unless something is clearly better
-    st.ff.forEach(f => { if (f.status === FIREFLY.LOOSE) consider(f, 'firefly', 0); });
-    lv.gems.forEach((g, i) => { if (!st.gemTaken[i] && st.hold.length < HOLD_MAX) consider(g, 'gem', 150); });
-    st.drops.forEach(d => { if (st.hold.length < HOLD_MAX) consider(d, 'gem', 0); });
-    lv.beacons.forEach((b, i) => { if (st.beacon[i] < 1 && !b.timed) consider({ x: b.x, y: b.y + 120 }, 'beacon', 250); });
-    lv.cages.forEach((c, i) => { if (!st.cages[i].open) consider({ x: c.x, y: c.y + 110 }, 'beacon', 200); });
-    lv.moss.forEach((m, i) => { if (st.moss[i] <= 0 && ship.light <= 2) consider(m, 'firefly', -100); });
+    const consider = (p, why, bias) => { if (beyondLock(st, p) || (why !== 'beacon' && this.shutIn(st, p))) return; const d = near(p) + bias - (cur && dist(p.x, p.y, cur.x, cur.y) < 30 ? 140 : 0); if (!best || d < best.d) best = { x: p.x, y: p.y, why, d }; };   // stick with the current goal unless something is clearly better
+    for (let tries = 0; tries < 8; tries++) {   // the nearest thing worth having that is not shut in
+      best = null;
+      st.ff.forEach(f => { if (f.status === FIREFLY.LOOSE) consider(f, 'firefly', 0); });
+      lv.gems.forEach((g, i) => { if (!st.gemTaken[i] && st.hold.length < HOLD_MAX) consider(g, 'gem', 150); });
+      st.drops.forEach(d => { if (st.hold.length < HOLD_MAX) consider(d, 'gem', 0); });
+      lv.beacons.forEach((b, i) => { if (st.beacon[i] < 1 && !b.timed) consider({ x: b.x, y: b.y + 120 }, 'beacon', 250); });
+      lv.cages.forEach((c, i) => { if (!st.cages[i].open) consider({ x: c.x, y: c.y + 110 }, 'beacon', 200); });
+      lv.moss.forEach((m, i) => { if (st.moss[i] <= 0 && ship.light <= 2) consider(m, 'firefly', -100); });
+      if (!best || best.why === 'beacon' || !this.shutIn(st, best, true)) break;
+    }
     if (best) return best;
     if (lv.boss && !st.bossDead && BOSS_DEF[lv.bossKind].rooted) return { x: lv.boss.x, y: lv.boss.y + 400, why: 'boss' };   // clear of anything that stands round it
     if (b) return { x: ship.x, y: ship.y, why: 'wait' };
@@ -68,6 +72,12 @@ export const copilot = {
     return solidAt(st, x, y) || dist(x, y, A.x, A.y) > A.r - 60 ? here : { x, y, why: 'boss' };
   },
   // Dijkstra over the cells, 8-connected, with a cost for hugging walls so the route keeps to the middle of corridors
+  // a firefly or a gem shut in behind a door is not worth making for. Asked about once a second, and only of the one it would make for
+  shutIn(st, p, ask) {
+    const key = Math.round(p.x / 24) + ',' + Math.round(p.y / 24), known = this.reach[key]; if (known && Math.abs(st.time - known.t) < 1) return known.shut;
+    if (!ask) return false;
+    const shut = !this.findPath(st, p.x, p.y); this.reach[key] = { t: st.time, shut }; return shut;
+  },
   findPath(st, tx, ty) {
     const { lv, ship } = st, cols = lv.cols, rows = lv.rows;
     const sc = clamp(Math.floor(ship.x / CELL), 0, cols - 1), sr = clamp(Math.floor(ship.y / CELL), 0, rows - 1);
