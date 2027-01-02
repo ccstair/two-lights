@@ -6,6 +6,7 @@ import { BEACON_HIT, BEACON_R, FIREFLY, SHIELD_ARC, SHIELD_R, SHIP_R } from '../
 import { burst, damageEnemy, hurtShip, igniteNear, igniteSlime, inLight, nearestShadow, spawnEnemy, spawnRing } from './combat.js';
 import { lightLighthouse } from './lighthouses.js';
 import { LIGHTS, SHIELDS } from './gems.js';
+import { hitPillar } from './pillars.js';
 import { solidAt } from './sea.js';
 import { podReach } from './stations.js';
 
@@ -15,7 +16,7 @@ export function flyBullets(st, dt) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     if (lightOf(b.k).lights) igniteNear(st, b.x, b.y, 4, b.tier);
     if (b.life <= 0 || solidAt(st, b.x, b.y)) { endBullet(st, b, dt); st.bullets.splice(i, 1); }
-    else if (hitShadow(st, b) || hitCage(st, b) || hitBeacon(st, b)) st.bullets.splice(i, 1);
+    else if (hitShadow(st, b) || hitCage(st, b) || hitPillar(st, b) || hitBeacon(st, b)) st.bullets.splice(i, 1);
   }
 }
 

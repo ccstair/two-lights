@@ -6,11 +6,13 @@ import { FIREFLY, SHIELD_R, STATION } from '../content/tuning.js';
 import { SHIELDS } from './gems.js';
 import { lighthousesBurn } from './lighthouses.js';
 import { freedLightsBurn } from './night-dark.js';
+import { thawPillars } from './pillars.js';
 import { magpiesCarry, moveShadows, sendShadows } from './shadows.js';
 import { crewWork, goDark, holdInRing, moveShip } from './ship.js';
 import { bramblePatrols, driftHazards, flyBlobs, flyBullets, flytrapHunts } from './shots.js';
 import { shieldArc } from './stations.js';
 import { runCues } from './story.js';
+import { winterKeeps } from './winter-mother.js';
 import { gatherFireflies, gatherGems, lightCrystals, openNest, wakeGrowths, workDoors } from './world.js';
 
 export function step(st, inputs, dt) {
@@ -54,6 +56,8 @@ export function step(st, inputs, dt) {
   magpiesCarry(st, near);
   flyBlobs(st, near);
   goDark(st, near);
+  thawPillars(st, near);
+  winterKeeps(st, near);
   const got = gatherFireflies(st, near);
   gatherGems(st, near);
   holdInRing(st, near);

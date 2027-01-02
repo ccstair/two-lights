@@ -12,6 +12,7 @@
 //   M E A  gems: Metal, Ember, Amoeba. Fly over one to take it into the hold, then fit it to a station
 //   < > ^ _  currents that push the ship west, east, north, south
 //   F  caged firefly: shoot the cage open, then deal with what guarded it
+//   P  pillar: a firefly frozen in ice. Shoot it to wake it, then hold ground beside it until it thaws
 //   h  glow moss: fly over it to regain a light; it regrows
 //   k  barnacle (crawls along rock, shoots down corridors)   K  husk barnacle (leaves a husk that wakes again)
 //   C  carapace (armoured charger: block its charge with the shield to crack it)

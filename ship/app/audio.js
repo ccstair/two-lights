@@ -59,6 +59,15 @@ export const audio = {
   wail() { [196, 146.83, 98].forEach((f, i) => this.tone(f * 2, 1.6, 'sawtooth', .035, i * .5, f * .5)); this.noise(2.2, .04, 240); },   // and goes under: her three notes, one after another, each sliding down
   freed() { this.noise(.4, .06, 2200); [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, .7, 'sine', .05, i * .09)); },   // a cage gives, and the light in it rises
   sink() { this.tone(70, .12, 'sine', .035, 0, 45); },                                  // a shot gone into the cloak: nothing rings
+  pillar(how) { if (!how) { this.noise(.25, .05, 2600); this.tone(392, .6, 'sine', .05, 0, 523.25); } else { this.noise(.5, .06, 1800); [392, 523.25, 659.25, 783.99].slice(0, 2 + how).forEach((f, i) => this.tone(f, .7, 'sine', .05, i * .1)); } },   // the ice gives and starts to run; or it is gone, and what it held is out
+  winter(how) {   // the Winter Mother: she scores the ice; a lamp rings; a lamp goes soft; a lamp breaks; she freezes herself in; and the spring
+    if (how === 'score') { this.noise(.45, .04, 4200); this.tone(1568, .3, 'sine', .025, 0, 1046.5); }
+    else if (how === 'call') { this.tone(1318.5, .5, 'sine', .04); this.tone(1975.5, .4, 'sine', .02, .05); }
+    else if (how === 'soft') { this.noise(.3, .03, 2200); [523.25, 659.25].forEach((f, i) => this.tone(f, .6, 'sine', .05, i * .1)); }
+    else if (how === 'off') { this.noise(.3, .07, 3200); this.tone(880, .35, 'triangle', .04, 0, 220); }
+    else if (how === 'keep') { this.noise(1.2, .05, 900); this.tone(110, 1.4, 'sine', .05, 0, 55); }
+    else { this.noise(1.6, .03, 1200); [392, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.tone(f, .9, 'sine', .05, i * .14)); }
+  },
   pall(breath) { if (breath) this.noise(1.1, .04, 300); else { this.tone(196, 1.2, 'sawtooth', .04, 0, 49); this.noise(.6, .05, 180); } },   // it draws breath; it puts a light out
   lighthouse() { this.noise(.25, .04, 1800); [392, 523.25, 659.25, 783.99].forEach((f, i) => this.tone(f, .9, 'sine', .05, i * .11)); this.tone(196, 1.4, 'triangle', .03); },   // a lamp catches, over a low note that stays
   gather() { this.tone(330, 1, 'triangle', .03, 0, 990); },                            // the Big Dark gathers its spit: a thin note that climbs for as long as it gathers

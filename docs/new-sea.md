@@ -10,7 +10,7 @@ A sea is a folder in `ship/content/seas/`, a line in the journey and an entry in
    | File | What is in it | What the settings mean |
    |---|---|---|
    | `sea.js` | name, hint, guardian, and what the ship has here | below |
-   | `map.js` | the field, what is scattered on it, its caves | `ship/content/compose.js` |
+   | `map.js` | the plan: a field with caves, gyres, or a mere, and what is put on it | `ship/content/compose.js`, `gyres.js`, `mere.js` |
    | `palette.js` | colours | `palFor()` in `ship/graphics/brushes.js` |
    | `tune.js` | music | `ship/content/tunes.js` |
    | `story.js` | lines, when they are said, scenes | `ship/content/script.js` |
@@ -40,7 +40,7 @@ Start with a test in `acceptance/unit/`. Each of these is an added entry; nothin
 | gem | `GEMS` in `ship/content/gems.js` | `LIGHTS`, `HELMS`, `SHIELDS` in `ship/rules/gems.js`, if no gem does it yet | `SHOTS` in `ship/graphics/ship.js` |
 | action | `ACTIONS` in `ship/content/actions.js` | `ACTS` in `ship/rules/actions.js` | the button follows by itself |
 | shadow | `ETYPES` and `WAVES` in `ship/content/shadows.js` | `MINDS` in `ship/rules/minds.js` | `PORTRAITS` in `ship/graphics/shadows.js` |
-| guardian | `BOSS_DEF` in `ship/content/shadows.js` | `GUARDIAN_MINDS` in `ship/rules/guardians.js`; it can share one | its `look` |
+| guardian | `BOSS_DEF` in `ship/content/shadows.js` | `GUARDIAN_MINDS` in `ship/rules/guardians.js`, from a file of its own such as `ship/rules/winter-mother.js` | its `look`, or a portrait under its name in `PORTRAITS` |
 | event | sent from the rules | | a `case` in `ship/app/events.js` |
 
 Two kinds of gem with no combo between them do not go in one station, and the player is told so.
