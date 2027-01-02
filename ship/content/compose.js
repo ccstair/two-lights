@@ -5,8 +5,10 @@
    seed              the dice for everything scattered        rock     how much of the field is open (less: more rock)
    grade             0 up: how much nastier the waves in its caves get                caged    fireflies are in cages, each with cageGuards about it
    hubFF, moss ...   how many of each are scattered over the field                     waves, gems   one letter each, from the legend in caves.js
-   caves             which cave, on which side (L, R, T), how far along it, and the gem at its heart */
+   caves             which cave, on which side (L, R, T), how far along it, and the gem at its heart
+   lair              the ground the guardian is fought on, from lairs.js. Without one it is a clearing round the nest */
 import { CAVES } from './caves.js';
+import { LAIRS } from './lairs.js';
 import { GEM_CH } from './gems.js';
 
 const HUB_W = 44, HUB_H = 48, POCKET_L = 41, POCKET_T = 27, PAD_B = 6;
@@ -54,9 +56,12 @@ export function composeWorld(W) {
   }
   const clear = (c0, r0, c1, r1) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (g[r] && g[r][c] !== undefined) g[r][c] = '.'; };
   const ncx = hx0 + Math.floor(cx), ncy = hy0 + Math.floor(cy) - 2;
-  clear(ncx - 6, ncy - 5, ncx + 5, ncy + 6); for (let c = ncx - 2; c <= ncx + 1; c++) { g[ncy - 1][c] = 'N'; g[ncy][c] = 'N'; }
-  g[ncy + 4][ncx] = 'B';
   const sx = hx0 + Math.floor(cx), sy = hy0 + HUB_H - 4; clear(sx - 4, sy - 3, sx + 3, sy + 2); g[sy][sx] = 'S';
+  // the guardian's ground: a lair, with its middle where the nest is and water from its door down to the start, or a clearing round the nest
+  const lair = W.lair ? LAIRS[W.lair].map : null, lc = lair && ncx - lair[0].length / 2, lr = lair && ncy - 8;
+  const inLair = (c, r) => !!lair && r >= lr && r < lr + lair.length && c >= lc && c < lc + lair[0].length && lair[r - lr][c - lc] !== '?';
+  if (lair) { lair.forEach((line, r) => [...line].forEach((ch, c) => { if (ch !== '?') g[lr + r][lc + c] = ch; })); clear(ncx - 2, lr + lair.length, ncx + 1, sy - 3); }
+  else { clear(ncx - 6, ncy - 5, ncx + 5, ncy + 6); for (let c = ncx - 2; c <= ncx + 1; c++) { g[ncy - 1][c] = 'N'; g[ncy][c] = 'N'; } g[ncy + 4][ncx] = 'B'; }
   // what the ship can reach from the start before any pocket is attached: channels must end in this
   const open = (c, r) => { const ch = g[r] && g[r][c]; return !!ch && ch !== '#'; };
   const wide = (c, r) => [[0, 0], [-1, 0], [0, -1], [-1, -1]].some(([dc, dr]) => open(c + dc, r + dr) && open(c + dc + 1, r + dr) && open(c + dc, r + dr + 1) && open(c + dc + 1, r + dr + 1));
@@ -81,7 +86,7 @@ export function composeWorld(W) {
     const dc = pd.side === 'L' ? 1 : pd.side === 'R' ? -1 : 0, dr = pd.side === 'T' ? 1 : 0;
     let c = E.c, r = E.r, crystal = false;
     for (let i = 0; i < 40; i++) {
-      c += dc; r += dr; if (c < 1 || r < 1 || c >= cols - 1 || r >= rows - 1) break;
+      c += dc; r += dr; if (c < 1 || r < 1 || c >= cols - 1 || r >= rows - 1 || inLair(c, r)) break;   // a lair keeps its walls
       const reached = core[r * cols + c];
       clear(c - (dr ? 1 : 0), r - (dc ? 1 : 0), c + (dr ? 1 : 0), r + (dc ? 1 : 0));
       if (i === 3 || (reached && !crystal)) { g[r][c] = 'c'; crystal = true; }   // one crystal per cave, just inside its mouth, even when the mouth opens straight onto the field
@@ -92,7 +97,7 @@ export function composeWorld(W) {
   const seen = bfs();
   for (let r = hy0; r < hy0 + HUB_H; r++) for (let c = hx0; c < hx0 + HUB_W; c++) if (g[r][c] === '.' && !seen[r * cols + c]) g[r][c] = '#';
   // features scattered over the field
-  const spots = []; for (let r = hy0 + 1; r < hy0 + HUB_H - 1; r++) for (let c = hx0 + 1; c < hx0 + HUB_W - 1; c++) if (g[r][c] === '.' && seen[r * cols + c] && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dc, dr]) => open(c + dc, r + dr))) spots.push([c, r]);
+  const spots = []; for (let r = hy0 + 1; r < hy0 + HUB_H - 1; r++) for (let c = hx0 + 1; c < hx0 + HUB_W - 1; c++) if (g[r][c] === '.' && seen[r * cols + c] && !inLair(c, r) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dc, dr]) => open(c + dc, r + dr))) spots.push([c, r]);
   const taken = [];
   const far = (c, r, d, sd = 5) => taken.every(p => Math.hypot(p[0] - c, p[1] - r) >= d) && Math.hypot(c - sx, r - sy) > sd && Math.hypot(c - ncx, r - ncy) > 5 && entrances.every(E => Math.hypot(E.c - c, E.r - r) > 5);
   const place = (ch, d, needRock) => { for (let i = 0; i < 400; i++) { const [c, r] = spots[Math.floor(rng() * spots.length)]; if (g[r][c] !== '.' || !far(c, r, d, 'FbpmLCHd'.includes(ch) ? 11 : 5)) continue; if (needRock && ![[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([dc, dr]) => !open(c + dc, r + dr) || !open(c + 2 * dc, r + 2 * dr))) continue; g[r][c] = ch; taken.push([c, r]); return true; } return false; };

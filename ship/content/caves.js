@@ -6,6 +6,7 @@
 //   w  wisp wave      b  hunter pack      p  spitter wave      m  magpie wave
 //   L  lurker (hides in the dark, lunges when you come close)
 //   B  where the world's guardian rises
+//   1 2 3  in a lair (lairs.js): where the guardian's limbs stand
 //   u v t x y z  beacons: charge one by shooting it with lantern light;  U V T X Y Z  sealed doors (open when every beacon of that letter is charged)
 //   o j / O J    timed beacon and door: the door is open only while the beacon's charge is high
 //   M E A  gems: Metal, Ember, Amoeba. Fly over one to take it into the hold, then fit it to a station

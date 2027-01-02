@@ -22,10 +22,10 @@ for (let i = 0; i < SEAS.length; i++) test(`sea ${i + 1}, ${SEAS[i]}, ${i < LAST
   // the guardian rises; into its ring; the roots close
   await host.until(ls => ls.state.bossSpawned && ls.state.arena);
   await host.until(ls => { const s = ls.state; if (s.arenaClosed) return true; s.ship.x = s.arena.x; s.ship.y = s.arena.y + 300; return false; });
-  // strike it down. The first Big Dark flees when wounded rather than dying; the last one opens a heart, and the ship has to stay in it
+  // strike it down. The first Big Dark cannot be hurt until its caged lights are let out, and flees when wounded rather than dying; the last one opens a heart, and the ship has to stay in it
   await host.until(ls => {
     const s = ls.state, b = s.enemies.find(e => e.type === 'boss'); if (s.bossDead) return true;
-    if (b && b.heart) { s.ship.x = b.x; s.ship.y = b.y; s.ship.vx = s.ship.vy = 0; } else if (b && !(b.roar > 0)) b.hp = b.variant === 'dark' ? Math.min(b.hp, 30) : 0;
+    if (b && b.heart) { s.ship.x = b.x; s.ship.y = b.y; s.ship.vx = s.ship.vy = 0; } else if (b && !(b.roar > 0)) { s.enemies.forEach(e => { if (e.type === 'lightcage') e.hp = 0; }); b.hp = b.variant === 'dark' ? Math.min(b.hp, 30) : 0; }
     return false;
   }, null, 40_000);
   if (i === 2) await host.until(ls => ls.state.phase === 'theft');
@@ -65,6 +65,21 @@ test('a ship that went dark comes back to a Siren Mother asleep, not one marked 
   await p.page.waitForTimeout(600);
   expect(await p.sim(ls => ls.state.enemies.find(e => e.type === 'boss').lurk)).toBe(true);
   expect(await p.page.evaluate(() => window.__drawn)).not.toContain('HIT IT');
+});
+
+// The Night Sea's Big Dark keeps three lights caged in its lair, and nothing hurts it in the dark
+test('the other phone sees the Big Dark’s three caged lights, and a light burning where one is let out', async ({ crew }) => {
+  const { host, guest } = await crew.pair(); await host.sim(ls => { ls.level('night-sea'); }); await expect(guest.$('#hud-level')).toContainText('Night Sea'); await host.calmSea(); await host.sim(ls => { ls.boss(); });
+  // up the nave, through the roots, to wake it
+  await host.until(ls => { const s = ls.state, b = s.enemies.find(e => e.type === 'boss'); if (b) { s.ship.x = s.lv.boss.x; s.ship.y = s.lv.boss.y + 330; s.ship.vx = s.ship.vy = 0; s.ship.inv = 1e6; } ls.talkSkip(); return !!b && !b.lurk && !(b.roar > 0); }, null, 20_000);
+  await guest.until(ls => { ls.talkSkip(); const b = ls.view && ls.view.enemies.find(e => e.type === 'boss'); return !!b && b.cloak && ls.view.enemies.filter(e => e.type === 'lightcage').length === 3 && ls.view.freed.length === 0; });
+  const light = await host.sim(ls => { const s = ls.state, cage = s.enemies.find(e => e.type === 'lightcage'); cage.hp = 0; return { x: cage.x, y: cage.y, had: s.ship.light }; });
+  await guest.until((ls, at) => { ls.talkSkip(); const f = ls.view.freed[0]; return !!f && Math.abs(f.x - at.x) < 2 && Math.abs(f.y - at.y) < 2 && ls.view.enemies.filter(e => e.type === 'lightcage').length === 2; }, light);
+  expect(await host.sim(ls => ls.state.ship.light)).toBe(light.had + 1);
+  // in that light it has no cloak, and the other phone is told so
+  await host.sim(ls => { window.__held = setInterval(() => { const s = ls.state, it = s.enemies.find(e => e.type === 'boss'), f = s.freed[0]; Object.assign(it, { x: f.x + 260, y: f.y, mode: '', cool: 9, litT: 0 }); ls.talkSkip(); }, 16); });   // held in the light, so the test does not race its next move
+  await guest.until(ls => { ls.talkSkip(); const b = ls.view.enemies.find(e => e.type === 'boss'); return !!b && !b.cloak; });
+  await host.sim(() => { clearInterval(window.__held); });
 });
 
 // Undertow is two rings of current. On the left of the outer one the water runs up the map

@@ -22,7 +22,7 @@ export function newState(sea, keepCrew, keep) {
     gems: keep.gems ? keep.gems.map(g => g ? { k: g.k, tier: g.tier, mix: g.mix ? Object.assign({}, g.mix) : undefined } : null) : [null, null, null, null], hold: keep.hold ? keep.hold.slice() : [],
     drops: [], chunks: [], slime: [], webs: [], torches: [], gemTaken: lv.gems.map(() => false),
     crew: startingCrew(lv, keepCrew),
-    bullets: [], blobs: [], enemies: [], queue: [],
+    bullets: [], blobs: [], enemies: [], queue: [], freed: [],
     ff: lv.fireflies.map((f, i) => ({ id: i, x: f.x, y: f.y, status: FIREFLY.LOOSE, ph: Math.random() * TAU, by: -1, heart: !!f.heart })).concat(lv.cages.map((c, i) => ({ id: 100 + i, x: c.x, y: c.y, status: FIREFLY.CAGED, ph: Math.random() * TAU, by: -1, cage: i }))),
     cages: lv.cages.map(() => ({ hp: 6, open: false })), moss: lv.moss.map(() => 0), spores: lv.spores.map(() => false),
     cps: lv.checkpoints.map(() => false), cp: { x: lv.start.x, y: lv.start.y },

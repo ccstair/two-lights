@@ -56,6 +56,7 @@ The word on the left is the one to use. Some of the code is older than the words
 **Cave**: a small hand-drawn map stitched on to the field. In code: `CAVES`. _Avoid_: pocket, level.
 **Nest**: where a sea ends, and where its guardian rises.
 **Ring**: the roots that close round the nest for the fight. In code: `arena`.
+**Lair**: ground drawn for one guardian's fight, laid over the middle of a field in place of the clearing round the nest. Its walls stand where the ring would, and roots close only its door. The Night Sea's is a cross: a **nave** up from the field, a **crossing** with the nest in it, and three **rooms** off the crossing. In code: `lair` in a sea's `map.js`, `LAIRS`.
 **Crystal**: where the ship wakes after going dark. In code: `checkpoint`, `cps`.
 **Beacon** and **door**: shoot the one to open the other. A **timed door** shuts again unless the ship gets through.
 
@@ -87,10 +88,14 @@ The word on the left is the one to use. Some of the code is older than the words
 
 **Shadow**: anything hostile. In code: `enemies`, `ETYPES`. _Avoid_: enemy, monster, mob.
 **Guardian**: the great shadow of a sea. In code: `boss`, `BOSS_DEF`. _Avoid_: boss.
-**Limb**: a shadow that stands round a guardian and is part of it. Shoot one off and the guardian changes what it does. In code: `limbs`, `limbsOf()`, and `of` on the limb. _Avoid_: part, which is a piece of a snapshot.
+**Limb**: a shadow that stands round a guardian and is part of it, or kept by it. Shoot one off and the guardian changes what it does. In code: `limbs`, `limbsOf()`, and `of` on the limb. _Avoid_: part, which is a piece of a snapshot.
 **Trumpet**: a limb of the Siren Mother. She has three, each with a **job**: pull, seed or spit. A trumpet **swells**, so the crew can see it coming, and then **sings**, which is when it does its job and can be hurt.
 **Reel**: what the Siren Mother does when a trumpet falls: her maw hangs open and soft until she has her breath back, or until the crew has taken the share of her strength that trumpet was worth.
 **Turning eye**: the water of Undertow's eye once her last trumpet is gone: it carries the ship round her. In code: `eyeTurns()`, `turns`.
+**Caged light**: a limb of the Big Dark in the Night Sea: one of the three lights it took from the lantern, in a cage in a room of its lair. In code: `lightcage`, and the trait `cage`. _Avoid_: cage on its own, which holds a firefly.
+**Freed light**: a caged light shot open. It burns where its cage stood and lights the room: in it the Big Dark has no cloak and no bite but its charge, and spit dies. Each one lets the Big Dark be burnt down by a share and no further. In code: `freed`, `inFreedLight()`, `FREED_R`.
+**Cloak**: what keeps the Big Dark of the Night Sea from all harm in the dark. It is off in a freed light, and while the Big Dark reels from a charge. In code: `cloak`, `cloaked()`.
+**Pall**: what the Big Dark breathes over a freed light to put it out for a while. In code: `out` on the freed light.
 **Firefly**: gather them all to raise the guardian. In code: `ff`, with a `status` from `FIREFLY`: loose, aboard, stolen or caged. A **heart firefly** is a cave's prize; a **caged firefly** has to be shot free.
 **Heart**: what the last Big Dark leaves, for the lantern to be carried into. Its event is `bossheart`; the heart firefly's is `heart`.
 
