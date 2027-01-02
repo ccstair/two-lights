@@ -240,7 +240,7 @@ export const copilot = {
     const cand = foes.filter(e => inArc(e.x, e.y)).sort((a, b) => worth(a, ship) - worth(b, ship));
     const wakeIt = frozen && inArc(frozen.x, frozen.y) && !cand.some(e => prized(e) || dist(e.x, e.y, ship.x, ship.y) < 220);   // a pillar to wake comes before shadows that are neither close nor open
     if (wakeIt) aimAt = frozen;
-    if (lamp && inArc(lamp.x, lamp.y)) aimAt = lamp;
+    else if (lamp && inArc(lamp.x, lamp.y)) aimAt = lamp;
     else if (cand.length) { const e = cand[0], tt = dist(e.x, e.y, ship.x, ship.y) / BULLET_SPEED; aimAt = { x: e.x + e.vx * tt * .6, y: e.y + e.vy * tt * .6 }; }
     else if (beaconNear >= 0 && inArc(lv.beacons[beaconNear].x, lv.beacons[beaconNear].y)) aimAt = lv.beacons[beaconNear];
     else { const ci = lv.cages.findIndex((c, i) => !st.cages[i].open && dist(c.x, c.y, ship.x, ship.y) < 380 && inArc(c.x, c.y)); if (ci >= 0) aimAt = lv.cages[ci]; }

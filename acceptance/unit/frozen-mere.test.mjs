@@ -149,6 +149,14 @@ test('alone at a light, the copilot takes the helm to a pillar and holds the shi
   assert.equal(p.free, true, `it got to ${p.heat.toFixed(2)}`);
 });
 
+test('a copilot at a light wakes a pillar before it shoots at a shadow that is neither close nor open', () => {
+  const st = mere(), p = firstPillar(st); st.ship.inv = 1e6; st.crew[0].station = STATION.HELM; st.crew[1].station = STATION.FRONT_LIGHT; copilot.reset(); copilot.think = 1e6;
+  const at = { x: p.x, y: p.y + 150 }; Object.assign(st.ship, at, { vx: 0, vy: 0, a: -Math.PI / 2 });
+  st.enemies.length = 0; st.queue.length = 0; const far = spawnEnemy(st, 'wisp', at.x + 150, at.y - 260); far.hp = 1e6;   // in the light's arc, well off the line to the pillar
+  for (let i = 0; i < 60 * 6 && !p.lit; i++) { step(st, [still, copilot.update(st, DT)], DT); Object.assign(st.ship, at, { vx: 0, vy: 0 }); Object.assign(far, { x: at.x + 150, y: at.y - 260 }); st.events.length = 0; }
+  assert.equal(p.lit, true, 'it shot at the wisp and never woke the pillar');
+});
+
 test('alone at the helm, the copilot wakes a pillar from a light, and at the shield it braces when shadows crowd the ship', () => {
   const st = mere(), p = firstPillar(st); st.ship.inv = 1e6; st.crew[0].station = STATION.HELM; st.crew[1].station = STATION.FRONT_LIGHT; copilot.reset(); copilot.think = 1e6;
   Object.assign(st.ship, { x: p.x, y: p.y + 150, vx: 0, vy: 0, a: -Math.PI / 2 });
