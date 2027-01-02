@@ -54,7 +54,7 @@ Everything is a native ES module, so there is still no build step. The page list
 | the whole shape of a sea | `plan` in its `map.js`: `layOut()` in `ship/content/journey.js` gives it to `composeWorld()` (a field with caves) or `composeGyres()` in `ship/content/gyres.js` (rings of current round an eye) |
 | a cave or a pool | `ship/content/caves.js` and `ship/content/pools.js`, as ASCII art; the plan builds the sea round them |
 | the ground a guardian is fought on | `lair` in the sea's `map.js`, drawn in `ship/content/lairs.js`; without one, a clearing with the ring of roots round it |
-| what gems and combos do | numbers, `ship/content/gems.js`; the rest, `ship/rules/gems.js`; fitting, `fitGem()` |
+| what gems and combos do | numbers and words, `ship/content/gems.js`; the rest, `ship/rules/gems.js`; fitting, `fitGem()` |
 | what a tap asks for | `ship/content/actions.js`, `ship/rules/actions.js` |
 | how a shadow behaves | `ship/rules/minds.js`; a guardian, `ship/rules/guardians.js` and `BOSS_DEF`; the Siren Mother and her trumpets, `ship/rules/siren-mother.js`; the Big Dark of the Night Sea, its caged lights and its cloak, `ship/rules/night-dark.js` |
 | how a shadow looks | `ship/graphics/shadows.js` |
@@ -81,6 +81,7 @@ Most of `ship/app/` works the page, the link or the sound, and only a browser ca
 | `ship/app/playout.js` | which moment of the host's time the guest's picture shows | `followSea()` |
 | `ship/app/parts.js` | which parts of a snapshot are sent, and how the others make it whole | `sendSnapshot()`, `NEWS` |
 | `ship/app/waiting.js` | why the sea is held, and what the card says | `frame()`, `tvSync()`, `setPartnerPaused()` |
+| `ship/app/gem-words.js` | what a player is told a gem does, or would do | `renderRefit()`, `gemNotice()` |
 | `ship/app/save-data.js` | what a save holds, whether it can be played, how it reads in a list | `persistSave()`, `loadSave()`, the TV's lobby |
 
 A message goes to `onMessage()`. A device that runs the sea looks a request up in `COMMANDS`, or in `TV_COMMANDS` when it is a TV; a guest or a controller looks up what it is told in `NEWS`. A new request is one line in a table.
@@ -91,7 +92,7 @@ A message goes to `onMessage()`. A device that runs the sea looks a request up i
 
 ### A new gem or combo
 
-An entry in `ship/content/gems.js` with what it does at each station. If no gem does it yet, an entry in `HELMS`, `LIGHTS` or `SHIELDS` in `ship/rules/gems.js`. Its shot is a line in `SHOTS` in `ship/graphics/ship.js`; without one it is a plain streak. A sea drops the gems in its `gemKinds`, or the usual three.
+An entry in `ship/content/gems.js` with what it does at each station, and `says`, the one line that tells the player. If no gem does it yet, an entry in `HELMS`, `LIGHTS` or `SHIELDS` in `ship/rules/gems.js`. Its shot is a line in `SHOTS` in `ship/graphics/ship.js`; without one it is a plain streak. A sea drops the gems in its `gemKinds`, or the usual three.
 
 ### A new action
 
