@@ -19,6 +19,7 @@ export function damageEnemy(st, e, dmg, x, y) {
   if (K.maw) dmg *= e.mode !== 'open' ? K.maw.shut ?? .25 : e.reel > 0 ? K.maw.soft : 1;   // tough while the maw is shut, and soft while it reels
   if (K.shut !== undefined && e.mode !== (K.opens || 'sing')) dmg *= K.shut;   // and a trumpet until it sings, a cold lamp until it is soft
   if (K.rime && e.hp <= floorOf(st, e)) dmg = 0;   // rimed: nothing gets through while its limbs keep it whole
+  if (K.loosens && !(e.crack > 0)) dmg = 0;                 // and a plate until it is loose
   if (dmg <= 0) { st.events.push({ e: 'clank', x: x === undefined ? e.x : x, y: y === undefined ? e.y : y }); return; }
   if (e.type === 'spore' && e.mode === 'bloom') return;            // too late once it has bloomed
   if (e.type === 'boss' && e.exposed > 0) dmg *= 3;
@@ -81,7 +82,8 @@ export function riseBoss(st, again) {
   if (D.limbs) D.limbs.jobs.forEach((job, k) => { if (st.freed.some(f => f.room === job)) return; const a = Math.PI / 2 + k * TAU / D.limbs.jobs.length, at = lv.limbs[k] || { x: e.x + Math.cos(a) * D.limbs.out, y: e.y + Math.sin(a) * D.limbs.out }; Object.assign(spawnEnemy(st, D.limbs.type, at.x, at.y), { job, of: e.id, lurk: true, cool: 0 }); });
   if (again && st.freed.length) e.rose = st.freed.length;   // how many of its lights were already free when it rose
   if (again && st.freed.length) e.hp = Math.max(again.hp || 0, D.hp * (1 - (1 - D.floor) * (st.freed.length - 1) / D.limbs.jobs.length));
-  st.arena = { x: lv.boss.x, y: lv.boss.y - 90, r: 720, ex: lv.boss.x, ey: lv.boss.y + 900 }; st.arenaClosed = false;
+  const way = solidAt(st, lv.boss.x, lv.boss.y + 900) ? -1 : 1;   // the way in is from below, or from above in a sea that is flown downward
+  st.arena = { x: lv.boss.x, y: lv.boss.y - 90, r: 720, ex: lv.boss.x, ey: lv.boss.y + 900 * way }; st.arenaClosed = false;
   return e;
 }
 

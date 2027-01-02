@@ -24,6 +24,9 @@ function bossTell(b) {
   if (b.exposed || b.crack) return `${name} is open`;
   if (b.mode === 'sink' || b.mode === 'burrow') return `${name} has gone under`;
   if (b.mode === 'rumble') return 'the ground shakes';
+  if (b.mode === 'reel') return `${name} reels`;
+  if (b.mode === 'scoop') return `${name} scoops up the ground`;
+  if (b.mode === 'bolt' || b.mode === 'den') return `${name} has gone to his den`;
   if (b.mode === 'skitter') return `${name} sidesteps`;
   if (b.mode === 'throw') return `${name} throws`;
   if (b.mode === 'blink') return `${name} slips into the dark`;

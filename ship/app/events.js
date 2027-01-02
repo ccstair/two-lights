@@ -21,21 +21,26 @@ const BUZZ = { hurt: [60, 40, 60], wallhit: 50, dash: 18, firefly: 12, heart: [2
 function seaNow() {
   if (session.state) return session.state;
   const r = session.remote, last = r && r.lv && r.snaps.length ? r.snaps[r.snaps.length - 1].s : null;
-  return last ? { lv: r.lv, beacon: last.bc, ship: { x: last.sh[0], y: last.sh[1] } } : null;
+  return last ? { lv: r.lv, beacon: last.bc, ship: { x: last.sh[0], y: last.sh[1] }, arenaClosed: !!(last.ar && last.ar[3]) } : null;
 }
 
 const HOW_MANY = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
 
+// the lamps and the door of a guardian's den, with the ring shut round the ship: what they are for is the crew's to find out
+const denInFight = (sea, g) => !!sea && !!sea.arenaClosed && g === (BOSS_DEF[sea.lv.bossKind] || {}).den;
+
 // a beacon is lit. If its door needs more of them, say how many and show the way to the nearest
 function beaconLit(ev) {
   const sea = seaNow(), k = sea ? beaconAt(sea.lv, ev.x, ev.y) : -1, dark = k < 0 ? [] : darkBeacons(sea.lv, sea.beacon, k, sea.ship);
+  if (k >= 0 && denInFight(sea, sea.lv.beacons[k].g)) return;
   if (!dark.length) { toast('Beacon lit'); return; }
   pointTo(sea.lv, dark[0].x, dark[0].y, 'beacon'); toast(`Beacon lit. ${HOW_MANY[dark.length] || dark.length} more to open the door`, 3400);
 }
 
 // a door opened: show the way to it
 function doorOpened(ev) {
-  const sea = seaNow(), at = sea && doorMiddle(sea.lv, ev.g);
+  const sea = seaNow(); if (denInFight(sea, ev.g)) return;
+  const at = sea && doorMiddle(sea.lv, ev.g);
   if (at) pointTo(sea.lv, at.x, at.y, 'door');
   toast(TIMED[ev.g] ? 'A door opened, but not for long. Follow the arrow' : 'A door opened. Follow the arrow', 3400);
 }
@@ -130,6 +135,10 @@ export function handleEvents(evs) {
       case 'crack': audio.crack(); spawnParticles(ev.x, ev.y, '#ff9ac0', 24, 150, 2.2, .9); ring(ev.x, ev.y, 20, 120, .5, '#ffd3e4', 3); screen.hitStop = Math.max(screen.hitStop, .14); break;
       case 'expose': audio.crack(); spawnParticles(ev.x, ev.y, '#ff9ac0', 30, 170, 2.5, 1); ring(ev.x, ev.y, 30, 150, .55, '#ffd3e4', 3); screen.hitStop = Math.max(screen.hitStop, .14); break;
       case 'rear': audio.rear(); break;
+      case 'scoop': audio.noise(.5, .05, 320); audio.tone(140, .5, 'triangle', .04, 0, 210); spawnParticles(ev.x, ev.y, '#8a6a44', 10, 90, 2.6, .6); break;
+      case 'plate': audio.crack(); audio.tone(900, .25, 'square', .04, 0, 300); audio.noise(.5, .07, 1400); spawnParticles(ev.x, ev.y, '#d6c8aa', 26, 190, 3, 1); ring(ev.x, ev.y, 20, 130, .5, '#ffd3e4', 3); screen.hitStop = Math.max(screen.hitStop, .12); break;
+      case 'denshut': audio.door(); audio.noise(.25, .09, 140); spawnParticles(ev.x, ev.y, '#8a6a44', 18, 140, 3, .8); break;
+      case 'lamp': audio.tone(659.25, .5, 'sine', .05); audio.tone(880, .6, 'sine', .04, .08); spawnParticles(ev.x, ev.y, '#ffd27a', 30, 130, 2.2, 1.3); ring(ev.x, ev.y, 10, 90, .6, 'rgba(255,210,122,.8)', 2.5); break;
       case 'burrow': audio.tone(70, .7, 'sawtooth', .05, 0, 42); audio.noise(.6, .05, 180); spawnParticles(ev.x, ev.y, '#8a6a44', 16, 110, 3, .7); break;
       case 'rumble': audio.tone(55, .6, 'sawtooth', .06, 0, 90); buzz([20, 40, 20, 40, 20]); break;
       case 'erupt': audio.pop(true); audio.noise(.5, .08, 260); spawnParticles(ev.x, ev.y, '#8a6a44', 30, 230, 3.4, .9); ring(ev.x, ev.y, 30, 150, .5, 'rgba(214,186,124,.9)', 4); screen.hitStop = Math.max(screen.hitStop, .08); break;
