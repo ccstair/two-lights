@@ -209,7 +209,7 @@ test('a copilot at a light keeps it on her while her wings are shut, and on her 
 test('a player who only flies back into the ring, and a copilot at whatever it picks, wake her in a few minutes', () => {
   const was = Math.random; Math.random = dice(7);
   try {
-    const { st } = ground(); st.ship.inv = 0; st.crew[1] = { station: STATION.FRONT_LIGHT, travel: 0 }; copilot.reset();
+    const { st } = ground(); st.ship.inv = 0; st.crew[1] = { station: STATION.FRONT_LIGHT, travel: 0 }; copilot.reset(); copilot.aim = 0;   // where it was last aiming is not reset, and the fight turns on it
     // thrown out of the ring by the dark, the helm flies back to the middle of it; in the ring it does nothing at all
     const helm = () => { if (st.arenaClosed) return still; const x = st.arena.x - st.ship.x, y = st.arena.y + 300 - st.ship.y, d = Math.hypot(x, y) || 1; return { x: x / d, y: y / d, h: 0, d: 0 }; };
     let t = 0; for (; t < 300 && !st.bossDead; t += DT) { step(st, [helm(), copilot.update(st, DT)], DT); st.scene.length = 0; st.events.length = 0; }

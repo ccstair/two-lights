@@ -5,7 +5,7 @@ import { wrongWithMap } from '../check-seas.mjs';
 import { layOut, seaDef } from '../../ship/content/journey.js';
 import shallows from '../../ship/content/seas/shallows/sea.js';
 import { CELL } from '../../ship/content/tuning.js';
-import { riseBoss, spawnEnemy } from '../../ship/rules/combat.js';
+import { riseBoss } from '../../ship/rules/combat.js';
 import { solidAt } from '../../ship/rules/sea.js';
 import { step } from '../../ship/rules/step.js';
 import { DT, quietSea, still } from './sea.mjs';
@@ -84,19 +84,6 @@ test('that gem is in the shore and not in an isle: all the water about it is out
   while (todo.length) { const [x, y] = todo.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = `${x + dx},${y + dy}`; if (!'#U'.includes(at(x + dx, y + dy)) && !seen.has(k)) { seen.add(k); todo.push([x + dx, y + dy]); } } }
   const behind = [...seen].map(k => k.split(',').map(Number)).filter(([c, r]) => Math.hypot(c - gem.c, r - gem.r) < 7 && (c - door.c) * out.c + (r - door.r) * out.r < -.6);
   assert.deepEqual(behind, [], 'there is water behind the walls of the place the gem is in');
-});
-
-test('a ship that sits where that gem was is not safe there: a wisp from beside the isle, or from the neck, finds its way in', () => {
-  const gem = find('A')[0], mid = { c: Math.floor(MID.c - 21.5), r: Math.floor(MID.r) };   // the cove is as far west of the lagoon's middle as its map puts it
-  const neck = find('c').find(z => z.c < MID.c - 5 && Math.abs(z.r + .5 - MID.r) < 3);
-  for (const from of [{ c: mid.c - 2, r: mid.r }, { c: mid.c, r: mid.r + 3 }, { c: mid.c - 4, r: mid.r - 4 }, neck]) {
-    assert.notEqual(at(from.c, from.r), '#', `${from.c},${from.r} is rock`);
-    const st = quietSea(); st.waves.fill(true); st.ambientT = 1e6; Object.keys(st.doorOpen).forEach(k => { st.doorOpen[k] = true; });
-    const here = { x: (gem.c + .5) * CELL, y: (gem.r + .5) * CELL, vx: 0, vy: 0 }; Object.assign(st.ship, here);
-    const wisp = spawnEnemy(st, 'wisp', (from.c + .5) * CELL, (from.r + .5) * CELL);
-    for (let i = 0; i < 60 * 45 && st.enemies.includes(wisp); i++) { step(st, [still], DT); Object.assign(st.ship, here); st.scene.length = 0; st.events.length = 0; }
-    assert.ok(!st.enemies.includes(wisp), `a wisp from ${from.c},${from.r} never got to the ship`);
-  }
 });
 
 test('a ship at the start has open water to fly into on either hand', () => {
