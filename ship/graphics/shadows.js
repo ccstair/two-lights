@@ -3,7 +3,7 @@ import { TAU, clamp, dist, hash } from '../../engine/math.js';
 import { ctx, glow } from '../../engine/screen.js';
 import { BOSS_DEF, ETYPES, kindOf } from '../content/shadows.js';
 import { SERIF, blobPath, leafPath } from './brushes.js';
-import { drawFlurry } from './mere.js';
+import { drawColdLamp, drawFlurry, drawWinterMother } from './mere.js';
 
 export function eyes(g, x, y, dx, dy, r, col = '#efe6ff') { g.fillStyle = col; g.beginPath(); g.arc(x - dx, y + dy, r, 0, TAU); g.fill(); g.beginPath(); g.arc(x + dx, y + dy, r, 0, TAU); g.fill(); }
 
@@ -284,7 +284,7 @@ function drawSkater(g, e, t) {
 }
 
 // how each shadow looks, by type
-const PORTRAITS = { wisp: drawWisp, skater: drawSkater, flurry: drawFlurry, hunter: drawHunter, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, lightcage: drawLightCage, trumpet: drawTrumpet, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter };
+const PORTRAITS = { wisp: drawWisp, skater: drawSkater, flurry: drawFlurry, hunter: drawHunter, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, lightcage: drawLightCage, trumpet: drawTrumpet, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter, coldlamp: drawColdLamp, winter: drawWinterMother };   // a guardian with a look of its own goes by its name
 
 function drawEnemy(g, e, t, shipx, shipy) {
   const r = e.r;
@@ -330,7 +330,7 @@ function drawEnemy(g, e, t, shipx, shipy) {
   }
   if (!kindOf(e).cage) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.4, '120,60,200', e.type === 'boss' ? .5 : .7); g.globalCompositeOperation = 'source-over'; }   // a shadow's own violet; a caged light is no shadow
   g.strokeStyle = RIM; g.lineWidth = 1.6;
-  (PORTRAITS[e.type] || drawBigDark)(g, e, t, { r, shipx, shipy });
+  (PORTRAITS[e.type] || PORTRAITS[e.variant] || drawBigDark)(g, e, t, { r, shipx, shipy });
   if (kindOf(e).cloak) drawCloak(g, e, t, r);
   if (e.slow) { g.globalAlpha = .45; g.fillStyle = e.slow === 2 ? '#a8dcff' : '#8dff6a'; blobPath(g, e.x, e.y, r * .9, t, e.id); g.fill(); g.globalAlpha = 1; }
   if (e.burn) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y - r * .3, r * 1.6, '255,154,60', .35 + .25 * Math.sin(t * 30)); g.globalCompositeOperation = 'source-over'; }
@@ -340,7 +340,7 @@ function drawEnemy(g, e, t, shipx, shipy) {
 
 // limbs that grow out of a guardian are hers: a root runs under the water from each to her. A cage is only kept
 function drawRoots(v, t) {
-  const of = v.enemies.find(e => e.type === 'boss' && kindOf(e).limbs && !ETYPES[kindOf(e).limbs.type].cage); if (!of) return;
+  const of = v.enemies.find(e => e.type === 'boss' && kindOf(e).limbs && !ETYPES[kindOf(e).limbs.type].cage && !ETYPES[kindOf(e).limbs.type].worn); if (!of) return;
   ctx.strokeStyle = 'rgba(70,130,80,0.35)'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.setLineDash([2, 12]);
   v.enemies.forEach(e => { if (e.type !== kindOf(of).limbs.type) return; const mx = (e.x + of.x) / 2 + Math.sin(t * 1.3 + e.id) * 14, my = (e.y + of.y) / 2 + Math.cos(t * 1.1 + e.id) * 14; ctx.beginPath(); ctx.moveTo(of.x, of.y); ctx.quadraticCurveTo(mx, my, e.x, e.y + e.r); ctx.stroke(); });
   ctx.setLineDash([]); ctx.lineCap = 'butt';

@@ -13,7 +13,8 @@ export function damageEnemy(st, e, dmg, x, y) {
   const K = kindOf(e);
   if (cloaked(st, e)) { st.events.push({ e: 'sink', x: x === undefined ? e.x : x, y: y === undefined ? e.y : y }); return; }   // the shot is gone into the dark
   if (K.maw) dmg *= e.mode !== 'open' ? K.maw.shut ?? .25 : e.reel > 0 ? K.maw.soft : 1;   // tough while the maw is shut, and soft while it reels
-  if (K.shut !== undefined && e.mode !== 'sing') dmg *= K.shut;   // and a trumpet until it sings
+  if (K.shut !== undefined && e.mode !== (K.opens || 'sing')) dmg *= K.shut;   // and a trumpet until it sings, a cold lamp until it is soft
+  if (K.rime && e.hp <= floorOf(st, e)) dmg = 0;   // rimed: nothing gets through while its limbs keep it whole
   if (dmg <= 0) { st.events.push({ e: 'clank', x: x === undefined ? e.x : x, y: y === undefined ? e.y : y }); return; }
   if (e.type === 'spore' && e.mode === 'bloom') return;            // too late once it has bloomed
   if (e.type === 'boss' && e.exposed > 0) dmg *= 3;

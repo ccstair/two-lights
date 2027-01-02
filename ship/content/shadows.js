@@ -7,9 +7,12 @@
    lured      goes to a light instead of the ship                                   agile    turns quickly
    heavy      a Lure shot stands beside it, not on it                               eatenAt  the tier of Flytrap shield that can swallow it
    big        it goes with a bang                                                   webbed   a web holds it
-   letter     on a map                                                              cage     shot open, the light in it burns where it stood */
+   letter     on a map                                                              cage     shot open, the light in it burns where it stood
+   shut       how much of a shot gets through until it opens                        opens    the mode in which it is open: 'sing' unless it says
+   worn       a limb that hangs on its guardian, and goes where the guardian goes
+   frail      it is gone once it has touched the ship                               brittle  a brace does not throw it back: it shatters */
 export const ETYPES = {
-  wisp:    { r: 14, hp: 1,  speed: 78,  webbed: true, lured: true, eatenAt: 1 },
+  wisp:    { r: 14, hp: 1,  speed: 78,  webbed: true, lured: true, eatenAt: 1, frail: true },
   hunter:  { r: 15, hp: 2,  speed: 175, webbed: true, lured: true, agile: true, eatenAt: 1 },
   spitter: { r: 21, hp: 4,  speed: 70,  webbed: true, big: true, eatenAt: 3 },
   magpie:  { r: 16, hp: 2,  speed: 215, webbed: true, lured: true, agile: true, eatenAt: 2 },
@@ -23,9 +26,10 @@ export const ETYPES = {
   whirl:   { r: 22, hp: 3,  speed: 0,   heavy: true, stays: true, rooted: true, letter: 'W' },
   spore:   { r: 18, hp: 4,  speed: 0 },
   skater:  { r: 17, hp: 3,  speed: 60,  lured: true, webbed: true, eatenAt: 2 },
-  flurry:  { r: 12, hp: 1,  speed: 165, lured: true, webbed: true, agile: true, eatenAt: 1 },   // comes straight at the ship, one of a circle of them
+  flurry:  { r: 12, hp: .5, speed: 165, lured: true, webbed: true, agile: true, eatenAt: 1, frail: true, brittle: true },   // comes straight at the ship, one of a circle of them
   mine:    { r: 11, hp: 1,  speed: 0,   big: true },
   trumpet: { r: 26, hp: 18, speed: 0,   big: true, stays: true, rooted: true, shut: .2, rests: { mode: '', tele: 0 } },   // a limb of the Siren Mother: tough until it sings
+  coldlamp: { r: 20, hp: 9,  speed: 0,   big: true, stays: true, rooted: true, shut: 0, opens: 'soft', worn: true, rests: { mode: '', mouth: 0 } },   // a limb of the Winter Mother, hung at her side: nothing hurts it until it goes soft
   lightcage: { r: 24, hp: 8, speed: 0,  big: true, stays: true, rooted: true, cage: true },   // a limb of the Big Dark in the Night Sea: one of the lantern's lights, caged
 };
 
@@ -38,12 +42,13 @@ export const ETYPES = {
    floor      the share of its strength that is left for when its limbs are gone: each limb lost frees an equal share of the rest
    turns      how fast it turns the water round itself at the last            maw      shut, soft: how much of a shot gets through it shut, and while it reels
    cloak      wrapped in the dark: nothing hurts it but in a freed light
+   rime       iced over: nothing hurts it at all while it is as low as its limbs let it be brought          fell     what is said when it falls, if it is not gone
    lines      what is said of it, by id */
 export const BOSS_DEF = {
   queen:  { name: 'the Hollow Mother', r: 54, hp: 55,  look: 'brood',    ep: 'First brood of the Dark',           ph: { 2: 'Wounded. She calls her hunters.' },
     wounded: .5, unstuck: 'blink', blinkTo: 300, rests: { chargeT: 5 }, lines: { wounded: 'queenp2' } },
-  winter: { name: 'the Winter Mother', r: 56, hp: 120, look: 'brood',    ep: 'The cold the Dark left behind',      ph: { 2: 'She swoops now. Block her, then burn.' },
-    wounded: .5, unstuck: 'blink', blinkTo: 300, rests: { chargeT: 5 }, lines: { wounded: 'winterp2' } },
+  winter: { name: 'the Winter Mother', r: 56, hp: 100, look: 'boss',     ep: 'Still keeping the Dark\u2019s door',    ph: { 2: 'One lamp out.', 3: 'Two lamps out.', 4: 'No lamp left. She draws the cold in round her.' },
+    rime: true, limbs: { type: 'coldlamp', jobs: ['call', 'shard', 'snow'], out: 62 }, floor: .25, fell: 'The Winter Mother has thawed \u2726', lines: { first: 'winter_lamp', last: 'winter_last' } },
   king:   { name: 'the Shell King',    r: 50, hp: 75,  look: 'carapace', ep: 'A shell like a mountain',           ph: { 2: 'He charges twice now. Block, then burn.' },
     wounded: .5, unstuck: 'burrow', blinkTo: 230, shell: true, rests: { chargesAgain: true }, lines: { wounded: 'kingp2', burrow: 'king_burrow', crack: 'king_crack' } },
   mother: { name: 'the Siren Mother',  r: 62, hp: 100,  look: 'siphon',   ep: 'Keeper of the Dark\u2019s gate',    ph: { 2: 'One voice gone.', 3: 'Two voices gone.', 4: 'No voice left. She turns the sea itself.' },

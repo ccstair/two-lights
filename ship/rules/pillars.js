@@ -7,7 +7,7 @@ import { PILLAR, SIEGES } from '../content/pillars.js';
 import { ETYPES, kindOf } from '../content/shadows.js';
 import { FIREFLY } from '../content/tuning.js';
 import { spawnEnemy } from './combat.js';
-import { solidAt } from './sea.js';
+import { los, solidAt } from './sea.js';
 
 const CROWD = 44;   // no siege adds to a sea that already holds so many shadows
 
@@ -34,14 +34,14 @@ function wake(st, p) {
   st.events.push({ e: 'pillarlit', x: p.x, y: p.y, great: p.great });
 }
 
-// the next wave of a siege comes up all round the pillar, evenly, wherever there is water to come up in
+// the next wave of a siege comes up all round the pillar, evenly, wherever there is open water between it and the pillar
 function besiege(st, p) {
   const S = p.siege; if (!S) return;
   while (p.sent < S.waves.length && p.t >= S.waves[p.sent][0]) {
     const [, kind, n] = S.waves[p.sent++], a0 = Math.random() * TAU; if (st.enemies.length > CROWD) continue;
     for (let k = 0; k < n; k++) for (const reach of [1, .8, 1.2, .62]) {
       const a = a0 + k * TAU / n + rnd(-.2, .2), x = p.x + Math.cos(a) * p.out * reach, y = p.y + Math.sin(a) * p.out * reach;
-      if (solidAt(st, x, y) || (st.arenaClosed && dist(x, y, st.arena.x, st.arena.y) > st.arena.r - 30)) continue;
+      if (solidAt(st, x, y) || !los(st, x, y, p.x, p.y) || (st.arenaClosed && dist(x, y, st.arena.x, st.arena.y) > st.arena.r - 30)) continue;   // nor behind rock, where it would only be stuck
       const e = spawnEnemy(st, kind, x, y); if (kind === 'hunter') { e.mode = 'circle'; e.cool = rnd(1.5, 3); } break;
     }
     st.events.push({ e: 'siege', x: p.x, y: p.y, kind });
@@ -72,7 +72,7 @@ export function thawPillars(st, { dt, ship }) {
     if (!p.lit) continue;
     const inside = dist(ship.x, ship.y, p.x, p.y) < p.warmth;
     p.t += dt; p.away = inside ? 0 : p.away + dt;
-    p.heat = clamp(p.heat + (inside ? dt / p.thaw : -dt * PILLAR.cools), 0, 1);
+    p.heat = clamp(p.heat + (inside ? dt / p.thaw : -dt * (p.cools ?? PILLAR.cools)), 0, 1);
     if (p.heat >= 1) { thawed(st, p); continue; }
     if (p.away > PILLAR.naps && p.heat <= 0 && !p.great) { freeze(p); st.events.push({ e: 'pillarcold', x: p.x, y: p.y }); continue; }
     besiege(st, p);

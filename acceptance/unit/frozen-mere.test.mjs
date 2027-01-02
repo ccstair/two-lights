@@ -1,7 +1,7 @@
 /* The sixth sea: Ice, the skater and the brace; the round lake; and its one rule, the pillar, which is thawed by holding ground beside it. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { JOURNEY, layOut, layoutOf, seaDef } from '../../ship/content/journey.js';
+import { JOURNEY, layoutOf, seaDef } from '../../ship/content/journey.js';
 import { PILLAR, SIEGES } from '../../ship/content/pillars.js';
 import { ETYPES } from '../../ship/content/shadows.js';
 import { CELL, FIREFLY, STATION } from '../../ship/content/tuning.js';

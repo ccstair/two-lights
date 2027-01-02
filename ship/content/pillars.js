@@ -6,8 +6,8 @@
    naps     seconds alone and cold before a woken pillar has to be woken again
    out      how far from it a siege comes up                       burst   how far the thaw throws back what is near */
 export const PILLAR = { hit: 34, wake: 4, warmth: 210, thaw: 8, cools: 1 / 40, naps: 9, out: 520, burst: 250 };
-// the three in the Winter Mother's hall, and the one she makes of herself at the last
-export const GREAT = { warmth: 220, thaw: 7, out: 400 }, LAST = { warmth: 235, thaw: 15, out: 430 };
+// the three in the Winter Mother's hall, and the one she makes of herself at the last. These do not wait: left alone they lose their thaw about as fast as they gained it
+export const GREAT = { warmth: 220, thaw: 7, out: 400, cools: 1 / 7 }, LAST = { warmth: 260, thaw: 15, out: 430, cools: 1 / 15 };
 
 /* A siege is what comes at a pillar while it thaws, from all sides. waves: [seconds after it woke, which shadow, how many]. every: it starts over after so long.
    They come in the order the crew wakes pillars, whichever pillars those are: the first is the gentlest, and the last one goes on for every pillar after it. */

@@ -68,7 +68,7 @@ export function handleEvents(evs) {
       case 'wave': audio.wave(); break;
       case 'boss': audio.boss(); MUSIC.stinger('boss'); titles.guardian = { t: performance.now(), variant: ev.variant }; screen.hitStop = Math.max(screen.hitStop, .12); break;
       case 'phase': audio.rear(); audio.boss(); titles.phase = { t: performance.now(), variant: ev.variant, p: ev.p }; screen.hitStop = Math.max(screen.hitStop, .22); screen.kick = .12; ring(ev.x, ev.y, 30, 260, .7, 'rgba(230,200,255,.9)', 4); break;
-      case 'bossdead': { const { ending, name } = BOSS_DEF[ev.variant]; if (ending) { MUSIC.stinger(ending.phase); audio.boss(); } else toast(name.replace(/^the /, 'The ') + ' is gone ✦', 3000); break; }
+      case 'bossdead': { const { ending, name, fell } = BOSS_DEF[ev.variant]; if (ending) { MUSIC.stinger(ending.phase); audio.boss(); } else toast(fell || name.replace(/^the /, 'The ') + ' is gone ✦', 3000); break; }
       case 'bossflee': audio.boss(); toast('It flees… and your light comes back', 3200); break;
       case 'theftblow': audio.dark(); break;
       case 'maw': audio.spit(); break;
@@ -111,6 +111,13 @@ export function handleEvents(evs) {
       case 'pillarlit': audio.pillar(0); ring(ev.x, ev.y, 20, 210, .7, 'rgba(255,214,140,.9)', 3); spawnParticles(ev.x, ev.y, '#fff3cf', 14, 110, 2, .8); break;
       case 'pillarcold': audio.sink(); ring(ev.x, ev.y, 120, 24, .6, 'rgba(168,220,255,.8)', 3); break;
       case 'siege': audio.wave(); break;
+      case 'score': audio.winter('score'); break;
+      case 'lampcall': audio.winter('call'); ring(ev.x, ev.y, 24, 110, .5, 'rgba(214,238,255,.8)', 2); break;
+      case 'rise': audio.wave(); break;
+      case 'lampsoft': audio.winter('soft'); for (let i = 0; i <= 6; i++) spawnParticles(ev.fx + (ev.x - ev.fx) * i / 6, ev.fy + (ev.y - ev.fy) * i / 6, '#fff3cf', 3, 40, 2, .9); ring(ev.x, ev.y, 70, 24, .6, 'rgba(255,214,140,.9)', 3); break;
+      case 'lampoff': audio.winter('off'); spawnParticles(ev.x, ev.y, '#d6eeff', 26, 190, 2.2, .9); spawnParticles(ev.x, ev.y, '#fff3cf', 12, 120, 2, .8); break;
+      case 'keep': audio.winter('keep'); ring(ev.x, ev.y, 280, 70, .9, 'rgba(214,238,255,.9)', 5); screen.kick = .1; break;
+      case 'spring': audio.winter('spring'); spawnParticles(ev.x, ev.y, '#fff3cf', 40, 200, 2.4, 1.6); ring(ev.x, ev.y, 30, 700, 1.6, 'rgba(255,224,170,.8)', 5); break;
       case 'thaw': audio.pillar(ev.great ? 2 : 1); spawnParticles(ev.x, ev.y, '#d6eeff', 30, 170, 2.4, 1.1); spawnParticles(ev.x, ev.y, '#fff3cf', 16, 120, 2, 1); ring(ev.x, ev.y, 20, 250, .6, 'rgba(214,238,255,.9)', 4); screen.kick = .08; break;
       case 'cage': audio.cage(); toast('The cage is open', 2200); spawnParticles(ev.x, ev.y, '#d6dcea', 20, 120, 2, .9); break;
       case 'moss': audio.regen(); audio.firefly(3); toast('Glow moss: +1 light', 1600); spawnParticles(ev.x, ev.y, '#d8ff7a', 14, 70, 2, .9); break;

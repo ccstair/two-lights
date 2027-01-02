@@ -109,7 +109,7 @@ function shadowTouchesShip(st, e, near) {
       if (e.type === 'mine') { hurtShip(st, ax, ay, 200); e.hp = 0; st.events.push({ e: 'pop', x: e.x, y: e.y, big: true }); return; }
       hurtShip(st, ax, ay, charging ? 420 : 120);
       if (charging) { if (ship.inv >= INVUL - .01) ship.light = Math.max(0, ship.light - 1); e.mode = (e.type === 'boss' && !kindOf(e).shell) ? 'stun' : 'stunned'; e.modeT = 1.2; st.shake = 1; }
-      if (e.type === 'wisp') e.hp = 0;
+      if (ETYPES[e.type].frail) e.hp = 0;
       else { e.x = ship.x + ax * (SHIP_R + e.r + 6); e.y = ship.y + ay * (SHIP_R + e.r + 6); e.vx = ax * 220; e.vy = ay * 220; e.stun = .9; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; }
     }
   }
