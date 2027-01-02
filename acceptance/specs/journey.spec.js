@@ -16,7 +16,7 @@ for (let i = 0; i < SEAS.length; i++) test(`sea ${i + 1}, ${SEAS[i]}, ${i < LAST
   await host.page.evaluate(() => { setInterval(() => { window.__ls.talkSkip(); for (const [s, b] of [['s-cut', 'btn-cut-skip'], ['s-refit', 'btn-refit-done']]) if (!document.getElementById(s).hidden) document.getElementById(b).click(); }, 200); });
   await host.until((ls, sea) => ls.state.sea === sea && ls.state.introT <= 0, IDS[i]);
   await expect(guest.$('#hud-level')).toHaveText(`${i + 1} · ${SEAS[i]}`);
-  await host.sim(ls => { const s = ls.state; s.ship.inv = 1e6; s.cages.forEach((c, k) => { c.open = true; const f = s.ff.find(z => z.cage === k); if (f && f.status === 3) f.status = 0; }); });
+  await host.sim(ls => { const s = ls.state; s.ship.inv = 1e6; s.cages.forEach((c, k) => { c.open = true; const f = s.ff.find(z => z.cage === k); if (f && f.status === 3) f.status = 0; }); (s.pillars || []).forEach(p => { p.lit = true; p.heat = 1; }); });   // and thaw every pillar of ice by hand, as the cages are opened by hand
   // every firefly, one after another
   await host.until(ls => { const s = ls.state, f = s.ff.find(z => z.status !== 1); if (!f) return true; s.ship.x = f.x; s.ship.y = f.y; s.ship.vx = s.ship.vy = 0; return false; }, null, 60_000);
   // the guardian rises; into its ring; the roots close

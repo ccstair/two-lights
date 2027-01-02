@@ -3,10 +3,13 @@
 import { TAU, adiff, dist, lerp, lerpAngle, rnd } from '../../engine/math.js';
 import { ETYPES } from '../content/shadows.js';
 import { CELL, FIREFLY } from '../content/tuning.js';
-import { bossPhase, hurtShip, lightNear, seek, spawnEnemy } from './combat.js';
+import { bossPhase, hurtShip, inLight, lightNear, seek, spawnEnemy } from './combat.js';
 import { GUARDIAN_MINDS, guardianAsleep, guardianBlink, guardianHeart, guardianRoar } from './guardians.js';
+import { sacMind } from './hollow-mother.js';
 import { isSolid, los, rockAdj } from './sea.js';
+import { coldMind } from './last-dark.js';
 import { trumpetMind } from './siren-mother.js';
+import { flurryMind } from './winter-mother.js';
 
 function wispMind(st, e, go, { ship }) {
   const w = Math.sin(e.wob * 1.6) * .5; const s = seek(st, e, ship.x, ship.y); go.tx = s.x - s.y * w; go.ty = s.y + s.x * w;
@@ -30,6 +33,13 @@ function hunterMind(st, e, go, { dt, ship, openSide, hunters }) {
     e.tele = pd < 120 && e.cool > 0 && e.cool < .5 ? 1 - e.cool / .5 : 0;
     if (e.cool <= 0 && pd < 90) { e.mode = 'dive'; e.diveT = .75; e.dvx = go.ux; e.dvy = go.uy; e.tele = 0; st.events.push({ e: 'dive', x: e.x, y: e.y }); }
   }
+}
+
+// a shade hunts as a hunter does, in a pack of those of its own kind that are about the ship. One that has lost the ship goes back into the dark
+const SHADE = { pack: 700, lost: 900, fades: 6 };
+function shadeMind(st, e, go, near) {
+  e.lostT = go.d > SHADE.lost ? (e.lostT || 0) + near.dt : 0; if (e.lostT > SHADE.fades) { e.hp = 0; e.faded = true; return; }
+  hunterMind(st, e, go, { ...near, hunters: st.enemies.filter(z => z.type === e.type && (z === e || dist(z.x, z.y, near.ship.x, near.ship.y) < SHADE.pack)) });
 }
 
 function spitterMind(st, e, go, { dt, ship, openSide }) {
@@ -71,6 +81,7 @@ function magpieMind(st, e, go, { dt, ship, openSide, followers }) {
 }
 
 function lurkerMind(st, e, go, { dt }) {
+  if (e.mode === 'hide' && inLight(st, e.x, e.y)) e.mode = 'return';   // nothing hides in a light
   if (e.mode === 'hide') {
     e.cool -= dt;
     if (e.cool <= 0 && go.d < 230) { e.mode = 'lunge'; e.modeT = .55; e.dvx = go.ux; e.dvy = go.uy; st.events.push({ e: 'lunge', x: e.x, y: e.y }); }
@@ -79,7 +90,8 @@ function lurkerMind(st, e, go, { dt }) {
     if (e.modeT <= 0) e.mode = 'return';
   } else {
     const hd = dist(e.x, e.y, e.sx, e.sy);
-    if (hd < 12) { e.mode = 'hide'; e.cool = 2.6; e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; }
+    if (hd < 12 && inLight(st, e.sx, e.sy)) { go.tx = go.ty = 0; e.cool -= dt; if (e.cool <= 0 && go.d < 230) { e.mode = 'lunge'; e.modeT = .55; e.dvx = go.ux; e.dvy = go.uy; e.cool = 2.6; st.events.push({ e: 'lunge', x: e.x, y: e.y }); } }   // caught out in a light: it lunges from where it sits, in plain sight
+    else if (hd < 12) { e.mode = 'hide'; e.cool = 2.6; e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; }
     else { const s = seek(st, e, e.sx, e.sy); go.tx = s.x; go.ty = s.y; go.speed = 170; }
   }
 }
@@ -140,7 +152,7 @@ function sporeMind(st, e, go, { dt, ship }) {
   else if (e.mode === 'bloom') {
     e.modeT += dt; e.bloomR = e.modeT < 10 ? 420 * (e.modeT / 10) : e.modeT < 16 ? 420 : Math.max(0, 420 * (1 - (e.modeT - 16) / 3));
     if (e.modeT > 19) { e.hp = 0; e.faded = true; }
-    if (go.d < e.bloomR && !lightNear(st, ship.x, ship.y, 230)) { e.drain = (e.drain || 0) - dt; if (e.drain <= 0) { e.drain = 2.4; hurtShip(st, go.ux, go.uy, 0); } }
+    if (go.d < e.bloomR && !lightNear(st, ship.x, ship.y, 230) && !inLight(st, ship.x, ship.y)) { e.drain = (e.drain || 0) - dt; if (e.drain <= 0) { e.drain = 2.4; hurtShip(st, go.ux, go.uy, 0); } }
   }
 }
 
@@ -163,7 +175,7 @@ export function drawnToLight(st, e, go, lure) {
 }
 
 // what each shadow does with itself, by type. A new shadow needs a line here, one in ETYPES and one in PORTRAITS
-const MINDS = { wisp: wispMind, hunter: hunterMind, spitter: spitterMind, magpie: magpieMind, lurker: lurkerMind, barnacle: barnacleMind, husk: huskMind, carapace: carapaceMind, siphon: siphonMind, trumpet: trumpetMind, brood: broodMind, spore: sporeMind, skater: skaterMind };
+const MINDS = { wisp: wispMind, hunter: hunterMind, shade: shadeMind, spitter: spitterMind, magpie: magpieMind, lurker: lurkerMind, barnacle: barnacleMind, husk: huskMind, carapace: carapaceMind, siphon: siphonMind, trumpet: trumpetMind, cold: coldMind, brood: broodMind, spore: sporeMind, skater: skaterMind, flurry: flurryMind, sac: sacMind };
 
 export function mindOf(st, e) {
   if (e.type !== 'boss') return MINDS[e.type];

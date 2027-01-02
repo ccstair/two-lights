@@ -4,6 +4,7 @@ import { layoutOf } from '../content/journey.js';
 import { ETYPES } from '../content/shadows.js';
 import { DOOR_GROUPS, FIREFLY, LIGHT_MAX } from '../content/tuning.js';
 import { spawnEnemy } from './combat.js';
+import { frozenFireflies, seaPillars } from './pillars.js';
 import { parseLevel } from './sea.js';
 import { cueStory } from './story.js';
 
@@ -23,10 +24,11 @@ export function newState(sea, keepCrew, keep) {
     drops: [], chunks: [], slime: [], webs: [], torches: [], gemTaken: lv.gems.map(() => false),
     crew: startingCrew(lv, keepCrew),
     bullets: [], blobs: [], enemies: [], queue: [], freed: [],
-    ff: lv.fireflies.map((f, i) => ({ id: i, x: f.x, y: f.y, status: FIREFLY.LOOSE, ph: Math.random() * TAU, by: -1, heart: !!f.heart })).concat(lv.cages.map((c, i) => ({ id: 100 + i, x: c.x, y: c.y, status: FIREFLY.CAGED, ph: Math.random() * TAU, by: -1, cage: i }))),
+    ff: lv.fireflies.map((f, i) => ({ id: i, x: f.x, y: f.y, status: FIREFLY.LOOSE, ph: Math.random() * TAU, by: -1, heart: !!f.heart })).concat(lv.cages.map((c, i) => ({ id: 100 + i, x: c.x, y: c.y, status: FIREFLY.CAGED, ph: Math.random() * TAU, by: -1, cage: i }))).concat(frozenFireflies(lv)),
+    pillars: seaPillars(lv, lv.fireflies.length + lv.cages.length), marks: [], spring: 0,
     cages: lv.cages.map(() => ({ hp: 6, open: false })), moss: lv.moss.map(() => 0), spores: lv.spores.map(() => false),
     cps: lv.checkpoints.map(() => false), cp: { x: lv.start.x, y: lv.start.y },
-    waves: lv.waves.map(() => false), beacon: lv.beacons.map(() => 0), latch: {}, doorOpen: Object.fromEntries(DOOR_GROUPS.map(g => [g, false])),
+    waves: lv.waves.map(() => false), beacon: lv.beacons.map(() => 0), lighthouses: lv.beacons.map(() => ({ out: 0, breath: 0, since: 0 })), latch: {}, doorOpen: Object.fromEntries(DOOR_GROUPS.map(g => [g, false])),
     bossSpawned: false, bossDead: !lv.boss, arena: null, arenaClosed: false, nestOpen: false, dim: lv.dim, dark1: false, said: {}, cues: [], scene: [], sceneT: 0, calm: null,
     ambientT: 8, shake: 0, hurtT: 0, events: [],
     stats: { hurt: 0, dark: 0, swaps: 0, kills: 0, dashes: 0, time: 0 }, log: keep.log ? JSON.parse(JSON.stringify(keep.log)) : {},
@@ -42,6 +44,7 @@ export function newState(sea, keepCrew, keep) {
     (r.ff || []).forEach((b, i) => { if (b && st.ff[i]) { st.ff[i].status = FIREFLY.ABOARD; st.ff[i].x = st.ship.x; st.ff[i].y = st.ship.y; } });
     (r.waves || []).forEach((b, i) => { if (b) st.waves[i] = true; });
     (r.beacon || []).forEach((v, i) => { if (i < st.beacon.length) st.beacon[i] = v; });
+    st.ship.light = Math.min(LIGHT_MAX, st.ship.light + lv.beacons.filter((b, i) => b.lighthouse && st.beacon[i] >= 1).length);   // a lighthouse that is lit gave the lantern a light, and it still burns
     if (r.doorOpen) st.doorOpen = Object.assign(st.doorOpen, r.doorOpen);
     if (r.latch) st.latch = Object.assign({}, r.latch);
     (r.gemTaken || []).forEach((b, i) => { if (b) st.gemTaken[i] = true; });
