@@ -9,6 +9,7 @@ import { CELL, FIREFLY, FREED_R, LIGHT_MAX, PALL, STATION } from '../../ship/con
 import { cloaked, damageEnemy, inLight, spawnEnemy } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { los, parseLevel, solidAt } from '../../ship/rules/sea.js';
+import { readSave, saveData } from '../../ship/app/save-data.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
 import { newState } from '../../ship/rules/state.js';
 import { step } from '../../ship/rules/step.js';
@@ -212,4 +213,15 @@ test('a copilot at a light lights a dark lighthouse beside the ship before it sh
   const wisps = [0, 1, 2].map(k => spawnEnemy(st, 'wisp', at.x + 200, at.y - 90 - k * 30)); wisps.forEach(w => { w.hp = 1e6; });
   for (let i = 0; i < 60 * 6 && st.beacon[harbour.k] < 1; i++) { step(st, [still, { ...copilot.update(st, DT), h: 1, d: 0 }], DT); Object.assign(st.ship, at, { vx: 0, vy: 0 }); wisps.forEach((w, k) => Object.assign(w, { x: at.x + 200, y: at.y - 90 - k * 30 })); st.events.length = 0; }
   assert.ok(st.beacon[harbour.k] >= 1, 'it shot at the wisps and never lit it');
+});
+
+test('a crew that picks the Night Sea back up finds the lighthouses it lit still burning, and has the lights they gave it', () => {
+  const st = dark(); const lit = houses.slice(0, 2); lit.forEach(h => light(st, h));
+  const sv = readSave(JSON.stringify(saveData(st, null, 0))), again = newState(sv.sea, null, { gems: sv.gems, hold: sv.hold, resume: sv, log: sv.log });
+  for (const h of houses) assert.equal(again.beacon[h.k] >= 1, lit.includes(h));
+  assert.equal(again.ship.light, newState('night-sea').ship.light + 2, 'the lights those lighthouses gave are gone');
+  assert.ok(inLight(again, lit[0].x + 100, lit[0].y));
+  // and never more than the lantern holds
+  houses.forEach(h => light(st, h)); const all = readSave(JSON.stringify(saveData(st, null, 0)));
+  assert.equal(newState(all.sea, null, { gems: all.gems, hold: all.hold, resume: all, log: all.log }).ship.light, LIGHT_MAX);
 });

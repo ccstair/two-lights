@@ -42,6 +42,7 @@ export function newState(sea, keepCrew, keep) {
     (r.ff || []).forEach((b, i) => { if (b && st.ff[i]) { st.ff[i].status = FIREFLY.ABOARD; st.ff[i].x = st.ship.x; st.ff[i].y = st.ship.y; } });
     (r.waves || []).forEach((b, i) => { if (b) st.waves[i] = true; });
     (r.beacon || []).forEach((v, i) => { if (i < st.beacon.length) st.beacon[i] = v; });
+    st.ship.light = Math.min(LIGHT_MAX, st.ship.light + lv.beacons.filter((b, i) => b.lighthouse && st.beacon[i] >= 1).length);   // a lighthouse that is lit gave the lantern a light, and it still burns
     if (r.doorOpen) st.doorOpen = Object.assign(st.doorOpen, r.doorOpen);
     if (r.latch) st.latch = Object.assign({}, r.latch);
     (r.gemTaken || []).forEach((b, i) => { if (b) st.gemTaken[i] = true; });
