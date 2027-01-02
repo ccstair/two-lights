@@ -15,7 +15,7 @@ import { say } from './story.js';
 
 const HITS = 36, COOLS = { after: 2, by: .03 };     // so many shots warm her through; out of the light for so long she starts to cool, by so much a second
 const BASKS = 5, BASKS_AT = 140, STILL_WARM = .3;    // how long she basks, and how near the lantern she comes to do it; and how warm she still is when she shuts her wings with every sac she had
-const CIRCLE = { out: 210, sway: 70, ahead: .45, speed: [165, 135, 115, 95], comes: 520 };   // how far from the lantern, and in and out of that; how fast, by sacs left; farther off than `comes` she comes straight back
+const CIRCLE = { out: 210, sway: 70, drawn: 60, ahead: .45, speed: [165, 135, 115, 95], comes: 520 };   // how far from the lantern, in and out of that, and how much nearer warm through; how fast, by sacs left; farther off than `comes` she comes straight back
 const SWELL = 1.1, EVERY = [0, 3, 3.8, 4.6];       // how long a sac swells before it does its thing; and from one sac's thing to the next one's, by sacs left
 const BROOD = { spit: 170, fan: .45, wisps: [0, 3, 2, 2], swarm: [0, 4, 3, 3], hunters: [0, 2, 1, 1], pack: [0, 2, 1, 1] };   // how fast she spits; how many hatch at once, and how many may be about, by sacs left
 const REAR = 1.2, SET = .35;                         // how long she rears before a swoop; and for how long at the end of that her mind is made up
@@ -79,7 +79,7 @@ function circles(st, e, go, sacs, near) {
   const { dt, ship } = near, left = sacs.length;
   if (go.d > CIRCLE.comes) { const s = seek(st, e, ship.x, ship.y); go.tx = s.x; go.ty = s.y; go.speed = 200; }
   else {
-    const out = CIRCLE.out + CIRCLE.sway * Math.sin(e.wob * .45), a = Math.atan2(e.y - ship.y, e.x - ship.x) + e.dir * CIRCLE.ahead;
+    const out = CIRCLE.out - CIRCLE.drawn * e.mawOpen + CIRCLE.sway * (1 - .5 * e.mawOpen) * Math.sin(e.wob * .45), a = Math.atan2(e.y - ship.y, e.x - ship.x) + e.dir * CIRCLE.ahead;
     const px = ship.x + Math.cos(a) * out, py = ship.y + Math.sin(a) * out, s = seek(st, e, px, py);
     e.turnT = Math.max(0, (e.turnT || 0) - dt);
     if (!e.turnT && (solidAt(st, px, py) || solidAt(st, e.x + s.x * (e.r + 44), e.y + s.y * (e.r + 44)))) { e.dir = -e.dir; e.turnT = 2.5; }

@@ -6,7 +6,7 @@ export const LINES = {
   w1d: ['wren', "It's a very small ship, Keeper."], w1e: ['keeper', "Every light starts small. Fly."],
   f1: ['pip', "There's one! Hold still… got her. Robin, keep us steady. She's shaking."],
   all1: ['keeper', "That's every firefly in the Shallows. Go to the nest. Something is waiting there."],
-  boss_queen: ['pip', "The Hollow Mother! The Dark hollowed her out and hung its brood on her. She's going round us. Like we're a lamp."],
+  boss_queen: ['pip', "The Hollow Mother! The Dark hollowed her out and hung its brood on her, in bags of goo. She's going round us. Like we're a lamp."],
   queen_sac: ['keeper', "That one was the Dark's, not hers. There's a moth under all that, loves."],
   queen_hollow: ['pip', "That's the last of it off her! There's only the hollow left, where the Dark sits."],
   dead_queen: ['keeper', "She isn't dead, loves. She's waking up. You lit her."], dead_queen2: ['pip', "The nest is open! Fly home!"],

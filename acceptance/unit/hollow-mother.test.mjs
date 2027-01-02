@@ -110,6 +110,21 @@ test('whole, she never swoops. With a sac gone she rears for more than a second,
   const to = Math.atan2(st.ship.y - m.y, st.ship.x - m.x); assert.ok(Math.abs(adiff(Math.atan2(m.dvy, m.dvx), to)) < .2, 'the swoop is not at the ship');
 });
 
+test('she has no bite but her swoop: a ship that flies into her, wings shut or open, is only pushed off her', () => {
+  const { st, m } = ground(); st.ship.inv = 0;
+  const into = () => { quiet(st); Object.assign(st.ship, { x: m.x, y: m.y + m.r + 20, vx: 0, vy: 0, shieldA: Math.PI / 2 }); st.ship.light = LIGHT_MAX;   // the shield is turned away from her
+    step(st, [still], DT); st.scene.length = 0; return st.events.splice(0).some(e => e.e === 'hurt'); };
+  assert.equal(into(), false, 'her shut wings hurt the ship'); assert.ok(Math.hypot(m.x - st.ship.x, m.y - st.ship.y) >= m.r + 30, 'the two were left one inside the other');
+  Object.assign(st.ship, { x: st.arena.x, y: st.arena.y + 300 }); bask(st, m); assert.equal(into(), false, 'her open wings hurt the ship');
+});
+
+test('the warmer she is the closer she comes to the lantern, like a moth to a lamp', () => {
+  const far = st => { let sum = 0, n = 0; const m = st.enemies.find(e => e.type === 'boss'); run(st, 16, { each: () => { quiet(st); sum += Math.hypot(m.x - st.ship.x, m.y - st.ship.y); n++; } }); return sum / n; };
+  const cold = ground(), warm = ground(); let k = 0;
+  const away = far(cold.st), near = (() => { const { st, m } = warm; let sum = 0, n = 0; run(st, 16, { each: () => { quiet(st); if (k++ % 30 === 0 && m.mawOpen < .8) damageEnemy(st, m, 3, m.x, m.y); if (m.mawOpen > .5) { sum += Math.hypot(m.x - st.ship.x, m.y - st.ship.y); n++; } } }); return sum / n; })();
+  assert.ok(near < away - 25, `cold she keeps ${Math.round(away)} off, warm ${Math.round(near)}`);
+});
+
 test('her swoop, when it lands, costs the lantern one light and no more, and does not open her wings', () => {
   const { st, m } = ground(); burst(st, m, 'spit'); st.ship.inv = 0;
   let lost = 0; const at = { x: st.ship.x, y: st.ship.y };
