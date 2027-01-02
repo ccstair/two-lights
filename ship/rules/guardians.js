@@ -2,6 +2,7 @@
 import { TAU, clamp, dist, rnd } from '../../engine/math.js';
 import { kindOf } from '../content/shadows.js';
 import { bossSpot, hurtShip, seek, spawnEnemy, spawnRing } from './combat.js';
+import { hollowMotherMind } from './hollow-mother.js';
 import { los, solidAt } from './sea.js';
 import { nightDarkMind } from './night-dark.js';
 import { motherMind } from './siren-mother.js';
@@ -39,35 +40,6 @@ export function guardianBlink(st, e, go, { dt, openSide }) {
     e.sink = Math.max(0, (e.sink || 0) - dt * 2.6);
   }
   if (e.modeT <= 0) { e.mode = ''; e.sink = 0; e.cool = Math.max(e.cool, .9); }
-}
-
-function queenMind(st, e, go, { dt, ship, openSide }) {
-  // the Hollow Mother: hangs back on the open side, lays goo that bursts into wisps, calls her brood. She will not sit in a beam: stung
-  // enough she darts aside. Wounded, every third spit is a swoop straight through the ship instead (block it and she reels, wide open)
-  const D = kindOf(e), wounded = e.hp < D.hp * D.wounded;
-  if (e.mode === 'stun') { go.tx = go.ty = 0; e.tele = 0; e.modeT -= dt; if (e.modeT <= 0) { e.mode = ''; e.cool = 1.6; } }
-  else if (e.mode === 'windup') { go.tx = go.ty = 0; e.tele = 1; e.modeT -= dt; if (e.modeT <= 0) { e.mode = 'charge'; e.modeT = .8; e.dvx = go.ux; e.dvy = go.uy; e.tele = 0; st.events.push({ e: 'lunge', x: e.x, y: e.y }); } }
-  else if (e.mode === 'charge') { go.tx = e.dvx; go.ty = e.dvy; go.speed = 430; go.lock = true; e.modeT -= dt; if (e.modeT <= 0) { e.mode = ''; e.cool = 1.4; } }
-  else if (e.mode === 'dart') { go.tx = e.dvx; go.ty = e.dvy; go.speed = 360; go.lock = true; e.modeT -= dt; if (e.modeT <= 0) e.mode = ''; }
-  else {
-  const want = openSide + Math.sin(e.wob * .6) * 1.1, px = ship.x + Math.cos(want) * 300, py = ship.y + Math.sin(want) * 300;
-  const s = seek(st, e, px, py), pd = dist(e.x, e.y, px, py); go.tx = s.x * Math.min(1, pd / 80); go.ty = s.y * Math.min(1, pd / 80); go.speed = wounded ? 95 : 70;
-  e.dartC = Math.max(0, (e.dartC || 0) - dt); e.hpT = (e.hpT || 0) + dt; if (e.hpMark === undefined || e.hpT > 1.2) { e.hpT = 0; e.hpMark = e.hp; }
-  if (e.hpMark - e.hp > 5 && e.dartC <= 0) { const sg = Math.random() < .5 ? 1 : -1; e.mode = 'dart'; e.modeT = .42; e.dvx = -go.uy * sg; e.dvy = go.ux * sg; e.dartC = 3.2; e.hpMark = e.hp; st.events.push({ e: 'dive', x: e.x, y: e.y }); }
-  e.cool -= dt; e.tele = go.d < 700 && e.cool > 0 && e.cool < .6 ? 1 - e.cool / .6 : 0;
-  if (e.cool <= 0 && go.d < 700 && !e.mode) {
-    e.n = (e.n || 0) + 1;
-    if (wounded && e.n % 3 === 0 && go.d < 520) { e.mode = 'windup'; e.modeT = .9; e.cool = 1; st.events.push({ e: 'rear', x: e.x, y: e.y }); }
-    else {
-    e.cool = wounded ? 1.7 : 2.4; e.mouth = .5;
-    const n = wounded ? 2 : 1; for (let k = 0; k < n; k++) { const a = Math.atan2(go.uy, go.ux) + (k - (n - 1) / 2) * .5; st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, life: 4, goo: true }); }
-    st.events.push({ e: 'spit', x: e.x, y: e.y });
-    const brood = st.enemies.filter(z => z.type === 'wisp' || z.type === 'hunter').length;
-    if (brood < (wounded ? 7 : 5)) { const kind = wounded && Math.random() < .5 ? 'hunter' : 'wisp'; const a = Math.random() * TAU; spawnEnemy(st, kind, e.x + Math.cos(a) * (e.r + 30), e.y + Math.sin(a) * (e.r + 30)); }
-    }
-  }
-  }
-  if (wounded) say(st, D.lines.wounded);
 }
 
 function kingMind(st, e, go, { dt, ship }) {
@@ -164,7 +136,7 @@ function darkMind(st, e, go, { dt, ship, openSide }) {
   }
 }
 
-export const GUARDIAN_MINDS = { queen: queenMind, winter: winterMind, king: kingMind, mother: motherMind, dark: nightDarkMind, dark2: darkMind };
+export const GUARDIAN_MINDS = { queen: hollowMotherMind, winter: winterMind, king: kingMind, mother: motherMind, dark: nightDarkMind, dark2: darkMind };
 
 export function guardianFindsAWay(st, e, go, { dt, ship }) {
   /* a guardian that cannot get at the ship does something about it. Out of sight for a few seconds, pushing at the bark and getting nowhere,

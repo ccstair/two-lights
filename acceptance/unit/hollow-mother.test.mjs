@@ -1,0 +1,234 @@
+/* The Hollow Mother in the lagoon of the Shallows: a moth with three sacs of the Dark hung on her. She circles the lantern with her wings shut, and
+   a shot on her then only warms her. Warm through, she opens her wings and basks, and the sacs are bare. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { adiff } from '../../engine/math.js';
+import { BOSS_DEF, ETYPES } from '../../ship/content/shadows.js';
+import shallows from '../../ship/content/seas/shallows/sea.js';
+import { FIREFLY, LIGHT_MAX, STATION } from '../../ship/content/tuning.js';
+import { damageEnemy, riseBoss, spawnEnemy, wingsOpen } from '../../ship/rules/combat.js';
+import { copilot } from '../../ship/rules/copilot.js';
+import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
+import { newState } from '../../ship/rules/state.js';
+import { step } from '../../ship/rules/step.js';
+import { DT, dice, still } from './sea.mjs';
+
+const D = BOSS_DEF.queen, JOBS = ['spit', 'wisps', 'hunters'];
+const sacs = st => st.enemies.filter(e => e.type === 'sac'), sac = (st, job) => sacs(st).find(e => e.job === job);
+const count = (st, type) => st.enemies.filter(e => e.type === type).length, names = events => events.map(e => e.e);
+const strength = left => D.hp * (D.floor + (1 - D.floor) * left / JOBS.length);   // what she has while so many sacs are left
+// the sea runs on with nobody at a station. `each` is called after every step; the ship is held where it is unless `drift`. Gives every event heard
+function run(st, seconds, { each, drift } = {}) {
+  const heard = [], at = { x: st.ship.x, y: st.ship.y };
+  for (let i = 0; i < seconds * 60; i++) {
+    step(st, [still], DT); if (!drift) { Object.assign(st.ship, at, { vx: 0, vy: 0 }); st.ship.light = LIGHT_MAX; } st.scene.length = 0;   // nobody stops to talk, and a held ship is not put out
+    const on = !each || each(st.events, i / 60) !== false; heard.push(...st.events); st.events.length = 0; if (!on) break;
+  }
+  st.events.length = 0; return heard;
+}
+// the Shallows with every firefly aboard and nothing in the water but the Hollow Mother: the ship in the lagoon, inside the ring or still outside it
+function ground({ closed = true } = {}) {
+  const st = newState('shallows'); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0;
+  st.waves.fill(true); st.ambientT = 1e6; st.introT = 0; st.ship.inv = 1e6; st.crew[0].station = STATION.HELM; st.bossSpawned = true;
+  st.ff.forEach(f => { f.status = FIREFLY.ABOARD; });
+  const m = riseBoss(st); Object.assign(st.ship, { x: st.arena.x, y: st.arena.y + (closed ? 300 : 900), vx: 0, vy: 0 });
+  if (closed) { run(st, .1); assert.equal(st.arenaClosed, true); run(st, 1.3); }
+  return { st, m };
+}
+// a light is held on her for so long while her wings are shut: a shot lands every sixth of a second
+function shine(st, m, seconds, until = () => false) { let n = 0; return run(st, seconds, { each: () => { if (n++ % 10 === 0 && m.hp > 0 && m.mode !== 'stun' && m.mode !== 'bask') damageEnemy(st, m, 1, m.x, m.y); return !until(); } }); }
+const bask = (st, m) => { const heard = shine(st, m, 20, () => m.mode === 'bask'); assert.equal(m.mode, 'bask', 'she did not bask'); return heard; };
+// a sac is shot off while she basks, and she has roared about it
+function burst(st, m, job) { if (m.mode !== 'bask') bask(st, m); const s = sac(st, job); damageEnemy(st, m, ETYPES.sac.hp + 1, s.x, s.y); const heard = run(st, .1); run(st, 1.3); return heard; }
+const quiet = st => { st.enemies = st.enemies.filter(e => e.type === 'boss' || e.type === 'sac'); st.blobs.length = 0; };
+
+test('she rises under the nest with three sacs hung on her, and nothing hurts her or them until the ring closes', () => {
+  const { st, m } = ground({ closed: false });
+  assert.deepEqual(sacs(st).map(e => e.job), JOBS); assert.ok(sacs(st).every(s => Math.hypot(s.x - m.x, s.y - m.y) < m.r + s.r), 'a sac is not on her');
+  [m, ...sacs(st)].forEach(e => damageEnemy(st, e, 5)); run(st, 2);
+  assert.equal(m.hp, D.hp); assert.ok(sacs(st).every(s => s.hp === ETYPES.sac.hp)); assert.ok(!m.mawOpen, 'she was warmed in her sleep');
+});
+
+test('a shot on her or on a sac while her wings are shut does not hurt: it warms her', () => {
+  const { st, m } = ground();
+  damageEnemy(st, m, 1, m.x, m.y); damageEnemy(st, sac(st, 'spit'), 1); const heard = run(st, .05);
+  assert.equal(m.hp, D.hp); assert.ok(sacs(st).every(s => s.hp === ETYPES.sac.hp));
+  assert.ok(m.mawOpen > 0 && m.mawOpen < .3, `warmth ${m.mawOpen}`); assert.ok(names(heard).includes('warm'));
+});
+
+test('light held on her warms her through, and then she opens her wings and basks with her sacs bare', () => {
+  const { st, m } = ground(), heard = bask(st, m);
+  assert.ok(names(heard).includes('bask')); assert.ok(sacs(st).every(s => s.mode === 'bare'));
+  assert.ok(heard.filter(e => e.e === 'warm').length >= 12, 'she basked after fewer than a dozen shots');
+});
+
+test('she never opens on a timer alone: left unlit for a minute she stays shut, and what warmth she had goes', () => {
+  const { st, m } = ground(); shine(st, m, 1.5); const was = m.mawOpen; assert.ok(was > .2 && was < 1);
+  const heard = run(st, 60, { each: () => { quiet(st); } });
+  assert.ok(!names(heard).includes('bask') && !names(heard).includes('expose')); assert.ok(m.mawOpen < was / 2, `she was ${was} warm and is ${m.mawOpen}`);
+  assert.equal(m.hp, D.hp);
+});
+
+test('while she basks a shot lands on the sac it is nearest, and a sac shot off takes its share of her strength with it', () => {
+  const { st, m } = ground(); bask(st, m);
+  const s = sac(st, 'wisps'); damageEnemy(st, m, 3, s.x, s.y);
+  assert.equal(s.hp, ETYPES.sac.hp - 3); assert.equal(sac(st, 'spit').hp, ETYPES.sac.hp); assert.equal(m.hp, D.hp);
+  const heard = burst(st, m, 'wisps');
+  assert.deepEqual(sacs(st).map(e => e.job), ['spit', 'hunters']); assert.equal(m.hp, strength(2));
+  assert.deepEqual(heard.filter(e => e.e === 'phase').map(e => e.p), [2]);
+  assert.notEqual(m.mode, 'bask', 'she went on basking'); assert.ok(m.mawOpen < .1, 'she kept her warmth');
+});
+
+test('she basks for long enough to shoot a sac off, and a sac keeps its wounds if she shuts her wings first', () => {
+  const { st, m } = ground(); bask(st, m); const s = sac(st, 'spit');
+  damageEnemy(st, m, 4, s.x, s.y);
+  let basked = 0; run(st, 12, { each: () => { if (m.mode === 'bask') basked += DT; else return false; } });
+  assert.ok(basked > 4, `she basked for ${basked.toFixed(1)} s`); assert.equal(s.hp, ETYPES.sac.hp - 4); assert.equal(sacs(st).length, 3);
+});
+
+for (const job of JOBS) test(`the ${job} sac does one thing, and with it shot off she cannot do that thing any more`, () => {
+  const made = (st, seconds) => { const seen = { spit: 0, wisps: 0, hunters: 0 }; run(st, seconds, { each: () => { seen.spit += st.blobs.length; seen.wisps += count(st, 'wisp'); seen.hunters += count(st, 'hunter'); quiet(st); } }); return seen; };
+  const { st, m } = ground(), whole = made(st, 16);
+  for (const j of JOBS) assert.ok(whole[j] > 0, `with all three sacs there was no ${j}`);
+  burst(st, m, job); quiet(st);
+  const after = made(st, 24);
+  assert.equal(after[job], 0); for (const j of JOBS) if (j !== job) assert.ok(after[j] > 0, `the ${j} sac stopped too`);
+});
+
+test('a sac swells for a second before it does its thing, and the swelling is on that sac', () => {
+  const { st } = ground(); let swelled = null, took = null;
+  run(st, 16, { each: (events, t) => { const sw = events.find(e => e.e === 'sacswells' && e.job === 'spit'); if (sw && swelled === null) { swelled = t; assert.ok(sac(st, 'spit').tele > 0 && !sac(st, 'wisps').tele); } if (swelled !== null && st.blobs.length) { took = t - swelled; return false; } } });
+  assert.ok(took >= 1 && took <= 1.5, `a spit came ${took} s after its sac began to swell`);
+});
+
+test('whole, she never swoops. With a sac gone she rears for more than a second, and then swoops straight at where the ship was', () => {
+  const { st, m } = ground();
+  assert.ok(!names(run(st, 30, { each: () => { quiet(st); } })).includes('rear'), 'she reared with all three sacs');
+  burst(st, m, 'hunters'); let reared = null, took = null;
+  run(st, 20, { each: (events, t) => { quiet(st); if (reared === null && names(events).includes('rear')) { reared = t; assert.equal(m.mode, 'windup'); } if (names(events).includes('lunge')) { took = t - reared; return false; } } });
+  assert.ok(took >= 1.1 && took <= 1.5, `she swooped ${took} s after she reared`); assert.equal(m.mode, 'charge');
+  const to = Math.atan2(st.ship.y - m.y, st.ship.x - m.x); assert.ok(Math.abs(adiff(Math.atan2(m.dvy, m.dvx), to)) < .2, 'the swoop is not at the ship');
+});
+
+test('she has no bite but her swoop: a ship that flies into her, wings shut or open, is only pushed off her', () => {
+  const { st, m } = ground(); st.ship.inv = 0;
+  const into = () => { quiet(st); Object.assign(st.ship, { x: m.x, y: m.y + m.r + 20, vx: 0, vy: 0, shieldA: Math.PI / 2 }); st.ship.light = LIGHT_MAX;   // the shield is turned away from her
+    step(st, [still], DT); st.scene.length = 0; return st.events.splice(0).some(e => e.e === 'hurt'); };
+  assert.equal(into(), false, 'her shut wings hurt the ship'); assert.ok(Math.hypot(m.x - st.ship.x, m.y - st.ship.y) >= m.r + 30, 'the two were left one inside the other');
+  Object.assign(st.ship, { x: st.arena.x, y: st.arena.y + 300 }); bask(st, m); assert.equal(into(), false, 'her open wings hurt the ship');
+});
+
+test('the warmer she is the closer she comes to the lantern, like a moth to a lamp', () => {
+  const far = st => { let sum = 0, n = 0; const m = st.enemies.find(e => e.type === 'boss'); run(st, 16, { each: () => { quiet(st); sum += Math.hypot(m.x - st.ship.x, m.y - st.ship.y); n++; } }); return sum / n; };
+  const cold = ground(), warm = ground(); let k = 0;
+  const away = far(cold.st), near = (() => { const { st, m } = warm; let sum = 0, n = 0; run(st, 16, { each: () => { quiet(st); if (k++ % 30 === 0 && m.mawOpen < .8) damageEnemy(st, m, 3, m.x, m.y); if (m.mawOpen > .5) { sum += Math.hypot(m.x - st.ship.x, m.y - st.ship.y); n++; } } }); return sum / n; })();
+  assert.ok(near < away - 25, `cold she keeps ${Math.round(away)} off, warm ${Math.round(near)}`);
+});
+
+test('her swoop, when it lands, costs the lantern one light and no more, and does not open her wings', () => {
+  const { st, m } = ground(); burst(st, m, 'spit'); st.ship.inv = 0;
+  let lost = 0; const at = { x: st.ship.x, y: st.ship.y };
+  for (let i = 0; i < 60 * 20 && !lost; i++) {
+    quiet(st); st.ship.light = LIGHT_MAX; step(st, [still], DT); Object.assign(st.ship, at, { vx: 0, vy: 0 }); st.scene.length = 0;
+    if (st.events.some(e => e.e === 'hurt')) lost = LIGHT_MAX - st.ship.light; st.events.length = 0;
+  }
+  assert.equal(lost, 1); assert.equal(wingsOpen(m), false, 'a ship that lets her hit it is given an opening for it');
+  run(st, 1.5); assert.equal(m.mode, '', 'she did not go back to circling'); assert.equal(m.hp, strength(2));
+});
+
+test('a swoop met on the shield leaves her reeling with her wings open', () => {
+  const { st, m } = ground(); burst(st, m, 'spit');
+  const heard = run(st, 30, { each: events => { quiet(st); st.ship.shieldA = Math.atan2(m.y - st.ship.y, m.x - st.ship.x); if (names(events).includes('expose')) return false; } });
+  assert.ok(names(heard).includes('expose'), 'no swoop ended on the shield'); run(st, .1);
+  assert.equal(m.mode, 'stun'); assert.ok(m.exposed > 0); assert.ok(sacs(st).every(s => s.mode === 'bare'));
+  const s = sac(st, 'wisps'); damageEnemy(st, m, 2, s.x, s.y); assert.equal(s.hp, ETYPES.sac.hp - 2);
+});
+
+test('a swoop that meets nothing leaves her spent for a second, her wings open, and then she shuts them and circles again', () => {
+  const { st, m } = ground(); burst(st, m, 'spit'); let spent = 0;
+  run(st, 30, { each: events => { quiet(st); if (names(events).includes('lunge')) return false; } }); assert.equal(m.mode, 'charge');
+  Object.assign(st.ship, { x: st.ship.x + m.dvy * 260, y: st.ship.y - m.dvx * 260 });   // the ship has stepped aside
+  run(st, 4, { each: () => { quiet(st); if (m.mode === 'stun') { spent += DT; assert.ok(sacs(st).every(s => s.mode === 'bare' || spent < .05)); } else if (spent) return false; } });
+  assert.ok(spent > .9 && spent < 1.5, `she was spent for ${spent.toFixed(2)} s`); assert.ok(!m.exposed); assert.equal(m.mode, '');
+});
+
+test('down to her last sac, a swoop that meets nothing is not the end of it: she rears again where she stopped and swoops back, and only then is she spent', () => {
+  const { st, m } = ground(); burst(st, m, 'spit'); burst(st, m, 'wisps'); const told = [];
+  run(st, 30, { each: events => { quiet(st); if (names(events).includes('lunge')) return false; } }); assert.equal(m.mode, 'charge');
+  const at = { x: st.ship.x, y: st.ship.y, vx: 0, vy: 0 }, aside = () => { at.x += m.dvy * 260; at.y -= m.dvx * 260; };   // the ship steps aside of each swoop, and waits there
+  aside(); let was = m.mode, reared = 0;
+  run(st, 8, { drift: true, each: () => { quiet(st); st.ship.light = LIGHT_MAX; if (m.mode !== was) { told.push(m.mode); if (m.mode === 'charge') aside(); was = m.mode; } Object.assign(st.ship, at); if (m.mode === 'windup') reared += DT; return m.mode !== 'stun'; } });
+  assert.deepEqual(told, ['windup', 'charge', 'stun'], 'what she did after the first swoop'); assert.ok(reared > 1 && reared < 1.5, `she reared for ${reared.toFixed(2)} s before coming back`);
+  run(st, 1.5); assert.equal(m.mode, '', 'she did not shut her wings and circle again');
+});
+
+test('she circles the lantern like a moth: in half a minute she has been in front of the ship and behind it', () => {
+  const { st, m } = ground(); let front = 0, back = 0;
+  run(st, 30, { each: () => { quiet(st); if (Math.abs(adiff(Math.atan2(m.y - st.ship.y, m.x - st.ship.x), st.ship.a)) < Math.PI / 2) front++; else back++; } });
+  assert.ok(front > 300 && back > 300, `in front for ${front} steps and behind for ${back}`);
+});
+
+test('with no sac left only the hollow in her can be hurt, and only while her wings are open', () => {
+  const { st, m } = ground(); for (const job of JOBS) burst(st, m, job);
+  assert.equal(sacs(st).length, 0); assert.equal(m.hp, strength(0));
+  damageEnemy(st, m, 3, m.x, m.y); assert.equal(m.hp, strength(0), 'she was hurt with her wings shut');
+  m.burn = 3; run(st, 2); assert.equal(m.hp, strength(0), 'what was burning her went on eating at her under her wings');
+  bask(st, m); damageEnemy(st, m, 3, m.x, m.y); assert.equal(m.hp, strength(0) - 3);
+});
+
+test('the fight gets harder as it goes: with fewer sacs she circles faster, and with none she swoops again and again', () => {
+  const rears = (st, seconds) => names(run(st, seconds, { each: () => { quiet(st); } })).filter(e => e === 'rear').length;
+  const { st, m } = ground(); burst(st, m, 'spit'); const two = rears(st, 30);
+  burst(st, m, 'wisps'); burst(st, m, 'hunters'); const none = rears(st, 30);
+  assert.ok(two >= 1 && none >= 4 && none >= two + 2, `${two} swoops in half a minute with two sacs, ${none} with none`);
+});
+
+test('when the last of the Dark is burnt out of her she wakes: every shadow about bursts, the lantern is full, and the nest opens', () => {
+  const { st, m } = ground(); for (const job of JOBS) burst(st, m, job);
+  spawnEnemy(st, 'wisp', m.x + 200, m.y); spawnEnemy(st, 'hunter', m.x - 200, m.y); st.blobs.push({ id: st.nextId++, x: m.x, y: m.y - 300, vx: 0, vy: 0, life: 9 });
+  bask(st, m); damageEnemy(st, m, D.hp, m.x, m.y); st.ship.inv = 0; st.ship.light = 2; const heard = run(st, .2, { drift: true });
+  assert.ok(names(heard).includes('bossdead')); assert.equal(st.bossDead, true); assert.equal(st.arenaClosed, false);
+  assert.equal(st.enemies.length, 0); assert.equal(st.blobs.length, 0); assert.equal(st.ship.light, LIGHT_MAX);
+  assert.ok(st.woken && Math.hypot(st.woken.x - m.x, st.woken.y - m.y) < 1, 'no moth is left where she fell'); assert.equal(st.nestOpen, true);
+});
+
+test('a ship that goes dark in her ring finds her whole again, asleep under the nest, and the ring open', () => {
+  const { st, m } = ground(); burst(st, m, 'spit'); st.ship.inv = 0; st.ship.light = 0; run(st, .1, { drift: true });
+  const again = st.enemies.find(e => e.type === 'boss');
+  assert.equal(st.arenaClosed, false); assert.equal(again.lurk, true); assert.equal(again.hp, D.hp); assert.deepEqual(sacs(st).map(e => e.job), JOBS); assert.ok(!again.mawOpen);
+});
+
+test('a second phone sees what the first sees: her warmth, her sacs bare, and the moth that wakes', () => {
+  const { st, m } = ground(); shine(st, m, 1.5);
+  const seen = () => { const s = JSON.parse(JSON.stringify(snapshot(st, null, 0))), remote = { lv: st.lv, snaps: [{ s, at: 0, t: 0 }] }; return [guestView(remote, 0), hostView(st)]; };
+  let [guest, host] = seen(); const g = guest.enemies.find(e => e.type === 'boss'), h = host.enemies.find(e => e.type === 'boss');
+  assert.ok(g.mawOpen > 0 && Math.abs(g.mawOpen - h.mawOpen) < .06); assert.deepEqual(guest.enemies.filter(e => e.type === 'sac').map(e => e.job), JOBS);
+  bask(st, m); [guest, host] = seen();
+  assert.ok(guest.enemies.filter(e => e.type === 'sac').every(e => e.mode === 'bare')); assert.equal(guest.enemies.find(e => e.type === 'boss').mode, 'bask');
+  m.hp = 0; run(st, .1); [guest, host] = seen();
+  assert.ok(guest.woken && host.woken); assert.deepEqual([guest.woken.x, guest.woken.y, guest.woken.at], [host.woken.x, host.woken.y, host.woken.at].map(v => Math.round(v * 10) / 10));
+});
+
+test('a copilot at a light keeps it on her while her wings are shut, and on her when they open', () => {
+  const { st, m } = ground(); st.crew[1] = { station: STATION.FRONT_LIGHT, travel: 0 }; copilot.reset(); copilot.think = 1e6;
+  st.ship.a = Math.atan2(m.y - st.ship.y, m.x - st.ship.x);
+  const aims = () => { let push; for (let i = 0; i < 30; i++) push = copilot.update(st, DT); return Math.abs(adiff(Math.atan2(push.y, push.x), Math.atan2(m.y - st.ship.y, m.x - st.ship.x))); };
+  assert.ok(aims() < .4, 'it does not aim at her shut'); m.mode = 'bask'; assert.ok(aims() < .4, 'it does not aim at her open');
+});
+
+test('a player who only flies back into the ring, and a copilot at whatever it picks, wake her in a few minutes', () => {
+  const was = Math.random; Math.random = dice(7);
+  try {
+    const { st } = ground(); st.ship.inv = 0; st.crew[1] = { station: STATION.FRONT_LIGHT, travel: 0 }; copilot.reset(); copilot.aim = 0;   // where it was last aiming is not reset, and the fight turns on it
+    // thrown out of the ring by the dark, the helm flies back to the middle of it; in the ring it does nothing at all
+    const helm = () => { if (st.arenaClosed) return still; const x = st.arena.x - st.ship.x, y = st.arena.y + 300 - st.ship.y, d = Math.hypot(x, y) || 1; return { x: x / d, y: y / d, h: 0, d: 0 }; };
+    let t = 0; for (; t < 300 && !st.bossDead; t += DT) { step(st, [helm(), copilot.update(st, DT)], DT); st.scene.length = 0; st.events.length = 0; }
+    assert.equal(st.bossDead, true, `she was not woken in ${Math.round(t)} s`); assert.ok(st.stats.dark <= 3, `${st.stats.dark} trips to the dark`);
+  } finally { Math.random = was; }
+});
+
+test('nobody on the radio tells the crew how to fight her', () => {
+  const said = Object.values(shallows.lines).map(l => l[1]).join(' ');
+  assert.doesNotMatch(said, /\b(shoot|shield|block|aim|hit|dodge|back light|front light|weak)\b/i);
+  assert.doesNotMatch(Object.values(D.ph).join(' '), /\b(shoot|shield|block|aim|hit|dodge|burn)\b/i);
+});

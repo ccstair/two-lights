@@ -74,4 +74,10 @@ export const audio = {
   thief() { [740, 988].forEach((f, i) => this.tone(f, .12, 'square', .02, i * .07)); },   // it lets a thief out of its cloak
   fed() { this.tone(160, .5, 'sine', .06, 0, 70); this.tone(1046.5, .3, 'sine', .03, 0, 260); },   // a firefly is brought home to it: a high light going down into something low
   cower() { this.tone(150, 1, 'sawtooth', .04, 0, 55); },                              // a light has done all it can: it draws its cloak about it
+  sac(job) { const f = { spit: 233.08, wisps: 349.23, hunters: 174.61 }[job] || 233.08; this.tone(f * .5, 1, 'triangle', .04, 0, f); },   // each of the Hollow Mother's sacs swells on a note of its own
+  lastWarm: 0,
+  warm() { const n = performance.now(); if (n - this.lastWarm < 110) return; this.lastWarm = n; this.tone(1318.5, .07, 'sine', .014, 0, 1568); },   // a shot that warms her
+  bask() { [392, 523.25, 659.25, 783.99].forEach((f, i) => this.tone(f, .9, 'sine', .04, i * .07)); },                                  // she opens her wings
+  hatch() { this.tone(520, .16, 'triangle', .03, 0, 260); },
+  wakes() { [392, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.tone(f, 1.1, 'sine', .05, i * .13)); },                // and she wakes
 };
