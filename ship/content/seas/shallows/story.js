@@ -1,13 +1,14 @@
 /* What is said in the Shallows, and when. How a cue is written: ship/content/script.js. */
 export const LINES = {
   w1a: ['keeper', "Lantern Ship, this is the Keeper. I can see your light from the dock. Good."],
-  w1b: ['pip', "Pip here, riding the lantern. The other fireflies hid in the caves when the Dark came."],
-  w1c: ['keeper', "Five caves open off this field. Bring every firefly to the nest, and the nest will carry you deeper."],
+  w1b: ['pip', "Pip here, riding the lantern. The other fireflies hid up the river when the Dark came."],
+  w1c: ['keeper', "The river runs up to a lagoon, and there are three coves off it. Bring every firefly to the nest, and the nest will carry you deeper."],
   w1d: ['wren', "It's a very small ship, Keeper."], w1e: ['keeper', "Every light starts small. Fly."],
   f1: ['pip', "There's one! Hold still… got her. Robin, keep us steady. She's shaking."],
   all1: ['keeper', "That's every firefly in the Shallows. Go to the nest. Something is waiting there."],
-  boss_queen: ['pip', "The Hollow Mother! The Dark hollowed her out. Her brood is coming out of the goo!"],
-  queenp2: ['keeper', "She's hurt, and she's calling her hunters. Stay close to each other."],
+  boss_queen: ['pip', "The Hollow Mother! The Dark hollowed her out and hung its brood on her. She's going round us. Like we're a lamp."],
+  queen_sac: ['keeper', "That one was the Dark's, not hers. There's a moth under all that, loves."],
+  queen_hollow: ['pip', "That's the last of it off her! There's only the hollow left, where the Dark sits."],
   dead_queen: ['keeper', "She isn't dead, loves. She's waking up. You lit her."], dead_queen2: ['pip', "The nest is open! Fly home!"],
 };
 

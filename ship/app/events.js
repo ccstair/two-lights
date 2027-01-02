@@ -68,7 +68,11 @@ export function handleEvents(evs) {
       case 'wave': audio.wave(); break;
       case 'boss': audio.boss(); MUSIC.stinger('boss'); titles.guardian = { t: performance.now(), variant: ev.variant }; screen.hitStop = Math.max(screen.hitStop, .12); break;
       case 'phase': audio.rear(); audio.boss(); titles.phase = { t: performance.now(), variant: ev.variant, p: ev.p }; screen.hitStop = Math.max(screen.hitStop, .22); screen.kick = .12; ring(ev.x, ev.y, 30, 260, .7, 'rgba(230,200,255,.9)', 4); break;
-      case 'bossdead': { const { ending, name } = BOSS_DEF[ev.variant]; if (ending) { MUSIC.stinger(ending.phase); audio.boss(); } else toast(name.replace(/^the /, 'The ') + ' is gone ✦', 3000); break; }
+      case 'bossdead': { const { ending, name, wakes } = BOSS_DEF[ev.variant]; if (ending) { MUSIC.stinger(ending.phase); audio.boss(); } else toast(name.replace(/^the /, 'The ') + (wakes ? ' is awake ✦' : ' is gone ✦'), 3000); if (wakes) { audio.wakes(); spawnParticles(ev.x, ev.y, '#ffe9a8', 60, 260, 2.6, 1.6); ring(ev.x, ev.y, 30, 520, 1.2, 'rgba(255,224,170,.9)', 5); } break; }
+      case 'warm': audio.warm(); spawnParticles(ev.x, ev.y, '#ffd28a', 3, 60, 1.6, .5); break;
+      case 'bask': audio.bask(); spawnParticles(ev.x, ev.y, '#ffd28a', 30, 150, 2.2, 1.1); ring(ev.x, ev.y, 30, 190, .6, 'rgba(255,214,150,.9)', 3); break;
+      case 'sacswells': audio.sac(ev.job); break;
+      case 'hatch': audio.hatch(); spawnParticles(ev.x, ev.y, '#c496ff', 8, 70, 1.8, .6); break;
       case 'bossflee': audio.boss(); toast('It flees… and your light comes back', 3200); break;
       case 'theftblow': audio.dark(); break;
       case 'maw': audio.spit(); break;

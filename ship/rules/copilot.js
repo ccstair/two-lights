@@ -14,7 +14,7 @@ const otherLight = s => s === STATION.FRONT_LIGHT ? STATION.BACK_LIGHT : STATION
 // what is not worth a shot: a guardian still sunk in the nest, or anything of its, a maw shut so tight that nothing gets through, and a cloak
 const cannotBeHurt = (st, e) => e.lurk || (!!kindOf(e).maw && kindOf(e).maw.shut === 0 && e.mode !== 'open') || cloaked(st, e);
 // what is: something that is open only for a while comes before whatever is nearest
-const openNow = e => (kindOf(e).shut !== undefined && e.mode === 'sing') || (e.type === 'boss' && ((!!kindOf(e).maw && e.mode === 'open') || !!kindOf(e).cloak));   // a cloaked guardian that can be hurt at all is bare
+const openNow = e => (kindOf(e).shut !== undefined && e.mode === 'sing') || (e.type === 'boss' && ((!!kindOf(e).maw && e.mode === 'open') || !!kindOf(e).cloak)) || e.mode === 'bare' || (!!kindOf(e).basks && (e.mode === 'bask' || e.mode === 'stun'));   // a cloaked guardian that can be hurt at all is bare; one that basks is open while its wings are
 // and a cage is the way to get at what keeps it: worth more than whatever is not right on top of the ship
 const prized = e => openNow(e) || !!kindOf(e).cage;
 const worth = (e, ship) => dist(e.x, e.y, ship.x, ship.y) - (openNow(e) ? 400 : kindOf(e).cage ? 250 : 0);

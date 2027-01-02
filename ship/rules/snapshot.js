@@ -27,6 +27,7 @@ export function snapshot(st, line, waiting) {
     bb: st.blobs.map(b => [b.id, r1(b.x), r1(b.y), b.ref ? 1 : 0, b.goo ? 1 : 0]),
     en: st.enemies.map(e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.hp / kindOf(e).hp), e.flash > 0 ? 1 : 0, r2(e.mouth || 0), r2(e.t), e.mode || '', r2(e.swallowed || 0), slowed(e), e.burn > 0 ? 1 : 0, r2(e.face || 0), r1(gauge(e)), e.crack > 0 ? 1 : 0, e.exposed > 0 ? 1 : 0, e.barb > 0 ? 1 : 0, e.stuck > 0 ? 1 : 0, r1(e.flare || 0), e.variant || '', r2(e.tele || 0), r2(e.roar || 0), r2(e.heartT || 0), e.lurk ? 1 : 0, r2(e.sink || 0), e.job || '', cloaked(st, e) ? 1 : 0]),
     fl: st.freed.length ? st.freed.map(f => [f.x, f.y, f.out > 0 ? 1 : 0]) : undefined,
+    wk: st.woken ? [r1(st.woken.x), r1(st.woken.y), r1(st.woken.at)] : undefined,
     cg: st.cages.map(c => c.open ? -1 : r2(c.hp / 6)), ms: st.moss.map(t => t <= 0 ? 1 : 0),
     ff: st.ff.map(f => [r1(f.x), r1(f.y), f.status]),
     cp: st.cps.map(b => b ? 1 : 0).join(''), bc: st.beacon.map(r2), dr: DOOR_GROUPS.map(g => st.doorOpen[g] ? 1 : 0), dm: st.dim ? 1 : 0,
@@ -67,6 +68,7 @@ export function guestView(remote, when) {
     enemies: B.en.map(x => { const p = Ae.get(x[0]); return { id: x[0], type: x[1], x: p ? lerp(p[2], x[2], u) : x[2], y: p ? lerp(p[3], x[3], u) : x[3], hpf: x[4], flash: x[5], mouth: x[6], t: x[7], mode: x[8], swallowed: x[9], slow: x[10], burn: x[11], face: x[12], mawOpen: x[13], bloomR: x[13], crack: x[14], exposed: x[15], barb: x[16], stuck: x[17], flare: x[18], variant: x[19] || undefined, tele: x[20] || 0, roar: x[21] || 0, heartT: x[22] || 0, lurk: !!x[23], sink: x[24] || 0, job: x[25] || undefined, cloak: !!x[26], r: kindOf({ type: x[1], variant: x[19] }).r, vx: p ? x[2] - p[2] : 0, vy: p ? x[3] - p[3] : 0 }; }),
     ff: B.ff.map((x, i) => ({ x: A.ff[i] ? lerp(A.ff[i][0], x[0], u) : x[0], y: A.ff[i] ? lerp(A.ff[i][1], x[1], u) : x[1], status: x[2] })),
     cps: [...L.cp].map(c => c === '1'), beacon: L.bc, doorOpen: Object.fromEntries(DOOR_GROUPS.map((g, i) => [g, !!L.dr[i]])), dim: !!L.dm,
+    woken: L.wk ? { x: L.wk[0], y: L.wk[1], at: L.wk[2] } : null,
     stats: L.stt ? { time: L.stt[0], hurt: L.stt[1], dark: L.stt[2], swaps: L.stt[3], kills: L.stt[4], dashes: L.stt[5] } : null,
     boss: L.bi ? { cool: L.bi[0], modeT: L.bi[1], mode: L.bi[2], variant: L.bi[3], exposed: !!L.bi[4], crack: !!L.bi[5], roar: L.bi[7] } : null,
   };
@@ -79,5 +81,6 @@ export function hostView(st) {
     webs: st.webs.map(w => ({ id: w.id, x: w.x, y: w.y, life: w.life / w.life0 })), torches: st.torches.map(z => ({ id: z.id, x: z.x, y: z.y, life: z.life / z.life0 })),
     enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / kindOf(e).hp, flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, swallowed: e.swallowed, slow: slowed(e), burn: e.burn > 0, face: e.face, mawOpen: e.mawOpen || 0, bloomR: e.bloomR || 0, crack: e.crack > 0, exposed: e.exposed > 0, barb: e.barb > 0, stuck: e.stuck > 0, flare: e.flare || 0, variant: e.variant, tele: e.tele || 0, roar: e.roar || 0, heartT: e.heartT || 0, lurk: !!e.lurk, sink: e.sink || 0, job: e.job, cloak: cloaked(st, e), r: e.r, vx: e.vx, vy: e.vy })),
     cages: st.cages.map(c => ({ open: c.open, hpf: c.hp / 6 })), moss: st.moss.map(t => t <= 0), freed: st.freed,
+    woken: st.woken || null,
     ff: st.ff, cps: st.cps, beacon: st.beacon, doorOpen: st.doorOpen, dim: st.dim, stats: st.stats, boss: null };
 }

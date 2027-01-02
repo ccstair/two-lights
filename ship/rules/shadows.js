@@ -3,8 +3,10 @@ import { adiff, dist, lerp, rnd } from '../../engine/math.js';
 import { ETYPES, STATIC, WAVES, kindOf } from '../content/shadows.js';
 import { CUR_SPEED, FIREFLY, INVUL, SHIELD_R, SHIP_R, WAVE_R } from '../content/tuning.js';
 import { burst, cloaked, damageEnemy, hurtShip, igniteNear, inFreedLight, lureFor, pickSpawnPoint, riseBoss, spawnEnemy, spawnRing } from './combat.js';
+import { wingsOpen } from './combat.js';
 import { SHIELDS } from './gems.js';
 import { guardianFindsAWay } from './guardians.js';
+import { motherWakes } from './hollow-mother.js';
 import { finishSea } from './log.js';
 import { drawnToLight, mindOf } from './minds.js';
 import { freeLight } from './night-dark.js';
@@ -30,6 +32,7 @@ function shadowFalls(st, e, i) {
     if (e.type === 'boss') {
       st.bossDead = true; st.arenaClosed = false; st.events.push({ e: 'bossdead', variant: e.variant, x: e.x, y: e.y }); st.shake = 1;
       const { ending } = kindOf(e);
+      if (kindOf(e).wakes) motherWakes(st, e);
       if (ending) { st.phase = ending.phase; st.completeT = ending.lasts; finishSea(st); st.enemies.forEach(z => { if (z !== e) z.hp = 0; }); st.blobs.length = 0; cueStory(st, ending.phase); }
       else cueStory(st, 'won');
     }
@@ -85,6 +88,7 @@ function shadowTouchesShip(st, e, near) {
   const { ship, followers, arc, eatable } = near;
   // contact with the ship
   const distance = dist(e.x, e.y, ship.x, ship.y) || 1;
+  if (kindOf(e).basks && wingsOpen(e) && distance < SHIP_R + e.r + 6) { e.x = ship.x + (e.x - ship.x) / distance * (SHIP_R + e.r + 6); e.y = ship.y + (e.y - ship.y) / distance * (SHIP_R + e.r + 6); return; }   // with her wings open she has no bite: the two only push apart
   if (distance < SHIP_R + e.r && !e.heart && !e.lurk) {
     const ax = (e.x - ship.x) / distance, ay = (e.y - ship.y) / distance;
     if (Math.abs(adiff(Math.atan2(ay, ax), ship.shieldA)) < arc / 2) {

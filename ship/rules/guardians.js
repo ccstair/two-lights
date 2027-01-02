@@ -2,6 +2,7 @@
 import { TAU, clamp, dist, rnd } from '../../engine/math.js';
 import { kindOf } from '../content/shadows.js';
 import { bossSpot, hurtShip, seek, spawnEnemy, spawnRing } from './combat.js';
+import { hollowMotherMind } from './hollow-mother.js';
 import { los, solidAt } from './sea.js';
 import { nightDarkMind } from './night-dark.js';
 import { motherMind } from './siren-mother.js';
@@ -164,6 +165,7 @@ function darkMind(st, e, go, { dt, ship, openSide }) {
 }
 
 export const GUARDIAN_MINDS = { queen: queenMind, winter: queenMind, king: kingMind, mother: motherMind, dark: nightDarkMind, dark2: darkMind };
+GUARDIAN_MINDS.queen = hollowMotherMind;   // the Hollow Mother has a mind of her own now. The Winter Mother keeps the one above
 
 export function guardianFindsAWay(st, e, go, { dt, ship }) {
   /* a guardian that cannot get at the ship does something about it. Out of sight for a few seconds, pushing at the bark and getting nowhere,

@@ -3,6 +3,7 @@ import { TAU, clamp, dist, hash } from '../../engine/math.js';
 import { ctx, glow } from '../../engine/screen.js';
 import { BOSS_DEF, ETYPES, kindOf } from '../content/shadows.js';
 import { SERIF, blobPath, leafPath } from './brushes.js';
+import { drawHollowMother, drawSac, drawWoken } from './hollow-mother.js';
 
 export function eyes(g, x, y, dx, dy, r, col = '#efe6ff') { g.fillStyle = col; g.beginPath(); g.arc(x - dx, y + dy, r, 0, TAU); g.fill(); g.beginPath(); g.arc(x + dx, y + dy, r, 0, TAU); g.fill(); }
 
@@ -284,6 +285,7 @@ function drawSkater(g, e, t) {
 
 // how each shadow looks, by type
 const PORTRAITS = { wisp: drawWisp, skater: drawSkater, hunter: drawHunter, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, lightcage: drawLightCage, trumpet: drawTrumpet, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter };
+PORTRAITS.sac = drawSac; PORTRAITS.queen = drawHollowMother;   // a guardian with a portrait of its own is found by its variant
 
 function drawEnemy(g, e, t, shipx, shipy) {
   const r = e.r;
@@ -329,7 +331,7 @@ function drawEnemy(g, e, t, shipx, shipy) {
   }
   if (!kindOf(e).cage) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.4, '120,60,200', e.type === 'boss' ? .5 : .7); g.globalCompositeOperation = 'source-over'; }   // a shadow's own violet; a caged light is no shadow
   g.strokeStyle = RIM; g.lineWidth = 1.6;
-  (PORTRAITS[e.type] || drawBigDark)(g, e, t, { r, shipx, shipy });
+  (PORTRAITS[e.variant] || PORTRAITS[e.type] || drawBigDark)(g, e, t, { r, shipx, shipy });
   if (kindOf(e).cloak) drawCloak(g, e, t, r);
   if (e.slow) { g.globalAlpha = .45; g.fillStyle = e.slow === 2 ? '#a8dcff' : '#8dff6a'; blobPath(g, e.x, e.y, r * .9, t, e.id); g.fill(); g.globalAlpha = 1; }
   if (e.burn) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y - r * .3, r * 1.6, '255,154,60', .35 + .25 * Math.sin(t * 30)); g.globalCompositeOperation = 'source-over'; }
@@ -347,6 +349,7 @@ function drawRoots(v, t) {
 
 export function drawShadows({ v, s, t, seen }) {
   drawRoots(v, t);
+  drawWoken(ctx, v, t);
   v.enemies.forEach(e => {
     if (!seen(e.x, e.y, e.r * 2.6 + (e.type === 'whirl' ? 260 : e.type === 'boss' ? 240 : e.type === 'siphon' || e.type === 'lightcage' || e.flare > 0 ? 130 : 40))) return;
     if (e.flare > 0) { const fl = .8 + .2 * Math.sin(t * 15); ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, 120 * fl, '255,224,138', .6); ctx.globalCompositeOperation = 'source-over'; }

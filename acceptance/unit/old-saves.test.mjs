@@ -14,8 +14,8 @@ const SAVES = JSON.parse(readFileSync(new URL('fixtures/saves-v6.json', import.m
 const NAMES = ['The Shallows', 'The Warrens', 'Undertow', 'The Night Sea', 'The Heart of the Dark'];
 const ABOARD = 1, resumed = text => { const sv = readSave(text); return newState(sv.sea, null, { gems: sv.gems, hold: sv.hold, resume: sv, log: sv.log }); };
 
-// Undertow was laid out anew (layout 3), and the Night Sea was given a lair (layout 3), so a save made in the old ones cannot say where its ship was
-const RELAID = ['Undertow', 'The Night Sea'];
+// Undertow was laid out anew (layout 3), the Night Sea was given a lair (layout 3), and the Shallows became a river mouth (layout 3), so a save made in the old ones cannot say where its ship was
+const RELAID = ['The Shallows', 'Undertow', 'The Night Sea'];
 
 SAVES.forEach((old, i) => RELAID.includes(NAMES[i]) || test(`a journey saved in ${NAMES[i]} goes on from where it was`, () => {
   const st = resumed(JSON.stringify(old)), crystal = st.lv.checkpoints[1];
@@ -37,6 +37,6 @@ RELAID.forEach(name => test(`a journey saved in ${name}, which has since been la
 // a save says "the second crystal", so a map that moves one cell puts an old ship somewhere else. Meant to change a sea? Then give its map.js a new `layout`, and put its new shape here
 test('the seas have the shape that saves were made in', () => {
   const shape = sea => createHash('sha256').update(sea.map.join('\n')).digest('hex').slice(0, 12);
-  assert.equal(LAYOUT, 2); assert.deepEqual(JOURNEY.slice(0, 5).map(sea => layoutOf(sea.id)), [2, 2, 3, 3, 2]);
-  assert.deepEqual(JOURNEY.slice(0, 5).map(shape), ['a8a3a564ca8f', '9a48d4622072', 'b3cab4789268', '2f6d2b0c63ed', '08dca4b9b504']);
+  assert.equal(LAYOUT, 2); assert.deepEqual(JOURNEY.slice(0, 5).map(sea => layoutOf(sea.id)), [3, 2, 3, 3, 2]);
+  assert.deepEqual(JOURNEY.slice(0, 5).map(shape), ['9a7c0171976f', '9a48d4622072', 'b3cab4789268', '2f6d2b0c63ed', '08dca4b9b504']);
 });

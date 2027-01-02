@@ -57,4 +57,10 @@ export const audio = {
   freed() { this.noise(.4, .06, 2200); [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, .7, 'sine', .05, i * .09)); },   // a cage gives, and the light in it rises
   sink() { this.tone(70, .12, 'sine', .035, 0, 45); },                                  // a shot gone into the cloak: nothing rings
   pall(breath) { if (breath) this.noise(1.1, .04, 300); else { this.tone(196, 1.2, 'sawtooth', .04, 0, 49); this.noise(.6, .05, 180); } },   // it draws breath; it puts a light out
+  sac(job) { const f = { spit: 233.08, wisps: 349.23, hunters: 174.61 }[job] || 233.08; this.tone(f * .5, 1, 'triangle', .04, 0, f); },   // each of the Hollow Mother's sacs swells on a note of its own
+  lastWarm: 0,
+  warm() { const n = performance.now(); if (n - this.lastWarm < 110) return; this.lastWarm = n; this.tone(1318.5, .07, 'sine', .014, 0, 1568); },   // a shot that warms her
+  bask() { [392, 523.25, 659.25, 783.99].forEach((f, i) => this.tone(f, .9, 'sine', .04, i * .07)); },                                  // she opens her wings
+  hatch() { this.tone(520, .16, 'triangle', .03, 0, 260); },
+  wakes() { [392, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.tone(f, 1.1, 'sine', .05, i * .13)); },                // and she wakes
 };

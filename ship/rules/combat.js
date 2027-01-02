@@ -9,6 +9,9 @@ export function igniteNear(st, x, y, extra, ct) { for (const sl of st.slime) if 
 
 export function damageEnemy(st, e, dmg, x, y) {
   if (e.mode === 'hide' || e.hp <= 0 || e.heart || e.lurk || e.sink > .5) return;   // nothing hurts an open heart, a guardian still sunk in the nest, or one gone under
+  const wings = basker(st, e);   // a guardian that basks: shut, a shot on it or its limbs only warms it; open, a shot on it lands on the limb it is nearest
+  if (wings && !wingsOpen(wings)) { wings.lit = (wings.lit || 0) + dmg; st.events.push({ e: 'warm', x: x === undefined ? e.x : x, y: y === undefined ? e.y : y }); return; }
+  if (wings === e) { const sx = x === undefined ? e.x : x, sy = y === undefined ? e.y : y, limb = limbsOf(st, e).reduce((a, z) => !a || dist(z.x, z.y, sx, sy) < dist(a.x, a.y, sx, sy) ? z : a, null); if (limb) return damageEnemy(st, limb, dmg, x, y); }
   if (kindOf(e).shell && e.crack <= 0) dmg *= .12;          // armoured until a blocked charge cracks it
   const K = kindOf(e);
   if (cloaked(st, e)) { st.events.push({ e: 'sink', x: x === undefined ? e.x : x, y: y === undefined ? e.y : y }); return; }   // the shot is gone into the dark
@@ -48,6 +51,11 @@ export function bossSpot(st, e, ang, R) {
 export const inFreedLight = (st, x, y, pad = 0) => (st.freed || []).some(f => !(f.out > 0) && dist(f.x, f.y, x, y) < FREED_R + pad);
 // a cloak comes off in a freed light, and off whatever reels from a charge that went wrong. It holds again once the lights freed so far have done all they can
 export const cloaked = (st, e) => !!kindOf(e).cloak && (e.hp <= floorOf(st, e) || !(e.mode === 'stun' || inFreedLight(st, e.x, e.y)));
+
+// a guardian that basks has its wings open while it basks, and while it reels
+export const wingsOpen = m => m.mode === 'bask' || m.mode === 'stun';
+// the guardian that basks, if this is one or a limb of one
+const basker = (st, e) => { const m = e.of === undefined ? e : st.enemies.find(z => z.id === e.of); return m && kindOf(m).basks ? m : null; };
 
 // the limbs of a guardian that still stand
 export const limbsOf = (st, e) => st.enemies.filter(z => z.of === e.id && z.hp > 0);
