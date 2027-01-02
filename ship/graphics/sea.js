@@ -1,4 +1,4 @@
-/* What floats in the sea: fireflies, moss, cages, doors, beacons, crystals, slime, webs, and the dark itself. */
+/* What floats in the sea: fireflies, moss, cages, doors, beacons, lighthouses, crystals, slime, webs, and the dark itself. */
 import { TAU, clamp, dist, hash, lerp, lerpAngle } from '../../engine/math.js';
 import { DARK_RES, ctx, dark, dctx, glow, particles, quality, rings } from '../../engine/screen.js';
 import { lightOf } from '../content/gems.js';
@@ -102,13 +102,13 @@ export function drawMoss({ v, lv, t, seen }) {
 export function drawFreedLights({ v, t, seen }) {
   (v.freed || []).forEach((f, i) => {
     if (!seen(f.x, f.y, FREED_R)) return;
-    const beat = .85 + .15 * Math.sin(t * 5 + i * 2), out = f.out > 0;
+    const out = f.out > 0, torn = !out && f.torn > 0, beat = torn ? .35 + .65 * Math.abs(Math.sin(t * 23 + i)) : .85 + .15 * Math.sin(t * 5 + i * 2);   // torn: the Big Dark is breathing on it
     ctx.globalCompositeOperation = 'lighter';
     if (out) glow(ctx, f.x, f.y, 46, '255,150,80', .35 * beat);
     else { glow(ctx, f.x, f.y, FREED_R, '255,210,140', .2 * beat); glow(ctx, f.x, f.y, 90, '255,236,190', .8 * beat); }
     ctx.globalCompositeOperation = 'source-over';
     // the edge of its light: what is inside this is safe from spit, and bare
-    ctx.strokeStyle = out ? 'rgba(120,60,200,.45)' : 'rgba(255,224,170,.4)'; ctx.lineWidth = 2; ctx.setLineDash([3, 13]); ctx.lineDashOffset = (out ? 1 : -1) * t * 14; ctx.beginPath(); ctx.arc(f.x, f.y, FREED_R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = out ? 'rgba(120,60,200,.45)' : torn ? `rgba(170,110,255,${.3 + .5 * beat})` : 'rgba(255,224,170,.4)'; ctx.lineWidth = torn ? 3 : 2; ctx.setLineDash([3, 13]); ctx.lineDashOffset = (out ? 1 : -1) * t * (torn ? 90 : 14); ctx.beginPath(); ctx.arc(f.x, f.y, FREED_R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     if (out) { ctx.fillStyle = 'rgba(5,2,12,.7)'; blobPath(ctx, f.x, f.y, 40, t * .8, i + 5, 7); ctx.fill(); ctx.fillStyle = '#ff9a50'; ctx.beginPath(); ctx.arc(f.x, f.y, 4, 0, TAU); ctx.fill(); return; }
     ctx.fillStyle = '#fff3cf'; ctx.beginPath(); ctx.moveTo(f.x, f.y - 20 * beat); ctx.quadraticCurveTo(f.x + 13, f.y, f.x, f.y + 13); ctx.quadraticCurveTo(f.x - 13, f.y, f.x, f.y - 20 * beat); ctx.fill();
     ctx.strokeStyle = 'rgba(255,236,190,.55)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
@@ -146,7 +146,7 @@ export function drawDoors({ v, lv, t, c0, c1, r0, r1, rock }) {
 export function drawBeacons({ v, lv, t, seen }) {
   // beacons
   lv.beacons.forEach((b, i) => {
-    if (!seen(b.x, b.y, 110)) return;
+    if (b.lighthouse || !seen(b.x, b.y, 110)) return;   // a lighthouse has its own look: drawLighthouses
     const ch = v.beacon[i], lit = b.timed ? ch >= .6 : ch >= 1, pulse = 1 + Math.sin(t * 3 + i) * .06;
     const litRgb = b.timed ? '159,243,236' : '255,210,122';
     ctx.globalCompositeOperation = 'lighter'; glow(ctx, b.x, b.y, (lit ? 90 : 40 + ch * 40) * pulse, lit ? litRgb : '138,108,255', lit ? .55 : .35); ctx.globalCompositeOperation = 'source-over';
@@ -155,6 +155,49 @@ export function drawBeacons({ v, lv, t, seen }) {
     ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b.x, b.y, 34, 0, TAU); ctx.stroke();
     if (!lit || b.timed) { ctx.strokeStyle = b.timed && lit ? '#9ff3ec' : '#c9b8ff'; ctx.beginPath(); ctx.arc(b.x, b.y, 34, -Math.PI / 2, -Math.PI / 2 + TAU * ch); ctx.stroke(); }
     if (b.timed) { ctx.strokeStyle = 'rgba(159,243,236,0.5)'; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(b.x, b.y, 34, -Math.PI / 2, -Math.PI / 2 + TAU * .6); ctx.stroke(); ctx.setLineDash([]); }
+  });
+}
+
+// how a lighthouse stands, for a view of the sea: 0 dark, 1 burning, 2 under a pall. k: its place among the beacons
+const lighthouseIs = (v, k) => !(v.beacon[k] >= 1) ? 0 : v.lighthouses && v.lighthouses[k] && v.lighthouses[k].out > 0 ? 2 : 1;
+
+/* The lighthouses of the Night Sea. Dark, each is a cold lamp on a stone foot, with a ring that fills as it is shot. Lit, it burns as a freed light does,
+   with the same dotted edge to its light, and throws a beam over the water to each of the two lighthouses it shows. One within the Big Dark's breath
+   never burns still; while it gutters its flame is torn at and the edge of its light turns violet; under a pall it is a coal with smoke shut over it */
+export function drawLighthouses({ v, lv, t, seen }) {
+  lv.beacons.forEach((b, i) => {
+    if (!b.lighthouse) return;
+    const is = lighthouseIs(v, i), burning = is === 1, out = is === 2, torn = burning && !!v.lighthouses && !!v.lighthouses[i] && v.lighthouses[i].breath > 0;
+    // its beams come first: a beam is followed across water from which the lamp itself cannot be seen
+    if (burning) for (const j of b.shows || []) {
+      const o = lv.beacons[j], both = !!o && lighthouseIs(v, j) === 1; if (!o || (both && j < i && (o.shows || []).includes(i))) continue;   // between two that burn and show each other, one steady beam, not two
+      const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d; if (d < 140 || !seen((b.x + o.x) / 2, (b.y + o.y) / 2, d / 2)) continue;
+      ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(255,214,150,.05)'; ctx.lineWidth = 60; ctx.beginPath(); ctx.moveTo(b.x + ux * 60, b.y + uy * 60); ctx.lineTo(o.x - ux * 60, o.y - uy * 60); ctx.stroke();
+      ctx.strokeStyle = both ? 'rgba(255,226,170,.16)' : 'rgba(255,226,170,.3)'; ctx.lineWidth = 3;
+      if (!both) { ctx.setLineDash([22, 34]); ctx.lineDashOffset = -t * 60; }   // towards one that is dark, the beam runs
+      ctx.beginPath(); ctx.moveTo(b.x + ux * 60, b.y + uy * 60); ctx.lineTo(o.x - ux * 60, o.y - uy * 60); ctx.stroke();
+      ctx.setLineDash([]); ctx.lineCap = 'butt'; ctx.globalCompositeOperation = 'source-over';
+    }
+    if (!seen(b.x, b.y, FREED_R)) return;
+    const ch = v.beacon[i], fy = b.y - 6, beat = torn ? .35 + .65 * Math.abs(Math.sin(t * 23 + i)) : b.gutters ? .7 + .3 * Math.sin(t * 9 + i) : .85 + .15 * Math.sin(t * 5 + i * 2);
+    ctx.globalCompositeOperation = 'lighter';
+    if (burning) { glow(ctx, b.x, fy, FREED_R, '255,210,140', .18 * beat); glow(ctx, b.x, fy, 90, '255,236,190', .75 * beat); }
+    else if (out) glow(ctx, b.x, fy, 46, '255,150,80', .35 * beat);
+    else glow(ctx, b.x, fy, 40 + ch * 40, '138,108,255', .35);
+    ctx.globalCompositeOperation = 'source-over';
+    // the edge of its light: what is inside this is safe from spit, and bare
+    if (burning || out) { ctx.strokeStyle = out ? 'rgba(120,60,200,.45)' : torn ? `rgba(170,110,255,${.3 + .5 * beat})` : 'rgba(255,224,170,.4)'; ctx.lineWidth = torn ? 3 : 2; ctx.setLineDash([3, 13]); ctx.lineDashOffset = (out ? 1 : -1) * t * (torn ? 90 : 14); ctx.beginPath(); ctx.arc(b.x, b.y, FREED_R, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+    // the lamp: a stone foot, a glass, a cap
+    ctx.fillStyle = '#2b2644'; ctx.strokeStyle = burning ? '#ffd27a' : out ? '#7a4bd0' : '#8a6cff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(b.x - 16, b.y + 28); ctx.lineTo(b.x - 9, b.y + 6); ctx.lineTo(b.x + 9, b.y + 6); ctx.lineTo(b.x + 16, b.y + 28); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(b.x - 15, b.y - 18); ctx.lineTo(b.x, b.y - 32); ctx.lineTo(b.x + 15, b.y - 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = burning ? '#fff0c8' : out ? '#2a1830' : '#2f2a5e'; ctx.beginPath(); ctx.rect(b.x - 11, b.y - 18, 22, 24); ctx.fill(); ctx.stroke();
+    if (burning) { ctx.fillStyle = '#ffb43c'; ctx.beginPath(); ctx.moveTo(b.x, fy - 10 * beat); ctx.quadraticCurveTo(b.x + 7, fy + 2, b.x, fy + 8); ctx.quadraticCurveTo(b.x - 7, fy + 2, b.x, fy - 10 * beat); ctx.fill(); }
+    if (out) { ctx.fillStyle = 'rgba(5,2,12,.7)'; blobPath(ctx, b.x, fy, 40, t * .8, i + 5, 7); ctx.fill(); ctx.fillStyle = '#ff9a50'; ctx.beginPath(); ctx.arc(b.x, fy, 4, 0, TAU); ctx.fill(); }
+    if (torn) for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + t * 1.1, rr = 64 - 22 * ((t * .8 + k * .2) % 1); ctx.fillStyle = 'rgba(5,2,12,.6)'; blobPath(ctx, b.x + Math.cos(a) * rr, fy + Math.sin(a) * rr, 15, t, k + i, 6); ctx.fill(); }   // smoke closes on it
+    // dark: the ring about it fills as it is shot
+    if (!burning && !out) { ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b.x, b.y - 2, 40, 0, TAU); ctx.stroke(); if (ch > 0) { ctx.strokeStyle = '#c9b8ff'; ctx.beginPath(); ctx.arc(b.x, b.y - 2, 40, -Math.PI / 2, -Math.PI / 2 + TAU * ch); ctx.stroke(); } }
   });
 }
 
@@ -288,7 +331,12 @@ export function drawDarkness({ v, lv, s, P, S, offx, offy, hole }) {
   dctx.setTransform(S * DARK_RES, 0, 0, S * DARK_RES, offx * DARK_RES, offy * DARK_RES);
   hole(s.x, s.y, v.dim ? 290 : 430, 1);
   lv.checkpoints.forEach((c, i) => { if (v.cps[i]) hole(c.x, c.y, 160, .9); });
-  lv.beacons.forEach((b, i) => hole(b.x, b.y, v.beacon[i] >= 1 ? 220 : 110, .9));
+  lv.beacons.forEach((b, i) => { if (!b.lighthouse) hole(b.x, b.y, v.beacon[i] >= 1 ? 220 : 110, .9); });
+  // a lighthouse that burns lights its water as a freed light does, and a lane of it towards each lighthouse it shows
+  lv.beacons.forEach((b, i) => {
+    if (!b.lighthouse) return; const is = lighthouseIs(v, i); hole(b.x, b.y, is === 1 ? FREED_R + 40 : is === 2 ? 60 : 110, is === 2 ? .6 : is === 1 ? .95 : .9); if (is !== 1) return;
+    for (const j of b.shows || []) { const o = lv.beacons[j]; if (!o || (lighthouseIs(v, j) === 1 && j < i && (o.shows || []).includes(i))) continue; const d = dist(b.x, b.y, o.x, o.y) || 1; for (let u = FREED_R; u < d - 100; u += 130) hole(b.x + (o.x - b.x) / d * u, b.y + (o.y - b.y) / d * u, 84, .5); }
+  });
   lv.doors.forEach(d => { if (!v.doorOpen[d.g]) hole((d.c + .5) * CELL, (d.r + .5) * CELL, 90, .7); });
   lv.moss.forEach((m, i) => { if (v.moss && v.moss[i]) hole(m.x, m.y, 100, .8); });
   (v.freed || []).forEach(f => hole(f.x, f.y, f.out > 0 ? 60 : FREED_R + 40, f.out > 0 ? .6 : .95));

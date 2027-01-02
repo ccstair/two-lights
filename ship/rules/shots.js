@@ -3,7 +3,8 @@ import { TAU, adiff, clamp, dist, lerp, lerpAngle } from '../../engine/math.js';
 import { lightOf, shieldOf } from '../content/gems.js';
 import { ETYPES, STATIC, kindOf } from '../content/shadows.js';
 import { BEACON_HIT, BEACON_R, FIREFLY, SHIELD_ARC, SHIELD_R, SHIP_R } from '../content/tuning.js';
-import { burst, damageEnemy, hurtShip, igniteNear, igniteSlime, inFreedLight, nearestShadow, spawnEnemy, spawnRing } from './combat.js';
+import { burst, damageEnemy, hurtShip, igniteNear, igniteSlime, inLight, nearestShadow, spawnEnemy, spawnRing } from './combat.js';
+import { lightLighthouse } from './lighthouses.js';
 import { LIGHTS, SHIELDS } from './gems.js';
 import { solidAt } from './sea.js';
 import { podReach } from './stations.js';
@@ -43,14 +44,15 @@ function hitArmour(st, b, e) {
 function hitCage(st, b) {
   const k = st.lv.cages.findIndex((cg, i) => !st.cages[i].open && !(dist(b.x, b.y, cg.x, cg.y) > 30)); if (k < 0) return false;
   const c = st.cages[k], cg = st.lv.cages[k]; c.hp -= (b.dmg || 1); st.events.push({ e: 'clank', x: b.x, y: b.y });
-  if (c.hp <= 0) { c.open = true; const f = st.ff.find(z => z.cage === k); if (f) f.status = FIREFLY.LOOSE; spawnRing(st, 'hunter', st.lv.cageGuards, .5); st.events.push({ e: 'cage', x: cg.x, y: cg.y }); }
+  if (c.hp <= 0) { c.open = true; const f = st.ff.find(z => z.cage === k); if (f) f.status = FIREFLY.LOOSE; spawnRing(st, st.lv.guards, st.lv.cageGuards, .5); st.events.push({ e: 'cage', x: cg.x, y: cg.y }); }
   return true;
 }
 
 function hitBeacon(st, b) {
   const { beacons } = st.lv, k = beacons.findIndex((bc, i) => !(st.beacon[i] >= 1 && !bc.timed) && !(dist(b.x, b.y, bc.x, bc.y) > BEACON_R + 4)); if (k < 0) return false;
   const bc = beacons[k]; st.beacon[k] = Math.min(1, st.beacon[k] + (lightOf(b.k).lights ? .4 : bc.timed ? .1 : b.k === 'shard' ? .03 : BEACON_HIT)); st.events.push({ e: 'spark', x: b.x, y: b.y });
-  if (!bc.timed && st.beacon[k] >= 1) { st.events.push({ e: 'beacon', x: bc.x, y: bc.y }); openDoorIfLit(st, bc.g); }
+  if (bc.lighthouse) { if (st.beacon[k] >= 1) lightLighthouse(st, k); }
+  else if (!bc.timed && st.beacon[k] >= 1) { st.events.push({ e: 'beacon', x: bc.x, y: bc.y }); openDoorIfLit(st, bc.g); }
   return true;
 }
 
@@ -168,7 +170,7 @@ export function flyBlobs(st, near) {
     const b = st.blobs[i];
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     if (blobIsDone(st, b, near)) { st.blobs.splice(i, 1); continue; }
-    if (!b.ref && inFreedLight(st, b.x, b.y)) { st.events.push({ e: 'fizz', x: b.x, y: b.y }); st.blobs.splice(i, 1); continue; }   // spit dies in a freed light
+    if (!b.ref && inLight(st, b.x, b.y)) { st.events.push({ e: 'fizz', x: b.x, y: b.y }); st.blobs.splice(i, 1); continue; }   // spit dies in a freed light, and in a lighthouse's
     if (!b.ref && shielded(b.x, b.y, 8)) { if (!shieldTurns(st, b, near)) st.blobs.splice(i, 1); continue; }
     if (dist(b.x, b.y, ship.x, ship.y) < SHIP_R + 7) { hurtShip(st, 0, 0, 0); st.blobs.splice(i, 1); }
   }

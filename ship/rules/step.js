@@ -4,6 +4,7 @@ import { ETYPES } from '../content/shadows.js';
 import { gTier, shieldOf } from '../content/gems.js';
 import { FIREFLY, SHIELD_R, STATION } from '../content/tuning.js';
 import { SHIELDS } from './gems.js';
+import { lighthousesBurn } from './lighthouses.js';
 import { freedLightsBurn } from './night-dark.js';
 import { magpiesCarry, moveShadows, sendShadows } from './shadows.js';
 import { crewWork, goDark, holdInRing, moveShip } from './ship.js';
@@ -45,6 +46,7 @@ export function step(st, inputs, dt) {
 
   driftHazards(st, near);
   freedLightsBurn(st, near);
+  lighthousesBurn(st, near);
   const S = SHIELDS[shieldGem]; if (S && S.works) S.works(st, near);
   bramblePatrols(st, near);
   flytrapHunts(st, near);
