@@ -47,7 +47,7 @@ The word on the left is the one to use. Some of the code is older than the words
 **Release**: what came out together, by number. In code: `RELEASES`, `RELEASE`.
 **Sea**: one of the levels. Its **id** (`night-sea`) is what the code, saves and messages call it; its number is only its place in the journey, `seaNumber()`. In code: `sea`, `seaDef()`; the intro card says "World". _Avoid_: level, world.
 **Field**: the wide open middle of a sea, laid out by `composeWorld()`.
-**Plan**: the whole shape of a sea. A **field** with caves off it (`composeWorld()`), **gyres** round an eye (`composeGyres()`), or **islands** in open water (`composeIslands()`). In code: `plan` in a sea's `map.js`, `layOut()`.
+**Plan**: the whole shape of a sea. A **field** with caves off it (`composeWorld()`), **gyres** round an eye (`composeGyres()`), **islands** in open water (`composeIslands()`), or a **mere** (`composeMere()`). In code: `plan` in a sea's `map.js`, `layOut()`.
 **Gyre**: a ring of current. Undertow has two, the outer one clockwise and the inner one the other way. _Avoid_: ring, which is the guardian's.
 **Track**: every cell of a gyre that is equally far out from the middle. A ship the stream carries stays in its track. _Avoid_: lane, which is a link's.
 **Shore**, **isle**, **eye**: the rock outside the outer gyre, the rock between the two, and the rock in the middle, with the guardian's lair cut into it and the nest in that. The **eye gate** is the eye's door.
@@ -59,6 +59,9 @@ The word on the left is the one to use. Some of the code is older than the words
 **Way**: the open water between a lighthouse and one it shows. In code: `shows`.
 **Light**: water where spit dies, a cloak is off and nothing hides: round a freed light, or round a lighthouse that burns. In code: `inLight()`.
 **Gutter**: what a lighthouse within the Big Dark's breath does once a ship has stood in its light a while: its flame is torn at for a breath, and then a pall puts it out. In code: `gutters` on the lighthouse, `breath`.
+**Mere**: the plan of the Frozen Mere: one round lake, a way in at the south and a way out at the north. In code: `composeMere()`, `plan: 'mere'`.
+**Cove**, **Race**, **Sound**, **hall**, **Door**: the parts of the Mere, south to north. The cove is the narrow water the ship starts in; the Race is the current across the middle of the lake; the Sound is the quiet channel out of it; the hall is the round room beyond, where the Winter Mother is; the Door is the nest there.
+**Islet**: a small rock standing in the lake.
 **Cave**: a small hand-drawn map stitched on to the field. In code: `CAVES`. _Avoid_: pocket, level.
 **Nest**: where a sea ends, and where its guardian rises.
 **Ring**: the roots that close round the nest for the fight. In code: `arena`.
@@ -98,7 +101,7 @@ The word on the left is the one to use. Some of the code is older than the words
 **Trumpet**: a limb of the Siren Mother. She has three, each with a **job**: pull, seed or spit. A trumpet **swells**, so the crew can see it coming, and then **sings**, which is when it does its job and can be hurt. Each swells its own way: water closes in on the horn that pulls, the seeds of the pod light one by one, the pipe that spits turns to the ship. When two are left they sing a **duet**: both at once, then both rest.
 **Stump**: what a trumpet leaves where it stood when it is shot off. Once her last trumpet is gone the stumps **hum**, and shots **light** a stump that hums as they light a beacon. In code: `stump`, and the traits `leaves` and `lit`.
 **Scream**: what the Siren Mother has to do when all three stumps are lit: she **draws breath**, and then her maw is open, pulling and spitting, and she can be hurt. When it is over the stumps are dark again. Nothing else opens her maw once her trumpets are gone.
-**Reel**: what the Siren Mother does when a trumpet falls: her maw hangs open and soft until she has her breath back, or until the crew has taken the share of her strength that trumpet was worth.
+**Reel**: what the Siren Mother does when a trumpet falls: her maw hangs open and soft until she has her breath back, or until the crew has taken the share of her strength that trumpet was worth. The Winter Mother reels the same way when a cold lamp falls: her rime is off.
 **Turning eye**: the water of her choir late in the fight: it **stirs** when one trumpet is left, and turns in earnest when none is, carrying the ship round her. Neither it nor the trumpet that pulls reaches a ship she cannot see: behind a pillar the water is still. In code: `eyeTurn()`, `turns`.
 **Goes under**: how the Siren Mother falls. Her strength gone, she sinks slowly, what is hers bursts one thing after another, the eye comes to rest, and the gem she kept comes aboard. In code: `falls`.
 **Caged light**: a limb of the Big Dark in the Night Sea: one of the three lights it took from the lantern, in a cage in a room of its lair. In code: `lightcage`, and the trait `cage`. _Avoid_: cage on its own, which holds a firefly.
@@ -109,7 +112,20 @@ The word on the left is the one to use. Some of the code is older than the words
 **Gather**: what the Big Dark does for a second before it spits: its mouth is alight through the cloak. In code: `gatherT`, and the event `gather`.
 **Spent**: a freed light that has done all it can, because the share it was worth is burnt. The Big Dark then **cowers**: it draws its cloak about it, keeps to the dark, and leaves a ship in that light alone. In code: `spent`.
 **Thief**: a magpie the Big Dark lets out of its cloak for a firefly aboard. A firefly it brings home the Big Dark **keeps**, and is the stronger for, until it runs. In code: `thief` in `BOSS_DEF`, and the events `thief` and `fed`.
-**Firefly**: gather them all to raise the guardian. In code: `ff`, with a `status` from `FIREFLY`: loose, aboard, stolen or caged. A **heart firefly** is a cave's prize; a **caged firefly** has to be shot free.
+**Firefly**: gather them all to raise the guardian. In code: `ff`, with a `status` from `FIREFLY`: loose, aboard, stolen or caged. A **heart firefly** is a cave's prize; a **caged firefly** has to be shot free; a **frozen firefly** is in a pillar (caged, with `pillar`).
+**Pillar**: a firefly frozen in ice, standing in open water. Shots **wake** it; woken, it **thaws** while the ship is inside its warmth, and cools while it is not; thawed, it gives up its firefly and throws back what is near. In code: `pillars`, `lit`, `heat`, `free`; `P` on a map. _Avoid_: cage, beacon.
+**Warmth**: the circle round a woken pillar that the ship has to be inside for it to thaw. In code: `warmth`. _Avoid_: ring, which is the guardian's; radius.
+**Siege**: the shadows that come up all round a pillar while it thaws, wave after wave. They get harder in the order the crew wakes pillars. In code: `SIEGES`.
+**Hold ground**: keep the ship where it is while something comes at it. The Frozen Mere's one idea.
+**Great pillar**: one of the three in the Winter Mother's hall. It holds light for one of her cold lamps, and loses its thaw fast when left. In code: `great: 1`, `job`.
+**Last pillar**: what the Winter Mother makes of herself when her lamps are gone. In code: `great: 2`.
+**Rime**: what keeps the Winter Mother from all harm: while her limbs keep her whole, shots ring off her. In code: `rime` in `BOSS_DEF`.
+**Cold lamp**: a limb of the Winter Mother, worn at her side. She has three, each with a **job**: call (skaters), shard (a fan of blobs) or snow (flurries). Nothing hurts one until it is **soft**. In code: `coldlamp`.
+**Soft**: a cold lamp whose great pillar has been thawed. It is gold, it can be shot off, and it stays soft until it is. In code: `mode: 'soft'`, `opens`.
+**Mark**: what the Winter Mother leaves on the ice before a move lands: a line, rings, or a circle of rings. In code: `marks`. _Avoid_: telegraph.
+**Glide**: a straight run down a line without turning: a skater's, and the Winter Mother's down her mark. _Avoid_: charge, which is the Big Dark's and the Shell King's; crossing, which is a place in the Night Sea.
+**Skater**: a shadow of the Frozen Mere that stops, shows a ring, and glides. **Flurry**: one that comes straight at the ship as one of a circle; it is gone when it touches the ship, and a brace shatters it.
+**Spring**: what comes when the Winter Mother has thawed: every shadow fades and the Door opens. In code: `spring`.
 **Heart**: what the last Big Dark leaves, for the lantern to be carried into. Its event is `bossheart`; the heart firefly's is `heart`.
 
 ## What is adrift

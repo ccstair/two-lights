@@ -32,6 +32,7 @@ function bossTell(b) {
   if (b.mode === 'stun' || b.mode === 'stunned') return `${name} reels`;
   if (b.mode === 'fall') return `${name} goes under`;
   if (D.maw && D.limbs) return b.mode === 'open' ? `${name}\u2019s maw is open` : `${name}\u2019s maw is shut`;   // hers opens when the crew opens it, not on a clock
+  if (D.rime) return b.mode === 'mark' ? `${name} scores the ice` : b.mode === 'glide' ? `${name} glides` : b.mode === 'call' ? `${name} lifts a lamp` : b.mode === 'hide' ? `${name} is in the ice` : `${name} keeps her door`;
   if (D.maw) return b.mode === 'open' ? `maw open — ${b.cool.toFixed(1)} s` : `maw opens in ${b.cool.toFixed(1)} s`;
   if (D.shell) return b.cool > 0 ? `${name} prowls` : `${name} is about to move`;
   return b.cool > 0 ? `${name} gathers itself` : `${name} spits`;
