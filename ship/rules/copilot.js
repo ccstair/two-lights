@@ -22,7 +22,7 @@ const besidePillar = (st, p) => { for (const [x, y, hold] of [[0, 110], [0, -110
 const opens = e => kindOf(e).opens || 'sing';
 const cannotBeHurt = (st, e) => e.lurk || (!!kindOf(e).maw && kindOf(e).maw.shut === 0 && e.mode !== 'open') || cloaked(st, e) || (kindOf(e).shut === 0 && e.mode !== opens(e)) || (!!kindOf(e).rime && e.hp <= floorOf(st, e));   // nor a cold lamp until it is soft, nor what is rimed
 // what is: something that is open only for a while comes before whatever is nearest
-const openNow = e => (kindOf(e).shut !== undefined && e.mode === opens(e)) || (e.type === 'boss' && ((!!kindOf(e).maw && e.mode === 'open') || !!kindOf(e).cloak || !!kindOf(e).rime));   // a cloaked guardian that can be hurt at all is bare, and a rimed one is reeling
+const openNow = e => (kindOf(e).shut !== undefined && e.mode === opens(e)) || (e.type === 'boss' && ((!!kindOf(e).maw && e.mode === 'open') || !!kindOf(e).cloak || !!kindOf(e).rime)) || e.mode === 'bare' || (!!kindOf(e).basks && (e.mode === 'bask' || e.mode === 'stun'));   // a cloaked guardian that can be hurt at all is bare, a rimed one is reeling, and one that basks is open while its wings are
 // and a cage is the way to get at what keeps it: worth more than whatever is not right on top of the ship
 const prized = e => openNow(e) || !!kindOf(e).cage;
 const worth = (e, ship) => dist(e.x, e.y, ship.x, ship.y) - (openNow(e) ? 400 : kindOf(e).cage ? 250 : 0);
@@ -240,7 +240,7 @@ export const copilot = {
     const cand = foes.filter(e => inArc(e.x, e.y)).sort((a, b) => worth(a, ship) - worth(b, ship));
     const wakeIt = frozen && inArc(frozen.x, frozen.y) && !cand.some(e => prized(e) || dist(e.x, e.y, ship.x, ship.y) < 220);   // a pillar to wake comes before shadows that are neither close nor open
     if (wakeIt) aimAt = frozen;
-    if (lamp && inArc(lamp.x, lamp.y)) aimAt = lamp;
+    else if (lamp && inArc(lamp.x, lamp.y)) aimAt = lamp;
     else if (cand.length) { const e = cand[0], tt = dist(e.x, e.y, ship.x, ship.y) / BULLET_SPEED; aimAt = { x: e.x + e.vx * tt * .6, y: e.y + e.vy * tt * .6 }; }
     else if (beaconNear >= 0 && inArc(lv.beacons[beaconNear].x, lv.beacons[beaconNear].y)) aimAt = lv.beacons[beaconNear];
     else { const ci = lv.cages.findIndex((c, i) => !st.cages[i].open && dist(c.x, c.y, ship.x, ship.y) < 380 && inArc(c.x, c.y)); if (ci >= 0) aimAt = lv.cages[ci]; }

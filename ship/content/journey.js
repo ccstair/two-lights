@@ -4,6 +4,7 @@ import { composeWorld } from './compose.js';
 import { composeGyres } from './gyres.js';
 import { composeIslands } from './islands.js';
 import { composeMere } from './mere.js';
+import { composeRiverMouth } from './rivermouth.js';
 import { LAYOUT } from './tuning.js';
 import frozenMere from './seas/frozen-mere/sea.js';
 import heartwood from './seas/heartwood/sea.js';
@@ -14,8 +15,8 @@ import warrens from './seas/warrens/sea.js';
 
 const SEAS = [shallows, warrens, undertow, nightSea, heartwood, frozenMere];
 
-// a sea's plan is its whole shape: a field with caves off it, gyres round an eye, islands in open water, or a mere with a hall beyond it. Its map.js says which, and gives the plan its settings
-const PLANS = { field: composeWorld, gyres: composeGyres, islands: composeIslands, mere: composeMere };
+// a sea's plan is its whole shape: a field with caves off it, gyres round an eye, islands in open water, a mere with a hall beyond it, or a river mouth: a channel up to a lagoon with coves off it. Its map.js says which, and gives the plan its settings
+const PLANS = { field: composeWorld, gyres: composeGyres, islands: composeIslands, mere: composeMere, rivermouth: composeRiverMouth };
 export const layOut = settings => PLANS[settings.plan || 'field'](settings);
 
 export const JOURNEY = SEAS.map(sea => ({ ...sea, ...sea.map, map: layOut(sea.map) }));
