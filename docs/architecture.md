@@ -51,12 +51,13 @@ Everything is a native ES module, so there is still no build step. The page list
 |---|---|
 | a number: speed, size, time | `ship/content/tuning.js` |
 | a sea: its map, colours, tune, words, guardian | its folder in `ship/content/seas/`; which seas are out, `ship/content/journey.js` |
-| the whole shape of a sea | `plan` in its `map.js`: `layOut()` in `ship/content/journey.js` gives it to `composeWorld()` (a field with caves) or `composeGyres()` in `ship/content/gyres.js` (rings of current round an eye) |
+| the whole shape of a sea | `plan` in its `map.js`: `layOut()` in `ship/content/journey.js` gives it to `composeWorld()` (a field with caves), `composeGyres()` in `ship/content/gyres.js` (rings of current round an eye) or `composeMere()` in `ship/content/mere.js` (one round lake and a hall beyond it) |
 | a cave or a pool | `ship/content/caves.js` and `ship/content/pools.js`, as ASCII art; the plan builds the sea round them |
 | the ground a guardian is fought on | `lair` in the sea's `map.js`, drawn in `ship/content/lairs.js`; without one, a clearing with the ring of roots round it |
 | what gems and combos do | numbers, `ship/content/gems.js`; the rest, `ship/rules/gems.js`; fitting, `fitGem()` |
 | what a tap asks for | `ship/content/actions.js`, `ship/rules/actions.js` |
-| how a shadow behaves | `ship/rules/minds.js`; a guardian, `ship/rules/guardians.js` and `BOSS_DEF`; the Siren Mother and her trumpets, `ship/rules/siren-mother.js`; the Big Dark of the Night Sea, its caged lights and its cloak, `ship/rules/night-dark.js` |
+| how a shadow behaves | `ship/rules/minds.js`; a guardian, `ship/rules/guardians.js` and `BOSS_DEF`; the Siren Mother and her trumpets, `ship/rules/siren-mother.js`; the Big Dark of the Night Sea, its caged lights and its cloak, `ship/rules/night-dark.js`; the Winter Mother, her cold lamps and her marks, `ship/rules/winter-mother.js` with her numbers in `ship/content/winter.js` |
+| a pillar of ice, its warmth and its siege | `ship/rules/pillars.js`, with the numbers and the sieges in `ship/content/pillars.js`; drawn in `ship/graphics/mere.js` |
 | how a shadow looks | `ship/graphics/shadows.js` |
 | what a guest is told | `ship/rules/snapshot.js`: `snapshot()`, `guestView()`, `hostView()` |
 | how it gets there | `engine/net.js`: `send()` for what must arrive, `sendNewest()` for what is soon out of date |
