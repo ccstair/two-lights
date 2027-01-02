@@ -4,6 +4,7 @@ import { layoutOf } from '../content/journey.js';
 import { ETYPES } from '../content/shadows.js';
 import { DOOR_GROUPS, FIREFLY, LIGHT_MAX } from '../content/tuning.js';
 import { spawnEnemy } from './combat.js';
+import { frozenFireflies, seaPillars } from './pillars.js';
 import { parseLevel } from './sea.js';
 import { cueStory } from './story.js';
 
@@ -23,7 +24,8 @@ export function newState(sea, keepCrew, keep) {
     drops: [], chunks: [], slime: [], webs: [], torches: [], gemTaken: lv.gems.map(() => false),
     crew: startingCrew(lv, keepCrew),
     bullets: [], blobs: [], enemies: [], queue: [], freed: [],
-    ff: lv.fireflies.map((f, i) => ({ id: i, x: f.x, y: f.y, status: FIREFLY.LOOSE, ph: Math.random() * TAU, by: -1, heart: !!f.heart })).concat(lv.cages.map((c, i) => ({ id: 100 + i, x: c.x, y: c.y, status: FIREFLY.CAGED, ph: Math.random() * TAU, by: -1, cage: i }))),
+    ff: lv.fireflies.map((f, i) => ({ id: i, x: f.x, y: f.y, status: FIREFLY.LOOSE, ph: Math.random() * TAU, by: -1, heart: !!f.heart })).concat(lv.cages.map((c, i) => ({ id: 100 + i, x: c.x, y: c.y, status: FIREFLY.CAGED, ph: Math.random() * TAU, by: -1, cage: i }))).concat(frozenFireflies(lv)),
+    pillars: seaPillars(lv, lv.fireflies.length + lv.cages.length), marks: [], spring: 0,
     cages: lv.cages.map(() => ({ hp: 6, open: false })), moss: lv.moss.map(() => 0), spores: lv.spores.map(() => false),
     cps: lv.checkpoints.map(() => false), cp: { x: lv.start.x, y: lv.start.y },
     waves: lv.waves.map(() => false), beacon: lv.beacons.map(() => 0), latch: {}, doorOpen: Object.fromEntries(DOOR_GROUPS.map(g => [g, false])),

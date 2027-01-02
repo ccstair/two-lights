@@ -107,6 +107,11 @@ export function handleEvents(evs) {
       case 'ember': spawnParticles(ev.x, ev.y, '#ff9a3c', 1, 40, 2, .5); break;
       case 'grab': audio.grab(); break;
       case 'clank': audio.clank(); spawnParticles(ev.x, ev.y, '#d6dcea', 4, 80, 1.4, .4); break;
+      case 'chip': audio.chunk(); spawnParticles(ev.x, ev.y, '#d6eeff', 5, 90, 1.6, .5); break;
+      case 'pillarlit': audio.pillar(0); ring(ev.x, ev.y, 20, 210, .7, 'rgba(255,214,140,.9)', 3); spawnParticles(ev.x, ev.y, '#fff3cf', 14, 110, 2, .8); break;
+      case 'pillarcold': audio.sink(); ring(ev.x, ev.y, 120, 24, .6, 'rgba(168,220,255,.8)', 3); break;
+      case 'siege': audio.wave(); break;
+      case 'thaw': audio.pillar(ev.great ? 2 : 1); spawnParticles(ev.x, ev.y, '#d6eeff', 30, 170, 2.4, 1.1); spawnParticles(ev.x, ev.y, '#fff3cf', 16, 120, 2, 1); ring(ev.x, ev.y, 20, 250, .6, 'rgba(214,238,255,.9)', 4); screen.kick = .08; break;
       case 'cage': audio.cage(); toast('The cage is open', 2200); spawnParticles(ev.x, ev.y, '#d6dcea', 20, 120, 2, .9); break;
       case 'moss': audio.regen(); audio.firefly(3); toast('Glow moss: +1 light', 1600); spawnParticles(ev.x, ev.y, '#d8ff7a', 14, 70, 2, .9); break;
       case 'beep': audio.beep(); break;

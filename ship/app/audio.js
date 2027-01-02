@@ -56,5 +56,6 @@ export const audio = {
   maw() { this.tone(60, 1.2, 'sine', .07, 0, 140); this.noise(.8, .03, 200); },
   freed() { this.noise(.4, .06, 2200); [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, .7, 'sine', .05, i * .09)); },   // a cage gives, and the light in it rises
   sink() { this.tone(70, .12, 'sine', .035, 0, 45); },                                  // a shot gone into the cloak: nothing rings
+  pillar(how) { if (!how) { this.noise(.25, .05, 2600); this.tone(392, .6, 'sine', .05, 0, 523.25); } else { this.noise(.5, .06, 1800); [392, 523.25, 659.25, 783.99].slice(0, 2 + how).forEach((f, i) => this.tone(f, .7, 'sine', .05, i * .1)); } },   // the ice gives and starts to run; or it is gone, and what it held is out
   pall(breath) { if (breath) this.noise(1.1, .04, 300); else { this.tone(196, 1.2, 'sawtooth', .04, 0, 49); this.noise(.6, .05, 180); } },   // it draws breath; it puts a light out
 };

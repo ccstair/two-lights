@@ -10,7 +10,7 @@ export function parseLevel(sea) {
   const grid = def.map.map(r => [...r]);
   const rows = grid.length, cols = grid[0].length;
   const lv = { sea, name: def.name, hint: def.hint, act: def.act || '', bossKind: def.guardian, dim: !!def.dim, gemKinds: def.gemKinds || GEM_KINDS, stations: def.stations || [0, 1, 2, 3], actions: def.actions || {}, cageGuards: def.cageGuards || 3, grid, rows, cols, W: cols * CELL, H: rows * CELL,
-    start: null, nest: [], fireflies: [], checkpoints: [], waves: [], lurkers: [], beacons: [], doors: [], gems: [], boss: null, open: [], cages: [], moss: [], statics: [], spores: [], limbs: [], cur: new Map(), curCells: [] };
+    start: null, nest: [], fireflies: [], checkpoints: [], waves: [], lurkers: [], beacons: [], doors: [], gems: [], boss: null, open: [], cages: [], moss: [], statics: [], spores: [], limbs: [], pillars: [], cur: new Map(), curCells: [] };
   const rises = [], stands = {}, between = ps => ({ x: ps.reduce((s, p) => s + p.x, 0) / ps.length, y: ps.reduce((s, p) => s + p.y, 0) / ps.length });
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const ch = grid[r][c], x = (c + .5) * CELL, y = (r + .5) * CELL;
@@ -27,6 +27,7 @@ export function parseLevel(sea) {
       case 'U': case 'V': case 'T': case 'X': case 'Y': case 'Z': case 'O': case 'J': lv.doors.push({ c, r, g: ch.toLowerCase() }); break;
       case '<': case '>': case '^': case '_': lv.cur.set(r * cols + c, CUR_DIRS[ch]); lv.curCells.push({ c, r, d: CUR_DIRS[ch] }); break;
       case 'F': lv.cages.push({ x, y }); break;
+      case 'P': lv.pillars.push({ x, y }); break;
       case 'h': lv.moss.push({ x, y }); break;
       case 'd': lv.spores.push({ x, y }); break;
       case 'B': rises.push({ x, y }); break;

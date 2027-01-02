@@ -63,6 +63,7 @@ export function drawMini(v) {
   const g = mctx; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, mini.width, mini.height); g.drawImage(miniStatic, 0, 0);
   g.globalCompositeOperation = 'destination-in'; g.filter = 'blur(2px)'; g.drawImage(fog.mask, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'source-over'; g.setTransform(2, 0, 0, 2, 0, 0);
   const dot = (x, y, col, rad) => { if (!fogSeenAt(x, y)) return; g.fillStyle = col; g.beginPath(); g.arc(x / CELL * px, y / CELL * px, rad, 0, TAU); g.fill(); };
+  (v.pillars || []).forEach(p => { if (!p.free && p.great !== 2) dot(p.x, p.y, p.lit ? '#ffd27a' : '#a8dcff', 2.1); });
   v.ff.forEach(f => { if (f.status !== FIREFLY.ABOARD) dot(f.x, f.y, f.heart ? '#ffffff' : '#d8ff7a', f.heart ? 1.8 : 1.3); });
   lv.beacons.forEach((b, i) => dot(b.x, b.y, v.beacon[i] >= 1 ? '#ffd27a' : '#8a6cff', 1.6));
   lv.gems.forEach((gm, i) => { if (!v.gemTaken || !v.gemTaken[i]) dot(gm.x, gm.y, GEMS[gm.k].col, 1.6); });

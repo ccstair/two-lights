@@ -12,9 +12,9 @@ import { SCENES, SCRIPT } from '../ship/content/script.js';
 import { BOSS_DEF, STATIC_CH, WAVES } from '../ship/content/shadows.js';
 import { LIMB_CH, STATIONS } from '../ship/content/tuning.js';
 
-const LEGEND = new Set(['#.SNfgcLBuvtxyzUVTXYZojOJ<>^_Fhd', LIMB_CH, ...Object.keys(GEM_CH), ...Object.keys(STATIC_CH), ...Object.keys(WAVES)].join('')), MODES = ['phrygian', 'phrygDom', 'aeolian', 'dorian', 'harmMinor'];
+const LEGEND = new Set(['#.SNfgcLBuvtxyzUVTXYZojOJ<>^_FhdP', LIMB_CH, ...Object.keys(GEM_CH), ...Object.keys(STATIC_CH), ...Object.keys(WAVES)].join('')), MODES = ['phrygian', 'phrygDom', 'aeolian', 'dorian', 'harmMinor'];
 const PAINTS = ['sky', 'bark', 'lit', 'rim', 'moss', 'haze', 'canopy', 'fg', 'shaft', 'mote', 'dark', 'water'], MOMENTS = ['start', 'guardian', 'won', 'flee', 'heart', 'theft', 'victory'];
-const DOORS = 'uvtxyzoj', THINGS = { f: 'firefly', g: 'heart firefly', F: 'caged firefly', N: 'nest', B: 'guardian', c: 'crystal' };
+const DOORS = 'uvtxyzoj', THINGS = { f: 'firefly', g: 'heart firefly', F: 'caged firefly', P: 'pillar', N: 'nest', B: 'guardian', c: 'crystal' };
 
 // what the ship can get to from the start, with the doors of these letters shut and every other one open
 function reached(map, shut = '') {
@@ -39,7 +39,7 @@ export function wrongWithMap(map) {
   if (count('S') !== 1) return [...wrong, `the map has ${count('S')} starts`];
   if (!count('N')) wrong.push('the map has no nest');
   if (!count('B')) wrong.push('the map has no place for the guardian');
-  if (!count('f') && !count('g') && !count('F')) wrong.push('there are no fireflies to gather');
+  if (!count('f') && !count('g') && !count('F') && !count('P')) wrong.push('there are no fireflies to gather');
   for (const d of DOORS) if (!count(d) !== !count(d.toUpperCase())) wrong.push(`beacon '${d}' and door '${d.toUpperCase()}' need each other`);
   for (const D of lockedForGood(map)) wrong.push(`door '${D}' can never be opened: one of its beacons is behind a door that is still shut`);
   const seen = reached(map);

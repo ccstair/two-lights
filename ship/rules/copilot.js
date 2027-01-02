@@ -1,6 +1,7 @@
 /* The copilot, for playing alone: a medium-competent partner. Picks the station the human is not using by what is happening, steers along a
    grid path, aims with a little lag and scatter, and never dodges. Deliberately not optimal. */
 import { TAU, adiff, clamp, dist, lerpAngle, rnd } from '../../engine/math.js';
+import { actionAt, actionRest } from '../content/actions.js';
 import { BOSS_DEF, STATIC, kindOf } from '../content/shadows.js';
 import { BULLET_SPEED, CELL, FIREFLY, HOLD_MAX, LANTERN_ARC, SHIP_MAX, SHIP_R, STATION } from '../content/tuning.js';
 import { cloaked, floorOf, limbsOf, seek } from './combat.js';
@@ -37,6 +38,7 @@ export const copilot = {
     st.drops.forEach(d => { if (st.hold.length < HOLD_MAX) consider(d, 'gem', 0); });
     lv.beacons.forEach((b, i) => { if (st.beacon[i] < 1 && !b.timed) consider({ x: b.x, y: b.y + 120 }, 'beacon', 250); });
     lv.cages.forEach((c, i) => { if (!st.cages[i].open) consider({ x: c.x, y: c.y + 110 }, 'beacon', 200); });
+    st.pillars.forEach(p => { if (!p.free && !p.great) consider({ x: p.x, y: p.y + 110 }, 'beacon', p.lit ? -400 : 200); });   // beside a pillar, and there it stays while the pillar thaws
     lv.moss.forEach((m, i) => { if (st.moss[i] <= 0 && ship.light <= 2) consider(m, 'firefly', -100); });
     if (best) return best;
     if (lv.boss && !st.bossDead && BOSS_DEF[lv.bossKind].rooted) return { x: lv.boss.x, y: lv.boss.y + 400, why: 'boss' };   // clear of anything that stands round it
@@ -132,6 +134,10 @@ export const copilot = {
     const foes = st.enemies.filter(e => e.mode !== 'hide' && !cannotBeHurt(st, e) && dist(e.x, e.y, ship.x, ship.y) < (e.type === 'boss' || e.of !== undefined ? 560 : 380));
     const threats = st.blobs.filter(b => { const d = dist(b.x, b.y, ship.x, ship.y); return d < 260 && (b.vx * (ship.x - b.x) + b.vy * (ship.y - b.y)) > 0; });
     const beaconNear = lv.beacons.findIndex((b, i) => st.beacon[i] < 1 && dist(b.x, b.y, ship.x, ship.y) < 330);
+    const frozen = st.pillars.find(p => !p.free && !p.lit && !p.asleep && dist(p.x, p.y, ship.x, ship.y) < 380);   // a pillar near enough to wake
+    // shadows all round the ship, and a brace at the shield to throw them back with
+    const crowd = st.enemies.filter(e => e.mode !== 'hide' && e.type !== 'boss' && !kindOf(e).rooted && dist(e.x, e.y, ship.x, ship.y) < 165).length + threats.filter(b => dist(b.x, b.y, ship.x, ship.y) < 120).length;
+    const brace = (actionAt(lv, st.gems, STATION.SHIELD) || {}).id === 'brace' && actionRest(ship, STATION.SHIELD) <= 0;
     const nearest = foes.reduce((a, e) => (!a || worth(e, ship) < worth(a, ship)) ? e : a, null);
     const combat = foes.length > 0 || threats.length > 0;
     /* choose a station, but not too eagerly */
@@ -144,9 +150,10 @@ export const copilot = {
       if (this.idleT > 2.5 && free(STATION.HELM)) want = STATION.HELM;   // nothing to shoot from here: get the ship moving instead
       else if (combat) {
         const diving = foes.some(e => e.mode === 'dive' || e.mode === 'lunge');
-        if ((threats.length || diving) && free(STATION.SHIELD) && !(nearest && prized(nearest))) want = STATION.SHIELD;   // but an opening is worth a hit
+        if ((threats.length || diving || (brace && crowd >= 3)) && free(STATION.SHIELD) && !(nearest && prized(nearest))) want = STATION.SHIELD;   // but an opening is worth a hit
         else if (nearest) { const L = lightFor(nearest.x, nearest.y); want = free(L) ? L : free(otherLight(L)) ? otherLight(L) : free(STATION.SHIELD) ? STATION.SHIELD : STATION.HELM; }
       } else if (beaconNear >= 0) { const b = lv.beacons[beaconNear], L = lightFor(b.x, b.y); want = free(L) ? L : free(STATION.HELM) ? STATION.HELM : otherLight(L); }
+      else if (frozen) { const L = lightFor(frozen.x, frozen.y); want = free(L) ? L : free(STATION.HELM) ? STATION.HELM : otherLight(L); }
       else want = free(STATION.HELM) ? STATION.HELM : STATION.FRONT_LIGHT;
       if (want < 0 || !free(want)) want = [STATION.HELM, STATION.FRONT_LIGHT, STATION.SHIELD, STATION.BACK_LIGHT].find(free);
       if (want !== me.station) { setStation(st, 1, want); this.react = .3; this.idleT = 0; }
@@ -166,9 +173,10 @@ export const copilot = {
       let tx = null, ty = null;
       if (threats.length) { tx = threats[0].x; ty = threats[0].y; }
       else if (nearest) { tx = nearest.x; ty = nearest.y; }
-      if (tx === null) return { x: 0, y: 0 };
+      const d = brace && crowd >= 2 ? 1 : 0;
+      if (tx === null) return { x: 0, y: 0, d };
       const a = Math.atan2(ty - ship.y, tx - ship.x) + Math.sin(st.time * .7) * .12;
-      return { x: Math.cos(a), y: Math.sin(a) };
+      return { x: Math.cos(a), y: Math.sin(a), d };
     }
     // a light: pick something in this lantern's half, lead a little, scatter a little
     const centre = me.station === STATION.FRONT_LIGHT ? ship.a : ship.a + Math.PI;
@@ -177,6 +185,7 @@ export const copilot = {
     const cand = foes.filter(e => inArc(e.x, e.y)).sort((a, b) => worth(a, ship) - worth(b, ship));
     if (cand.length) { const e = cand[0], tt = dist(e.x, e.y, ship.x, ship.y) / BULLET_SPEED; aimAt = { x: e.x + e.vx * tt * .6, y: e.y + e.vy * tt * .6 }; }
     else if (beaconNear >= 0 && inArc(lv.beacons[beaconNear].x, lv.beacons[beaconNear].y)) aimAt = lv.beacons[beaconNear];
+    else if (frozen && inArc(frozen.x, frozen.y)) aimAt = frozen;
     else { const ci = lv.cages.findIndex((c, i) => !st.cages[i].open && dist(c.x, c.y, ship.x, ship.y) < 380 && inArc(c.x, c.y)); if (ci >= 0) aimAt = lv.cages[ci]; }
     if (!aimAt) { this.idleT += dt; if (this.idleT > 2.5) this.think = Math.min(this.think, .1); return { x: 0, y: 0 }; }
     this.idleT = 0;

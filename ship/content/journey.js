@@ -2,6 +2,7 @@
    A sea is known by its id everywhere; its number is only its place here, for showing and counting. */
 import { composeWorld } from './compose.js';
 import { composeGyres } from './gyres.js';
+import { composeMere } from './mere.js';
 import { LAYOUT } from './tuning.js';
 import frozenMere from './seas/frozen-mere/sea.js';
 import heartwood from './seas/heartwood/sea.js';
@@ -12,8 +13,8 @@ import warrens from './seas/warrens/sea.js';
 
 const SEAS = [shallows, warrens, undertow, nightSea, heartwood, frozenMere];
 
-// a sea's plan is its whole shape: a field with caves off it, or gyres round an eye. Its map.js says which, and gives the plan its settings
-const PLANS = { field: composeWorld, gyres: composeGyres };
+// a sea's plan is its whole shape: a field with caves off it, gyres round an eye, or a mere with a hall beyond it. Its map.js says which, and gives the plan its settings
+const PLANS = { field: composeWorld, gyres: composeGyres, mere: composeMere };
 export const layOut = settings => PLANS[settings.plan || 'field'](settings);
 
 export const JOURNEY = SEAS.map(sea => ({ ...sea, ...sea.map, map: layOut(sea.map) }));

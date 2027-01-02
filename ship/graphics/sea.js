@@ -291,6 +291,7 @@ export function drawDarkness({ v, lv, s, P, S, offx, offy, hole }) {
   lv.doors.forEach(d => { if (!v.doorOpen[d.g]) hole((d.c + .5) * CELL, (d.r + .5) * CELL, 90, .7); });
   lv.moss.forEach((m, i) => { if (v.moss && v.moss[i]) hole(m.x, m.y, 100, .8); });
   (v.freed || []).forEach(f => hole(f.x, f.y, f.out > 0 ? 60 : FREED_R + 40, f.out > 0 ? .6 : .95));
+  (v.pillars || []).forEach(p => { if (!p.free) hole(p.x, p.y, p.lit ? p.warmth + 50 : 110, p.lit ? .9 : .7); });
   v.enemies.forEach(e => { if (e.type === 'lightcage') hole(e.x, e.y, 120, .85); });
   v.enemies.forEach(e => { if (e.mode === 'heart') hole(e.x, e.y, 380, .9); if (kindOf(e).maw && e.mawOpen > .3) hole(e.x, e.y, 200 * e.mawOpen, .8); if (e.type === 'spore') hole(e.x, e.y, 80, .7); });
   hole(lv.nestC.x, lv.nestC.y, v.nestOpen ? 300 : 170, .9);

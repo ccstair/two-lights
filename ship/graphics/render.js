@@ -8,6 +8,7 @@ import { renderCtrl } from './controller.js';
 import { drawCanopy, drawForest } from './forest.js';
 import { drawGuide } from './guide.js';
 import { drawMini } from './map.js';
+import { drawMarks, drawPillars, drawSpring } from './mere.js';
 import { drawGuardianBar, drawHurt, drawStick, drawTally, drawTheft, drawTitleCard, drawVictory, drawVignette } from './overlay.js';
 import { drawBeacons, drawBlobs, drawCages, drawChunks, drawCrystals, drawCurrents, drawDarkness, drawDoors, drawFly, drawFreedLights, drawGems, drawMoss, drawNest, drawRing, drawSlime, drawTurningEye, drawSparks, drawTorches, drawWebs } from './sea.js';
 import { drawShadows } from './shadows.js';
@@ -53,6 +54,7 @@ export function render(v, now, dt) {
 
   drawBanks(f);
   drawCurrents(f);
+  drawMarks(f);
   drawTurningEye(f);
   drawMoss(f);
   drawCages(f);
@@ -62,6 +64,7 @@ export function render(v, now, dt) {
   drawRing(f);
   drawNest(f);
   drawCrystals(f);
+  drawPillars(f);
   // idle / stolen fireflies
   v.ff.forEach((f, i) => { if (f.status !== FIREFLY.ABOARD && seen(f.x, f.y, 60)) drawFly(ctx, f, i, t, dt, v); });
   drawLightArcs(f);
@@ -78,6 +81,7 @@ export function render(v, now, dt) {
   drawShield(f);
   drawShip(ctx, v, t);
   v.ff.forEach((f, i) => { if (f.status === FIREFLY.ABOARD) drawFly(ctx, f, i, t, dt, v); });
+  drawSpring(f);
   drawSparks(f);
   drawDarkness(f);
 

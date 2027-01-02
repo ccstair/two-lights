@@ -23,6 +23,7 @@ export const ETYPES = {
   whirl:   { r: 22, hp: 3,  speed: 0,   heavy: true, stays: true, rooted: true, letter: 'W' },
   spore:   { r: 18, hp: 4,  speed: 0 },
   skater:  { r: 17, hp: 3,  speed: 60,  lured: true, webbed: true, eatenAt: 2 },
+  flurry:  { r: 12, hp: 1,  speed: 165, lured: true, webbed: true, agile: true, eatenAt: 1 },   // comes straight at the ship, one of a circle of them
   mine:    { r: 11, hp: 1,  speed: 0,   big: true },
   trumpet: { r: 26, hp: 18, speed: 0,   big: true, stays: true, rooted: true, shut: .2, rests: { mode: '', tele: 0 } },   // a limb of the Siren Mother: tough until it sings
   lightcage: { r: 24, hp: 8, speed: 0,  big: true, stays: true, rooted: true, cage: true },   // a limb of the Big Dark in the Night Sea: one of the lantern's lights, caged
