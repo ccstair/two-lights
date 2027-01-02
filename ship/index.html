@@ -90,7 +90,7 @@
   /* what a gem just fitted does. On the refit screen each station says it itself */
   #toast.gem { background: rgba(6,10,14,.9); border-left: 4px solid var(--g); border-radius: 4px; font-size: 17px; line-height: 1.25; }
   #toast.gem span { display: block; margin-top: 3px; font-family: var(--sans); font-weight: 400; }
-  body.screen-refit #toast.gem { opacity: 0; }
+  body.screen-refit #toast.gem { opacity: 0; transition: none; }
   body.screen-open #dlg { opacity: 0; pointer-events: none; }
   #dlg.show ~ #toast { top: 150px; }
   #sub.show ~ #toast { top: 96px; }

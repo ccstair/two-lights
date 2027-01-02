@@ -15,6 +15,7 @@ test('the refit screen says what each station’s gem does, and what the one in 
   await openRefit(p); await expect(says(p, 0)).toContainText('dashes'); await expect(says(p, 3)).toBeHidden();
   await p.tap('#refit-hold .chip'); await expect(says(p, 0)).toContainText('Phoenix: The dash is a fireball'); await expect(says(p, 3)).toContainText('Flytrap I: A trap that swallows');
   await p.tap('#refit-hold .chip'); await expect(says(p, 3)).toBeHidden(); await expect(says(p, 0)).toContainText('dashes');   // put back
+  await p.page.evaluate(() => { const el = document.getElementById('toast'); el.textContent = 'another notice, still up'; el.classList.add('show'); }); await expect(p.$('#toast')).toHaveCSS('opacity', '1');   // the gem's takes its place
   await watchNotice(p);
   await p.tap('#refit-hold .chip'); await p.tap('#s-refit .rrow[data-s="0"] .rname'); await expect(says(p, 0)).toHaveText(/^The dash is a fireball/); await expect(says(p, 3)).toBeHidden();
   await expect.poll(() => p.page.evaluate(() => window.__notice.came)).toBe(true); expect(await p.page.evaluate(() => window.__notice.seen)).toBe(0);   // the station says it: no notice over the rows as well
