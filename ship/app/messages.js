@@ -1,6 +1,7 @@
 /* What the devices say to each other, and what each does about it. */
 import { $, keepAwake } from '../../engine/dom.js';
 import { net } from '../../engine/net.js';
+import { askSite, relayBook } from '../../engine/relays.js';
 import { cam } from '../../engine/screen.js';
 import { voice } from '../../engine/voice.js';
 import { isSea } from '../content/journey.js';
@@ -27,6 +28,7 @@ import { WAIT, lostLinkCard, partnerWaitCard, releaseCard } from './waiting.js';
 
 net.prefix = PEER_PREFIX;
 net.pass = passFor;
+net.relays = relayBook(askSite('../relays'));   // functions/relays.js answers
 net.inFront = () => document.visibilityState === 'visible';
 
 net.on = {

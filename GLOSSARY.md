@@ -18,7 +18,8 @@ The word on the left is the one to use. Some of the code is older than the words
 **Journey**: one crew's way through the five seas, from the dock to the end.
 **Save**: a journey as it is kept on a device. A device has three **slots** for them.
 **Log**: how each sea of a journey went. In code: `log`.
-**Link**: the direct connection between two devices, over which they send each other messages. In code: `conn`. _Avoid_: socket.
+**Link**: the connection between two devices, direct or through a relay, over which they send each other messages. In code: `conn`. _Avoid_: socket.
+**Relay**: a server that passes a link's messages on between two devices whose networks keep them apart. It cannot read them. In code: `relayBook()`, `net.relays`.
 **Beat**: the word a device says twice a second while its page is in front, so the other knows it is there. In code: `beat()`.
 **Quiet**: a device whose link is up but that has not been heard from for 2 s. In code: `net.quiet()`. _Avoid_: away, idle.
 **Pass**: what a phone calls itself to one host or TV, so it gets its own place back. In code: `passFor()`.

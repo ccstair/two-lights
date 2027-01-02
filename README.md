@@ -76,7 +76,7 @@ Eight short levels teach one idea each:
 
 There is also **Practice on one phone**: left thumb moves Sun, right thumb moves Moon.
 
-Phones talk to each other directly over WebRTC (PeerJS). The only outside service is PeerJS's free public signaling/relay server, used to find each other and, if a network is strict, to relay. If a connection will not come up on hospital wifi, switch both phones to cellular and try again.
+Phones talk to each other directly over WebRTC (PeerJS). PeerJS's free public server helps them find each other. In Lantern Ship, where two networks keep the phones apart, a relay passes on what they say without being able to read it ([setting it up](docs/decisions/0002-relays.md#setting-it-up)); Two Lights has none. If a connection will not come up on hospital wifi, switch both phones to cellular and try again.
 
 If a phone locks or the app goes to the background, the game pauses and reconnects by itself when you come back. The host phone keeps the game state, so if the host reloads the page the level restarts.
 

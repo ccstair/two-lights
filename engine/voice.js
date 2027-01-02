@@ -1,11 +1,11 @@
 /* Talk over the same connection as the game.
-   Tap the mic to share it. The microphone travels over the WebRTC session PeerJS already made, phone to phone, so nothing is stored or relayed by a server.
+   Tap the mic to share it. The microphone travels over the WebRTC session PeerJS already made, phone to phone or through the same relay, which cannot hear it. Nothing is stored.
    Either of you can turn yours on or off at any time; you hear your partner whenever theirs is on. */
 import { $ } from './dom.js';
 import { net } from './net.js';
 
-// Tap the mic to share it. The microphone travels over the WebRTC session PeerJS already made, phone to phone, so nothing
-// is stored or relayed by a server. Either of you can turn yours on or off at any time; you hear your partner whenever theirs is on.
+// Tap the mic to share it. The microphone travels over the WebRTC session PeerJS already made, as the game does:
+// nothing is stored, and a relay cannot hear it. Either of you can turn yours on or off at any time; you hear your partner whenever theirs is on.
 export const voice = {
   say(text, ms) {}, session(inCall) {}, wake() {}, changed() {},   // a game fills these in: a word to the player, the sound card, the mic button
   stream: null, call: null, on: false, partnerOn: false, remoteStream: null,

@@ -1,11 +1,8 @@
-/* Two phones that cannot reach each other directly talk through a relay. This asks whether the relays the game relies on answer, and how quick they are.
-   node bench/relay.js. It reaches the internet, unlike everything else here, and says nothing but hello. The servers are read from vendor/peerjs.min.js */
+/* Two phones that cannot reach each other directly talk through a relay. This asks the published game for its relays, as a phone does, and then whether each answers and how quick it is.
+   node bench/relay.js [the game's address]. It reaches the internet, unlike everything else here, and says nothing but hello */
 /* global RTCPeerConnection */
-const fs = require('fs'), path = require('path'), { chromium } = require('@playwright/test');
-const lib = fs.readFileSync(path.join(__dirname, '../../vendor/peerjs.min.js'), 'utf8');
-const [, urls, username, credential] = lib.match(/urls:(\["turn:[^\]]+\]),username:"([^"]+)",credential:"([^"]+)"/), relays = JSON.parse(urls);
-const ways = relays.flatMap(u => [u, u + '?transport=tcp']).map(u => [u, [{ urls: u, username, credential }]]);
-ways.push(['as the game has them', [{ urls: relays, username, credential }]]);
+const { chromium } = require('@playwright/test');
+const SITE = process.argv[2] || 'https://lantern-ship.pages.dev';
 
 // both ends in one page, allowed to use nothing but the relay: there and back for 100 small messages on a lane that loses what is lost
 const tryIt = async iceServers => {
@@ -22,6 +19,10 @@ const tryIt = async iceServers => {
   return { up, opened, back: trips.length, p50: trips[trips.length >> 1], p95: trips[Math.floor(trips.length * .95)] };
 };
 (async () => {
+  const answer = await fetch(new URL('/relays', SITE)), body = await answer.text(); let relays;
+  try { relays = JSON.parse(body).relays; } catch (e) {}   // a site without functions/relays.js gives a page instead
+  if (!answer.ok || !relays) { console.log(`${SITE} has no relays: ${answer.status} ${relays === undefined ? body.slice(0, 80) : ''}`); process.exitCode = 1; return; }
+  const ways = [...relays.flatMap(r => [].concat(r.urls).map(u => [u, [{ ...r, urls: u }]])), ['as the game has them', relays]];
   const browser = await chromium.launch(), page = await browser.newPage();
   const found = await Promise.all(ways.map(async ([name, servers]) => [name, await page.evaluate(tryIt, servers)]));
   for (const [name, r] of found) console.log(name.padEnd(48), r.up ? `opened in ${r.opened.toFixed(0)} ms, there and back p50 ${r.p50.toFixed(0)} p95 ${r.p95.toFixed(0)} ms, ${100 - r.back} of 100 lost` : `no answer in 12 s ${r.errors.join('; ')}`);

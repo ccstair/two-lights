@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 const listeners = () => { const on = {}; return { on(e, f) { (on[e] = on[e] || []).push(f); }, fire(e, x) { (on[e] || []).forEach(f => f(x)); } }; };
 let calls = [];
 const call = () => { const c = Object.assign(listeners(), { open: false, hungUp: false, close() { c.hungUp = true; } }); calls.push(c); return c; };
-globalThis.Peer = function () { return Object.assign(listeners(), { destroyed: false, disconnected: false, destroy() { this.destroyed = true; }, connect: call }); };
+let asked;   // what the last Peer was made with
+globalThis.Peer = function (...a) { asked = a.at(-1); return Object.assign(listeners(), { destroyed: false, disconnected: false, destroy() { this.destroyed = true; }, connect: call }); };
 const { net } = await import('../../engine/net.js');
 net.on = { status() {}, light() {}, code() {}, open() {}, joined() {}, left() {}, message() {}, ended() {} };
 
@@ -64,6 +65,12 @@ test('two phones that cannot reach each other are told so, until one answers', t
   t.mock.timers.tick(12_100); assert.equal(calls.length, 2); assert.match(said.at(-1)[0], /same Wi-Fi/); assert.equal(said.at(-1)[1], true);
   net.peer.fire('error', { type: 'peer-unavailable' }); t.mock.timers.tick(2600); assert.match(said.at(-1)[0], /Looking for ABCD/, 'nobody there is another matter');
   t.mock.timers.tick(12_100); answer(calls.at(-1)); assert.equal(said.at(-1)[0], 'Connected');
+});
+
+test('a call waits until it is known which relays there are, and is made with them', t => {
+  const was = net.relays; let waiting = true; net.relays = { servers: () => waiting ? ['stun'] : ['stun', 'relay'], waiting: () => waiting }; t.after(() => { net.relays = was; });
+  ringing(t); t.mock.timers.tick(1000); assert.equal(calls.length, 0);
+  waiting = false; t.mock.timers.tick(200); assert.equal(calls.length, 1); assert.deepEqual(asked.config.iceServers, ['stun', 'relay']);
 });
 
 // hosting, with the clock the test's

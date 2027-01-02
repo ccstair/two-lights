@@ -16,7 +16,7 @@ flowchart LR
   H -->|"snapshots"| G
 ```
 
-Cloudflare only delivers files. PeerJS only introduces the phones, or relays for them on a strict network. With a TV, the TV takes the host's place and both phones send it input.
+Cloudflare delivers files, and relays for two phones whose networks keep them apart. PeerJS only introduces the phones. With a TV, the TV takes the host's place and both phones send it input.
 
 | Mode | Runs the sea | Second player |
 |---|---|---|
@@ -61,6 +61,7 @@ Everything is a native ES module, so there is still no build step. The page list
 | controls | `engine/stick.js`, `myInput()` |
 | joining and messages | `engine/net.js`, `onMessage()` |
 | how much time a picture stands for | `evenClock()` in `engine/clock.js` |
+| relays | when to ask, `relayBook()` in `engine/relays.js`; what the site answers, `service/answer.js`; whom they are rented from, `functions/relays.js` |
 | the TV | `ship/app/tv.js`: `tvStart()`, `tvSync()` |
 | saves | `saveData()`, `persistSave()` |
 | starting a journey or a visit | `setSail()`; what a slot holds, `savedJourney()` |
@@ -76,6 +77,7 @@ Most of `ship/app/` works the page, the link or the sound, and only a browser ca
 | `ship/app/push.js` | whether a push is safe, still held, or due to be sent | `frame()`, `onMessage()` |
 | `ship/app/ahead.js` | where the guest's own ship, light or shield will be | `followSea()` |
 | `engine/seats.js` | which place a phone that calls gets | `net.seat()` |
+| `engine/relays.js` | when to ask for relays, and whether a call should wait for them | `net.dial()`, `peerOptions()` |
 | `ship/app/playout.js` | which moment of the host's time the guest's picture shows | `followSea()` |
 | `ship/app/parts.js` | which parts of a snapshot are sent, and how the others make it whole | `sendSnapshot()`, `NEWS` |
 | `ship/app/waiting.js` | why the sea is held, and what the card says | `frame()`, `tvSync()`, `setPartnerPaused()` |
@@ -196,7 +198,23 @@ stateDiagram-v2
 
 When a link opens, the phone that called says `hello` first, and again every second until it is answered (`sayHello()`). The device that runs the sea answers with its own (`greet()`), and a phone begins when it hears that. The order matters: Chrome now and then loses what the side that answered a call sends in the very turn its link opens.
 
-Two phones whose networks will not let them through to each other get no link at all. PeerJS names two relays for that, and on 2027-01-01 neither was there any more (`node bench/relay.js` asks again). The phone that called says so after one call with no answer, and that the same Wi-Fi helps.
+### When two networks keep the phones apart
+
+Then a link goes through a **relay**, and [decision 2](decisions/0002-relays.md) says whose and why. The browser tries the direct way too and prefers it.
+
+```mermaid
+sequenceDiagram
+  participant P as phone, engine/relays.js
+  participant S as the site, functions/relays.js
+  participant C as Cloudflare
+  P->>S: /relays, when a player hosts or joins
+  S->>C: the secret, and for how long
+  C->>S: a name and password that run out
+  S->>P: relays, seconds
+  Note over P: the call waits for this, 3 s at most
+```
+
+Each part knows one thing. `net` knows that there are relays (`net.relays`) and not where they come from. `relayBook()` knows when to ask and what to do meanwhile. `answerRelays()` speaks to phones and `rentFromCloudflare()` to Cloudflare. Without an answer the game plays as before, and only phones that cannot reach each other notice: the phone that called says so after one call with no answer, and that the same Wi-Fi helps.
 
 A guest makes one call at a time (`dial()`), however often it is asked to: by the matchmaker coming back, by the page coming to the front, by a retry. A call nobody answers in 12 s is hung up and made again.
 
