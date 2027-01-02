@@ -1,11 +1,11 @@
 /* What the guardians do. They take the same four things as the minds of other shadows. */
 import { TAU, clamp, dist, rnd } from '../../engine/math.js';
 import { kindOf } from '../content/shadows.js';
-import { LIGHT_MAX } from '../content/tuning.js';
 import { bossSpot, hurtShip, seek, spawnEnemy, spawnRing } from './combat.js';
 import { los, solidAt } from './sea.js';
+import { nightDarkMind } from './night-dark.js';
 import { motherMind } from './siren-mother.js';
-import { cue, cueStory, say } from './story.js';
+import { cue, say } from './story.js';
 
 export function guardianAsleep(st, e, go) {
   go.tx = go.ty = 0; go.lock = true; e.tele = 0; e.vx = e.vy = 0; e.mouth = .1 + .05 * Math.sin(st.time * 1.5);
@@ -34,7 +34,7 @@ export function guardianBlink(st, e, go, { dt, openSide }) {
   go.tx = go.ty = 0; go.lock = true; e.tele = 0; e.modeT -= dt;
   if (e.modeT > .5) e.sink = Math.min(1, (e.sink || 0) + dt * 2.6);
   else {
-    if (!e.blinked) { e.blinked = true; const p = bossSpot(st, e, openSide, kindOf(e).blinkTo); if (p) { e.x = p[0]; e.y = p[1]; } e.vx = e.vy = 0; st.events.push({ e: 'blink', x: e.x, y: e.y }); }
+    if (!e.blinked) { e.blinked = true; const p = e.spot || bossSpot(st, e, openSide, kindOf(e).blinkTo); e.spot = null; if (p) { e.x = p[0]; e.y = p[1]; } e.vx = e.vy = 0; st.events.push({ e: 'blink', x: e.x, y: e.y }); }
     e.sink = Math.max(0, (e.sink || 0) - dt * 2.6);
   }
   if (e.modeT <= 0) { e.mode = ''; e.sink = 0; e.cool = Math.max(e.cool, .9); }
@@ -134,11 +134,9 @@ function kingMind(st, e, go, { dt, ship }) {
   if (wounded) say(st, D.lines.wounded);
 }
 
+// the Big Dark in its own sea, where it has no cloak and nowhere to run
 function darkMind(st, e, go, { dt, ship, openSide }) {
   const D = kindOf(e), wounded = e.hp < D.hp * D.wounded, desperate = e.hp < D.hp * (D.desperate || 0);
-  if (D.flees && wounded && e.mode !== 'flee') { e.mode = 'flee'; e.modeT = 3; e.exposed = 0; st.events.push({ e: 'bossflee' }); cueStory(st, 'flee'); st.bossDead = true; st.dim = false; ship.light = LIGHT_MAX; }
-  if (e.mode === 'flee') { go.tx = -go.ux; go.ty = -go.uy; go.speed = 520; go.lock = true; e.modeT -= dt; if (e.modeT <= 0) { e.hp = 0; e.faded = true; } }
-  else {
   const want = openSide + Math.sin(e.wob * .5) * .9;
   const hov = 200 + 60 * Math.sin(e.wob * .31), px = ship.x + Math.cos(want) * hov, py = ship.y + Math.sin(want) * hov;
   const s = seek(st, e, px, py); go.tx = s.x; go.ty = s.y;
@@ -163,10 +161,9 @@ function darkMind(st, e, go, { dt, ship, openSide }) {
     else if (e.mode === 'stun') { go.tx = go.ty = 0; e.modeT -= dt; if (e.modeT <= 0) { e.mode = ''; e.chargeT = 7; } }
     else if (e.chargeT <= 0 && go.d < 420) { e.mode = 'windup'; e.modeT = 1; st.events.push({ e: 'rear', x: e.x, y: e.y }); }
   }
-  }
 }
 
-export const GUARDIAN_MINDS = { queen: queenMind, winter: queenMind, king: kingMind, mother: motherMind, dark: darkMind, dark2: darkMind };
+export const GUARDIAN_MINDS = { queen: queenMind, winter: queenMind, king: kingMind, mother: motherMind, dark: nightDarkMind, dark2: darkMind };
 
 export function guardianFindsAWay(st, e, go, { dt, ship }) {
   /* a guardian that cannot get at the ship does something about it. Out of sight for a few seconds, pushing at the bark and getting nowhere,

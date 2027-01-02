@@ -122,6 +122,11 @@ export function handleEvents(evs) {
       case 'gate': audio.maw(); toast('The roots close. Face the guardian.', 3000); ring(ev.x, ev.y, 520, 560, .8, 'rgba(196,150,255,.7)', 6); break;
       case 'bossheart': audio.nest(); MUSIC.stinger('victory'); titles.phase = { t: performance.now(), variant: seaDef((session.state || session.remote).sea).guardian, p: 'heart' }; screen.hitStop = Math.max(screen.hitStop, .25); ring(ev.x, ev.y, 40, 520, 1.4, 'rgba(255,224,170,.9)', 4); break;
       case 'bossmaw': audio.maw(); break;
+      case 'freed': audio.freed(); spawnParticles(ev.x, ev.y, '#ffe9a8', 40, 220, 2.4, 1.2); ring(ev.x, ev.y, 20, 340, .8, 'rgba(255,224,170,.9)', 4); screen.hitStop = Math.max(screen.hitStop, .12); break;
+      case 'sink': audio.sink(); spawnParticles(ev.x, ev.y, '#2a1446', 3, 40, 2.2, .35); break;
+      case 'fizz': spawnParticles(ev.x, ev.y, '#ffe9a8', 6, 70, 1.4, .4); break;
+      case 'breath': audio.pall(true); break;
+      case 'pall': audio.pall(false); ring(ev.x, ev.y, 340, 40, .7, 'rgba(120,60,200,.8)', 5); break;
       case 'swell': audio.trumpet(ev.job, false); break;
       case 'sing': audio.trumpet(ev.job, true); ring(ev.x, ev.y, 20, 160, .6, 'rgba(230,200,255,.7)', 3); break;
       case 'seed': ring(ev.x, ev.y, 40, 8, .35, 'rgba(255,190,120,.8)', 2); break;

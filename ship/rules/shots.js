@@ -3,7 +3,7 @@ import { TAU, adiff, clamp, dist, lerp, lerpAngle } from '../../engine/math.js';
 import { lightOf, shieldOf } from '../content/gems.js';
 import { ETYPES, STATIC, kindOf } from '../content/shadows.js';
 import { BEACON_HIT, BEACON_R, FIREFLY, SHIELD_ARC, SHIELD_R, SHIP_R } from '../content/tuning.js';
-import { burst, damageEnemy, hurtShip, igniteNear, igniteSlime, nearestShadow, spawnEnemy, spawnRing } from './combat.js';
+import { burst, damageEnemy, hurtShip, igniteNear, igniteSlime, inFreedLight, nearestShadow, spawnEnemy, spawnRing } from './combat.js';
 import { LIGHTS, SHIELDS } from './gems.js';
 import { solidAt } from './sea.js';
 import { podReach } from './stations.js';
@@ -168,6 +168,7 @@ export function flyBlobs(st, near) {
     const b = st.blobs[i];
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     if (blobIsDone(st, b, near)) { st.blobs.splice(i, 1); continue; }
+    if (!b.ref && inFreedLight(st, b.x, b.y)) { st.events.push({ e: 'fizz', x: b.x, y: b.y }); st.blobs.splice(i, 1); continue; }   // spit dies in a freed light
     if (!b.ref && shielded(b.x, b.y, 8)) { if (!shieldTurns(st, b, near)) st.blobs.splice(i, 1); continue; }
     if (dist(b.x, b.y, ship.x, ship.y) < SHIP_R + 7) { hurtShip(st, 0, 0, 0); st.blobs.splice(i, 1); }
   }

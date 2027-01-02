@@ -127,6 +127,38 @@ function drawTrumpet(g, e, t, { r }) {
   if (e.lurk) g.globalAlpha /= .45;
 }
 
+function drawLightCage(g, e, t, { r }) {
+  // one of the lantern's lights, caged: a domed cage on a foot, and inside it a flame that beats against the bars. It is the only warm thing in the lair
+  const beat = .8 + .2 * Math.sin(t * 7 + e.id), fx = e.x + Math.sin(t * 5 + e.id) * r * .22, fy = e.y + r * .1 + Math.cos(t * 6.3 + e.id) * r * .12;
+  if (e.lurk) g.globalAlpha *= .6;
+  g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 3.4, '255,140,40', .3 * beat); glow(g, fx, fy, r * .8, '255,150,50', .45 * beat); g.globalCompositeOperation = 'source-over';
+  g.fillStyle = '#ffc060'; g.beginPath(); g.moveTo(fx, fy - r * .42 * beat); g.quadraticCurveTo(fx + r * .3, fy, fx, fy + r * .3); g.quadraticCurveTo(fx - r * .3, fy, fx, fy - r * .42 * beat); g.fill();
+  g.strokeStyle = 'rgba(64,44,30,0.95)'; g.lineWidth = 3; g.lineCap = 'round';
+  g.beginPath(); g.arc(e.x, e.y - r * .35, r, Math.PI, TAU); g.stroke();
+  for (let k = -2; k <= 2; k++) { const x = e.x + k * r / 2.1, top = e.y - r * .35 - Math.sqrt(Math.max(0, 1 - (k / 2.1) ** 2)) * r; g.beginPath(); g.moveTo(x, top); g.lineTo(x, e.y + r); g.stroke(); }
+  g.lineWidth = 4; g.beginPath(); g.moveTo(e.x - r * 1.1, e.y + r); g.lineTo(e.x + r * 1.1, e.y + r); g.stroke();
+  g.beginPath(); g.arc(e.x, e.y - r * 1.35, r * .16, 0, TAU); g.stroke(); g.lineCap = 'butt';
+  if (e.hpf < 1) { g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 1.5; for (let k = 0; k < Math.round((1 - e.hpf) * 5); k++) { g.beginPath(); g.moveTo(e.x - r * .7 + k * r * .34, e.y - r * .1); g.lineTo(e.x - r * .45 + k * r * .34, e.y + r * .45); g.stroke(); } }
+  if (e.lurk) g.globalAlpha /= .6;
+}
+
+// the Big Dark's cloak, over it: smoke that shuts everything in but the eyes. In a freed light it is burnt off, and what is left of it streams away
+function drawCloak(g, e, t, r) {
+  if (e.cloak) {
+    g.fillStyle = 'rgba(5,2,12,.78)'; blobPath(g, e.x, e.y - r * .15, r * 1.32, t * .7, e.id + 3, 9); g.fill();
+    g.strokeStyle = 'rgba(120,60,200,.55)'; g.lineWidth = 2; blobPath(g, e.x, e.y - r * .15, r * 1.32, t * .7, e.id + 3, 9); g.stroke();
+    g.fillStyle = 'rgba(5,2,12,.5)'; blobPath(g, e.x, e.y - r * .15, r * 1.55, -t * .5, e.id + 7, 11); g.fill();
+    for (const sg of [-1, 1]) { g.fillStyle = PALE; g.beginPath(); g.ellipse(e.x + sg * r * .2, e.y - r * .36, r * .15, r * .05, -sg * .4, 0, TAU); g.fill(); }
+  } else if (!e.lurk) {
+    // bare: the light is on it, warm down one side, and its smoke burns off
+    g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y - r * .2, r * 1.7, '255,170,80', .4); g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = 'rgba(255,200,130,.85)'; g.lineWidth = 3; g.beginPath(); g.arc(e.x, e.y - r * .15, r * 1.05, 0, TAU); g.stroke();
+    g.strokeStyle = 'rgba(255,214,150,.6)'; g.lineWidth = 2.5; g.lineCap = 'round';
+    for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + e.id, u = (t * .9 + k * .37) % 1; g.globalAlpha = 1 - u; g.beginPath(); g.moveTo(e.x + Math.cos(a) * r * (1 + u * .2), e.y + Math.sin(a) * r * (1 + u * .2)); g.lineTo(e.x + Math.cos(a) * r * (1.2 + u * .7), e.y + Math.sin(a) * r * (1.2 + u * .7) - u * r * .4); g.stroke(); }
+    g.globalAlpha = 1; g.lineCap = 'butt';
+  }
+}
+
 function drawBrood(g, e, t, { r }) {
   // a great shadow moth: broad wings with hollow eyespots, a furred thorax, an abdomen swollen with glowing eggs, feathered antennae
   const m = e.mouth || 0, flap = .72 + .28 * Math.sin(t * 5 + e.id);
@@ -251,7 +283,7 @@ function drawSkater(g, e, t) {
 }
 
 // how each shadow looks, by type
-const PORTRAITS = { wisp: drawWisp, skater: drawSkater, hunter: drawHunter, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, trumpet: drawTrumpet, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter };
+const PORTRAITS = { wisp: drawWisp, skater: drawSkater, hunter: drawHunter, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, lightcage: drawLightCage, trumpet: drawTrumpet, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter };
 
 function drawEnemy(g, e, t, shipx, shipy) {
   const r = e.r;
@@ -295,18 +327,19 @@ function drawEnemy(g, e, t, shipx, shipy) {
     g.strokeStyle = `rgba(255,210,122,${.3 + .2 * Math.sin(t * 3)})`; g.lineWidth = 2; g.setLineDash([6, 9]); g.lineDashOffset = -t * 30; g.beginPath(); g.arc(e.x, e.y, r + 12, 0, TAU); g.stroke(); g.setLineDash([]);
     return;
   }
-  g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.4, '120,60,200', e.type === 'boss' ? .5 : .7); g.globalCompositeOperation = 'source-over';
+  if (!kindOf(e).cage) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.4, '120,60,200', e.type === 'boss' ? .5 : .7); g.globalCompositeOperation = 'source-over'; }   // a shadow's own violet; a caged light is no shadow
   g.strokeStyle = RIM; g.lineWidth = 1.6;
   (PORTRAITS[e.type] || drawBigDark)(g, e, t, { r, shipx, shipy });
+  if (kindOf(e).cloak) drawCloak(g, e, t, r);
   if (e.slow) { g.globalAlpha = .45; g.fillStyle = e.slow === 2 ? '#a8dcff' : '#8dff6a'; blobPath(g, e.x, e.y, r * .9, t, e.id); g.fill(); g.globalAlpha = 1; }
   if (e.burn) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y - r * .3, r * 1.6, '255,154,60', .35 + .25 * Math.sin(t * 30)); g.globalCompositeOperation = 'source-over'; }
   if (e.swallowed > 0) { g.globalAlpha = .55 + .35 * e.swallowed; g.fillStyle = '#8dff6a'; blobPath(g, e.x, e.y, r * (1.1 - .7 * e.swallowed), t * 2, e.id, 5); g.fill(); g.globalAlpha = 1; }
   if (e.flash > 0) { g.globalAlpha = .7; g.fillStyle = '#fff'; blobPath(g, e.x, e.y, r, t, e.id); g.fill(); g.globalAlpha = 1; }
 }
 
-// a guardian's limbs are hers: a root runs under the water from each to her
+// limbs that grow out of a guardian are hers: a root runs under the water from each to her. A cage is only kept
 function drawRoots(v, t) {
-  const of = v.enemies.find(e => e.type === 'boss' && kindOf(e).limbs); if (!of) return;
+  const of = v.enemies.find(e => e.type === 'boss' && kindOf(e).limbs && !ETYPES[kindOf(e).limbs.type].cage); if (!of) return;
   ctx.strokeStyle = 'rgba(70,130,80,0.35)'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.setLineDash([2, 12]);
   v.enemies.forEach(e => { if (e.type !== kindOf(of).limbs.type) return; const mx = (e.x + of.x) / 2 + Math.sin(t * 1.3 + e.id) * 14, my = (e.y + of.y) / 2 + Math.cos(t * 1.1 + e.id) * 14; ctx.beginPath(); ctx.moveTo(of.x, of.y); ctx.quadraticCurveTo(mx, my, e.x, e.y + e.r); ctx.stroke(); });
   ctx.setLineDash([]); ctx.lineCap = 'butt';
@@ -315,7 +348,7 @@ function drawRoots(v, t) {
 export function drawShadows({ v, s, t, seen }) {
   drawRoots(v, t);
   v.enemies.forEach(e => {
-    if (!seen(e.x, e.y, e.r * 2.6 + (e.type === 'whirl' ? 260 : e.type === 'boss' ? 240 : e.type === 'siphon' || e.flare > 0 ? 130 : 40))) return;
+    if (!seen(e.x, e.y, e.r * 2.6 + (e.type === 'whirl' ? 260 : e.type === 'boss' ? 240 : e.type === 'siphon' || e.type === 'lightcage' || e.flare > 0 ? 130 : 40))) return;
     if (e.flare > 0) { const fl = .8 + .2 * Math.sin(t * 15); ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, 120 * fl, '255,224,138', .6); ctx.globalCompositeOperation = 'source-over'; }
     drawEnemy(ctx, e, t, s.x, s.y);
     if (e.tele > 0) {
@@ -335,7 +368,7 @@ export function drawShadows({ v, s, t, seen }) {
       if (pr > 0) { ctx.strokeStyle = '#fff3cf'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(e.x, e.y, rr + 9, -Math.PI / 2, -Math.PI / 2 + TAU * pr); ctx.stroke(); }
       ctx.fillStyle = '#fff3cf'; ctx.font = `700 13px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pr > 0 ? 'HOLD' : 'FLY IN', e.x, e.y - rr - 18);
     }
-    if (e.type === 'boss' && !(e.roar > 0) && !(e.sink > .3) && (e.exposed || e.crack || (kindOf(e).maw && e.mawOpen > .5))) {
+    if (e.type === 'boss' && !(e.roar > 0) && !(e.sink > .3) && !e.lurk && (e.exposed || e.crack || (kindOf(e).maw && e.mawOpen > .5) || (kindOf(e).cloak && !e.cloak && e.mode !== 'flee'))) {
       // the weak point is open: a turning reticle and a word
       const rr = e.r + 22 + 3 * Math.sin(t * 8); ctx.strokeStyle = `rgba(255,154,192,${.6 + .3 * Math.sin(t * 8)})`; ctx.lineWidth = 2.5; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 60; ctx.beginPath(); ctx.arc(e.x, e.y, rr, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
       for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + t * 1.5; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * (rr - 6), e.y + Math.sin(a) * (rr - 6)); ctx.lineTo(e.x + Math.cos(a) * (rr + 8), e.y + Math.sin(a) * (rr + 8)); ctx.stroke(); }

@@ -3,7 +3,8 @@ import { TAU, clamp, dist, hash, lerp, lerpAngle } from '../../engine/math.js';
 import { DARK_RES, ctx, dark, dctx, glow, particles, quality, rings } from '../../engine/screen.js';
 import { lightOf } from '../content/gems.js';
 import { kindOf } from '../content/shadows.js';
-import { CELL, FIREFLY } from '../content/tuning.js';
+import { CELL, FIREFLY, FREED_R } from '../content/tuning.js';
+import { solidAt } from '../rules/sea.js';
 import { eyeTurns } from '../rules/siren-mother.js';
 import { blobPath, drawGem } from './brushes.js';
 
@@ -96,6 +97,25 @@ export function drawMoss({ v, lv, t, seen }) {
   });
 }
 
+// the lights the crew has let out of the Big Dark's cages: each burns where its cage stood and lights its room. Under a pall it is a coal, with smoke shut over it
+export function drawFreedLights({ v, t, seen }) {
+  (v.freed || []).forEach((f, i) => {
+    if (!seen(f.x, f.y, FREED_R)) return;
+    const beat = .85 + .15 * Math.sin(t * 5 + i * 2), out = f.out > 0;
+    ctx.globalCompositeOperation = 'lighter';
+    if (out) glow(ctx, f.x, f.y, 46, '255,150,80', .35 * beat);
+    else { glow(ctx, f.x, f.y, FREED_R, '255,210,140', .2 * beat); glow(ctx, f.x, f.y, 90, '255,236,190', .8 * beat); }
+    ctx.globalCompositeOperation = 'source-over';
+    // the edge of its light: what is inside this is safe from spit, and bare
+    ctx.strokeStyle = out ? 'rgba(120,60,200,.45)' : 'rgba(255,224,170,.4)'; ctx.lineWidth = 2; ctx.setLineDash([3, 13]); ctx.lineDashOffset = (out ? 1 : -1) * t * 14; ctx.beginPath(); ctx.arc(f.x, f.y, FREED_R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    if (out) { ctx.fillStyle = 'rgba(5,2,12,.7)'; blobPath(ctx, f.x, f.y, 40, t * .8, i + 5, 7); ctx.fill(); ctx.fillStyle = '#ff9a50'; ctx.beginPath(); ctx.arc(f.x, f.y, 4, 0, TAU); ctx.fill(); return; }
+    ctx.fillStyle = '#fff3cf'; ctx.beginPath(); ctx.moveTo(f.x, f.y - 20 * beat); ctx.quadraticCurveTo(f.x + 13, f.y, f.x, f.y + 13); ctx.quadraticCurveTo(f.x - 13, f.y, f.x, f.y - 20 * beat); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,236,190,.55)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + t * .3; ctx.beginPath(); ctx.moveTo(f.x + Math.cos(a) * 30, f.y + Math.sin(a) * 30); ctx.lineTo(f.x + Math.cos(a) * (42 + 6 * Math.sin(t * 4 + k)), f.y + Math.sin(a) * (42 + 6 * Math.sin(t * 4 + k))); ctx.stroke(); }
+    ctx.lineCap = 'butt';
+  });
+}
+
 export function drawCages({ v, lv, seen }) {
   // cages
   lv.cages.forEach((cg, i) => {
@@ -142,15 +162,18 @@ export function drawRing({ v, t, P, seen }) {
   if (v.arena && !v.bossDead && seen(v.arena.x, v.arena.y, v.arena.r + 70)) {
     // the ring: a circle of roots around the nest clearing, loose and faint while open, knotted shut and glowing once the guardian wakes
     const A = v.arena, closed = v.arenaClosed, N = 72, spin = closed ? t * .06 : 0;
-    if (closed) { ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(140,70,220,.35)'; ctx.lineWidth = 14; ctx.beginPath(); ctx.arc(A.x, A.y, A.r, 0, TAU); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
+    // roots grow across water only: where a lair's own walls stand on the ring, they are the ring
+    const wet = a => !solidAt(v, A.x + Math.cos(a) * A.r, A.y + Math.sin(a) * A.r), arcs = (draw) => { for (let i = 0; i < N; i++) { const a0 = i / N * TAU, a1 = (i + 1) / N * TAU; if (wet(a0) && wet(a1)) { ctx.beginPath(); ctx.arc(A.x, A.y, A.r, a0, a1 + .002); draw(); } } };
+    if (closed) { ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(140,70,220,.35)'; ctx.lineWidth = 14; arcs(() => ctx.stroke()); ctx.globalCompositeOperation = 'source-over'; }
     ctx.strokeStyle = closed ? `rgba(${P.bark[0]},.95)` : `rgba(${P.bark[0]},.45)`; ctx.lineCap = 'round';
     for (let i = 0; i < N; i++) {
       const a = i / N * TAU + spin, h1 = hash(i, 5), h2 = hash(i, 9), len = (closed ? 26 : 14) + 26 * h1, wob = Math.sin(t * 2 + i) * (closed ? 4 : 2);
+      if (!wet(a)) continue;
       const r0 = A.r + 10 + wob, r1 = A.r - len + wob, bend = (h2 - .5) * .12;
       ctx.lineWidth = closed ? 3 + 2.5 * h2 : 1.5 + h2; ctx.beginPath(); ctx.moveTo(A.x + Math.cos(a) * r0, A.y + Math.sin(a) * r0); ctx.quadraticCurveTo(A.x + Math.cos(a + bend) * (r0 + r1) / 2, A.y + Math.sin(a + bend) * (r0 + r1) / 2, A.x + Math.cos(a) * r1, A.y + Math.sin(a) * r1); ctx.stroke();
       if (closed && i % 3 === 0) { ctx.fillStyle = 'rgba(196,150,255,.8)'; ctx.beginPath(); ctx.arc(A.x + Math.cos(a) * (r1 + 6), A.y + Math.sin(a) * (r1 + 6), 1.8, 0, TAU); ctx.fill(); }
     }
-    if (!closed) { ctx.setLineDash([4, 14]); ctx.lineDashOffset = -t * 12; ctx.strokeStyle = 'rgba(196,150,255,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(A.x, A.y, A.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+    if (!closed) { ctx.setLineDash([4, 14]); ctx.lineDashOffset = -t * 12; ctx.strokeStyle = 'rgba(196,150,255,.35)'; ctx.lineWidth = 1.5; arcs(() => ctx.stroke()); ctx.setLineDash([]); }
     ctx.lineCap = 'butt';
   }
 }
@@ -267,6 +290,8 @@ export function drawDarkness({ v, lv, s, P, S, offx, offy, hole }) {
   lv.beacons.forEach((b, i) => hole(b.x, b.y, v.beacon[i] >= 1 ? 220 : 110, .9));
   lv.doors.forEach(d => { if (!v.doorOpen[d.g]) hole((d.c + .5) * CELL, (d.r + .5) * CELL, 90, .7); });
   lv.moss.forEach((m, i) => { if (v.moss && v.moss[i]) hole(m.x, m.y, 100, .8); });
+  (v.freed || []).forEach(f => hole(f.x, f.y, f.out > 0 ? 60 : FREED_R + 40, f.out > 0 ? .6 : .95));
+  v.enemies.forEach(e => { if (e.type === 'lightcage') hole(e.x, e.y, 120, .85); });
   v.enemies.forEach(e => { if (e.mode === 'heart') hole(e.x, e.y, 380, .9); if (kindOf(e).maw && e.mawOpen > .3) hole(e.x, e.y, 200 * e.mawOpen, .8); if (e.type === 'spore') hole(e.x, e.y, 80, .7); });
   hole(lv.nestC.x, lv.nestC.y, v.nestOpen ? 300 : 170, .9);
   v.ff.forEach(f => { if (f.status !== FIREFLY.ABOARD) hole(f.x, f.y, 70, .8); });
