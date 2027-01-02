@@ -18,6 +18,7 @@
 //   Q  siphon (opens its maw to drag the ship in, seeds mines; hit it while open)
 //   H  brood mother (spits goo that bursts into wisps)   W  whirl (no damage, makes a current around itself)
 //   d  doom spore (wakes when you come close, blooms into a spreading dark; shoot it first or flee)
+//   i  lighthouse (shoot it to light it: spit dies in its light, a cloak is off there, and it shows the way to the next)   q  a lighthouse within the Big Dark's breath
 // Each is flown bottom to top; compose.js stitches them on to a sea's open field.
 export const CAVES = {
 "shallows": {

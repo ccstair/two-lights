@@ -47,17 +47,23 @@ The word on the left is the one to use. Some of the code is older than the words
 **Release**: what came out together, by number. In code: `RELEASES`, `RELEASE`.
 **Sea**: one of the levels. Its **id** (`night-sea`) is what the code, saves and messages call it; its number is only its place in the journey, `seaNumber()`. In code: `sea`, `seaDef()`; the intro card says "World". _Avoid_: level, world.
 **Field**: the wide open middle of a sea, laid out by `composeWorld()`.
-**Plan**: the whole shape of a sea. A **field** with caves off it (`composeWorld()`), or **gyres** round an eye (`composeGyres()`). In code: `plan` in a sea's `map.js`, `layOut()`.
+**Plan**: the whole shape of a sea. A **field** with caves off it (`composeWorld()`), **gyres** round an eye (`composeGyres()`), or **islands** in open water (`composeIslands()`). In code: `plan` in a sea's `map.js`, `layOut()`.
 **Gyre**: a ring of current. Undertow has two, the outer one clockwise and the inner one the other way. _Avoid_: ring, which is the guardian's.
 **Track**: every cell of a gyre that is equally far out from the middle. A ship the stream carries stays in its track. _Avoid_: lane, which is a link's.
 **Shore**, **isle**, **eye**: the rock outside the outer gyre, the rock between the two, and the rock in the middle, with the guardian's lair cut into it and the nest in that. The **eye gate** is the eye's door.
 **Throat** and **Spout**: the two currents through the isle. The Throat takes the inside tracks of the outer gyre in; the Spout takes the outside tracks of the inner gyre out.
 **Pool**: a small hand-drawn calm water off a gyre's bank. In code: `POOLS`.
+**Island**: a small hand-drawn place in the open water of the Night Sea: a lighthouse and what is gathered round it. They stand in a ring round the lair, and the **harbour**, where the ship starts, is the southernmost. In code: `ISLANDS`, `islands` in a sea's `map.js`. _Avoid_: isle, which is Undertow's rock.
+**Reef**: a lone rock in open water. In code: `reefs` in a sea's `map.js`.
+**Lighthouse**: a lamp on an island of the Night Sea, dark until it is shot. Lit, it is a **light**, as a freed light is; it gives the lantern a light back; a ship that goes dark wakes beside it; and it **shows** the two lighthouses nearest it, with a beam over the water and on the small map. In code: `lighthouse` on a beacon, `lighthouses`, `LIGHTHOUSE_CH`.
+**Way**: the open water between a lighthouse and one it shows. In code: `shows`.
+**Light**: water where spit dies, a cloak is off and nothing hides: round a freed light, or round a lighthouse that burns. In code: `inLight()`.
+**Gutter**: what a lighthouse within the Big Dark's breath does once a ship has stood in its light a while: its flame is torn at for a breath, and then a pall puts it out. In code: `gutters` on the lighthouse, `breath`.
 **Cave**: a small hand-drawn map stitched on to the field. In code: `CAVES`. _Avoid_: pocket, level.
 **Nest**: where a sea ends, and where its guardian rises.
 **Ring**: the roots that close round the nest for the fight. In code: `arena`.
 **Lair**: ground drawn for one guardian's fight, laid over the middle of a field in place of the clearing round the nest. Its walls stand where the ring would, and roots close only its door. The Night Sea's is a cross: a **nave** up from the field, a **crossing** with the nest in it, and three **rooms** off the crossing. Undertow's is cut into the eye and is the Siren Mother's **choir**: a **porch** inside the eye gate, with a crystal; a **neck** up through the ring; the **round**, with her and the nest in the middle of it; and three **stalls** off the round, with a **pillar** in the mouth of each. In code: `lair` in a sea's `map.js`, `LAIRS`.
-**Crystal**: where the ship wakes after going dark. In code: `checkpoint`, `cps`.
+**Crystal**: where the ship wakes after going dark, unless a lighthouse was lit since. In code: `checkpoint`, `cps`, and `cp` for where it will wake.
 **Beacon** and **door**: shoot the one to open the other. A **timed door** shuts again unless the ship gets through.
 
 **Guide**: the gold arrow, and the ringing on the small map, that show the way to a door that just opened or to the next beacon it needs. In code: `guide`.
@@ -97,8 +103,12 @@ The word on the left is the one to use. Some of the code is older than the words
 **Goes under**: how the Siren Mother falls. Her strength gone, she sinks slowly, what is hers bursts one thing after another, the eye comes to rest, and the gem she kept comes aboard. In code: `falls`.
 **Caged light**: a limb of the Big Dark in the Night Sea: one of the three lights it took from the lantern, in a cage in a room of its lair. In code: `lightcage`, and the trait `cage`. _Avoid_: cage on its own, which holds a firefly.
 **Freed light**: a caged light shot open. It burns where its cage stood and lights the room: in it the Big Dark has no cloak and no bite but its charge, and spit dies. Each one lets the Big Dark be burnt down by a share and no further. In code: `freed`, `inFreedLight()`, `FREED_R`.
-**Cloak**: what keeps the Big Dark of the Night Sea from all harm in the dark. It is off in a freed light, and while the Big Dark reels from a charge. In code: `cloak`, `cloaked()`.
-**Pall**: what the Big Dark breathes over a freed light to put it out for a while. In code: `out` on the freed light.
+**Cloak**: what keeps the Big Dark of the Night Sea, and its shades, from all harm in the dark. It is off in a light, and while the Big Dark reels from a charge. Cloaked, a shadow is **cloaked**; without it, **bare**. In code: `cloak`, `cloaked()`.
+**Shade**: a scrap of the Big Dark's cloak. It hunts as a hunter does, guards the cages of the Night Sea, and goes back into the dark if it loses the ship. In code: `shade`, and `guards` in a sea's `map.js`.
+**Pall**: what the Big Dark breathes over a freed light to put it out for a while, and what comes over a lighthouse that gutters. While it draws the breath, that light is **torn** at. In code: `PALL`, `out` and `torn` on the light.
+**Gather**: what the Big Dark does for a second before it spits: its mouth is alight through the cloak. In code: `gatherT`, and the event `gather`.
+**Spent**: a freed light that has done all it can, because the share it was worth is burnt. The Big Dark then **cowers**: it draws its cloak about it, keeps to the dark, and leaves a ship in that light alone. In code: `spent`.
+**Thief**: a magpie the Big Dark lets out of its cloak for a firefly aboard. A firefly it brings home the Big Dark **keeps**, and is the stronger for, until it runs. In code: `thief` in `BOSS_DEF`, and the events `thief` and `fed`.
 **Firefly**: gather them all to raise the guardian. In code: `ff`, with a `status` from `FIREFLY`: loose, aboard, stolen or caged. A **heart firefly** is a cave's prize; a **caged firefly** has to be shot free.
 **Heart**: what the last Big Dark leaves, for the lantern to be carried into. Its event is `bossheart`; the heart firefly's is `heart`.
 

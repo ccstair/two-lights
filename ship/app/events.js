@@ -127,6 +127,12 @@ export function handleEvents(evs) {
       case 'fizz': spawnParticles(ev.x, ev.y, '#ffe9a8', 6, 70, 1.4, .4); break;
       case 'breath': audio.pall(true); break;
       case 'pall': audio.pall(false); ring(ev.x, ev.y, 340, 40, .7, 'rgba(120,60,200,.8)', 5); break;
+      case 'lighthouse': audio.lighthouse(); spawnParticles(ev.x, ev.y, '#ffe9a8', 36, 200, 2.4, 1.2); ring(ev.x, ev.y, 20, 340, .8, 'rgba(255,224,170,.9)', 4); break;
+      case 'lighthouses': audio.lighthouse(); break;
+      case 'gather': audio.gather(); break;
+      case 'thief': audio.thief(); spawnParticles(ev.x, ev.y, '#c496ff', 10, 90, 2, .6); break;
+      case 'fed': audio.fed(); ring(ev.x, ev.y, 130, 30, .5, 'rgba(216,255,122,.9)', 3); spawnParticles(ev.x, ev.y, '#d8ff7a', 12, 60, 2, .7); break;
+      case 'cower': audio.cower(); ring(ev.x, ev.y, 190, 80, .7, 'rgba(120,60,200,.8)', 4); break;
       case 'swell': audio.trumpet(ev.job, false); break;
       case 'sing': audio.trumpet(ev.job, true); ring(ev.x, ev.y, 20, 160, .6, 'rgba(230,200,255,.7)', 3); break;
       case 'seed': ring(ev.x, ev.y, 40, 8, .35, 'rgba(255,190,120,.8)', 2); break;
