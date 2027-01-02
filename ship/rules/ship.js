@@ -7,6 +7,7 @@ import { act, restActions } from './actions.js';
 import { damageEnemy, hurtShip, riseBoss } from './combat.js';
 import { HELMS } from './gems.js';
 import { collide, curAt, solidAt } from './sea.js';
+import { sirenWater } from './siren-mother.js';
 import { say } from './story.js';
 
 // every hand does what its station does. Says which of the helm and the shield a hand is working
@@ -127,12 +128,12 @@ function feedPhoenix(st, e, tier) {
 
 function carryShip(st, dt) { const { ship } = st, cu = curAt(st, ship.x, ship.y); if (cu) { ship.x += cu[0] * CUR_SPEED * dt; ship.y += cu[1] * CUR_SPEED * dt; } }
 
-// currents carry the ship; a whirl swings it round, and an open maw drags it in
+// currents carry the ship; a whirl swings it round, and an open maw drags it in, unless its owner is reeling
 function driftInWater(st, dt) {
-  const { ship } = st; carryShip(st, dt);
+  const { ship } = st; carryShip(st, dt); sirenWater(st, dt);
   st.enemies.forEach(e => {
     if (e.type === 'whirl' && e.hp > 0) { const d = dist(e.x, e.y, ship.x, ship.y); if (d < 250 && d > 1) { const ox = (ship.x - e.x) / d, oy = (ship.y - e.y) / d, f = 1 - d / 250; ship.x += (-oy * 150 + ox * 90) * f * dt; ship.y += (ox * 150 + oy * 90) * f * dt; } }
-    if (kindOf(e).maw && e.mode === 'open') { const d = dist(e.x, e.y, ship.x, ship.y), { maw, hp, wounded } = kindOf(e), pull = e.hp < hp * wounded ? maw.wounded : maw.pull; if (d < maw.reach && d > 1) { ship.vx += (e.x - ship.x) / d * pull * dt; ship.vy += (e.y - ship.y) / d * pull * dt; } }
+    if (kindOf(e).maw && e.mode === 'open' && !(e.reel > 0)) { const d = dist(e.x, e.y, ship.x, ship.y), { maw } = kindOf(e), { pull } = maw; if (d < maw.reach && d > 1) { ship.vx += (e.x - ship.x) / d * pull * dt; ship.vy += (e.y - ship.y) / d * pull * dt; } }
   });
 }
 
@@ -169,7 +170,7 @@ export function goDark(st, { ship }) {
     st.enemies = st.enemies.filter(e => STATIC[e.type] || (e.type === 'magpie' && st.ff.some(f => f.status === FIREFLY.STOLEN && f.by === e.id)));
     st.enemies.forEach(e => { if (STATIC[e.type]) { e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; e.tx = undefined; if (e.type === 'boss') { e.mode = ''; e.exposed = 0; } Object.assign(e, kindOf(e).rests); } });
     st.ambientT = 10;
-    if (inRing) { st.enemies = st.enemies.filter(e => e.type !== 'boss'); riseBoss(st); }   // the scenario is strung again: the guardian back in the nest, whole, the ring open
+    if (inRing) { st.enemies = st.enemies.filter(e => e.type !== 'boss' && e.of === undefined); riseBoss(st); }   // the scenario is strung again: the guardian back in the nest, whole, the ring open
   }
 }
 

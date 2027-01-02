@@ -55,7 +55,7 @@ Everything is a native ES module, so there is still no build step. The page list
 | a cave or a pool | `ship/content/caves.js` and `ship/content/pools.js`, as ASCII art; the plan builds the sea round them |
 | what gems and combos do | numbers, `ship/content/gems.js`; the rest, `ship/rules/gems.js`; fitting, `fitGem()` |
 | what a tap asks for | `ship/content/actions.js`, `ship/rules/actions.js` |
-| how a shadow behaves | `ship/rules/minds.js`; a guardian, `ship/rules/guardians.js` and `BOSS_DEF` |
+| how a shadow behaves | `ship/rules/minds.js`; a guardian, `ship/rules/guardians.js` and `BOSS_DEF`; the Siren Mother and her trumpets, `ship/rules/siren-mother.js` |
 | how a shadow looks | `ship/graphics/shadows.js` |
 | what a guest is told | `ship/rules/snapshot.js`: `snapshot()`, `guestView()`, `hostView()` |
 | how it gets there | `engine/net.js`: `send()` for what must arrive, `sendNewest()` for what is soon out of date |

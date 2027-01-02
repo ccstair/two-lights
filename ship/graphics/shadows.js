@@ -108,6 +108,25 @@ function drawSiphon(g, e, t, { r }) {
   eyes(g, e.x, e.y + r * .3, 11, 0, 3, PALE);
 }
 
+const TRUMPET_HUE = { pull: '159,243,236', seed: '255,190,120', spit: '255,150,200' };   // the colour of each trumpet's voice: the current's, a mine's, her own
+
+function drawTrumpet(g, e, t, { r }) {
+  // one of the Siren Mother's trumpets: a stalk out of the water and a bell on it. Shut it is a dim bud; swelling it fattens; singing it flares wide and rings
+  const hue = TRUMPET_HUE[e.job] || TRUMPET_HUE.spit, sings = e.mode === 'sing', wide = sings ? 1 : (e.tele || 0) * .6, sway = Math.sin(t * 2 + e.id) * 3;
+  if (e.lurk) g.globalAlpha *= .45;
+  g.strokeStyle = 'rgba(90,160,90,0.8)'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(e.x, e.y + r); g.quadraticCurveTo(e.x + sway * 2, e.y + r * .4, e.x + sway, e.y - r * .1); g.stroke(); g.lineCap = 'butt';
+  g.fillStyle = 'rgba(70,140,80,0.8)'; leafPath(g, e.x - r * .7, e.y + r * .8, 14, 5, Math.PI + .4); g.fill(); leafPath(g, e.x + r * .7, e.y + r * .8, 14, 5, -.4); g.fill();
+  const bx = e.x + sway, by = e.y - r * .2, w = r * (.55 + .5 * wide), h = r * (.75 + .15 * wide);
+  g.beginPath(); g.moveTo(bx - r * .22, by + h * .6); g.quadraticCurveTo(bx - w * .6, by, bx - w, by - h * .7); g.quadraticCurveTo(bx, by - h * (1 - .45 * wide), bx + w, by - h * .7); g.quadraticCurveTo(bx + w * .6, by, bx + r * .22, by + h * .6); g.closePath();
+  g.fillStyle = '#241040'; g.fill(); g.strokeStyle = `rgba(${hue},${sings ? 1 : .55})`; g.lineWidth = 2.5; g.stroke();
+  g.fillStyle = `rgba(${hue},${.25 + .65 * wide})`; g.beginPath(); g.ellipse(bx, by - h * .62, w * .72, h * (.1 + .2 * wide), 0, 0, TAU); g.fill();
+  if (sings) {
+    g.globalCompositeOperation = 'lighter'; glow(g, bx, by - h * .6, r * 2.2, hue, .5 + .2 * Math.sin(t * 14)); g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = `rgba(${hue},.6)`; g.lineWidth = 2; for (let k = 0; k < 3; k++) { const u = (t * 1.4 + k / 3) % 1; g.globalAlpha = (1 - u) * (e.lurk ? .45 : 1); g.beginPath(); g.arc(bx, by - h * .6, r * (.8 + u * 2.2), -Math.PI * .85, -Math.PI * .15); g.stroke(); } g.globalAlpha = 1;
+  }
+  if (e.lurk) g.globalAlpha /= .45;
+}
+
 function drawBrood(g, e, t, { r }) {
   // a great shadow moth: broad wings with hollow eyespots, a furred thorax, an abdomen swollen with glowing eggs, feathered antennae
   const m = e.mouth || 0, flap = .72 + .28 * Math.sin(t * 5 + e.id);
@@ -232,7 +251,7 @@ function drawSkater(g, e, t) {
 }
 
 // how each shadow looks, by type
-const PORTRAITS = { wisp: drawWisp, skater: drawSkater, hunter: drawHunter, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter };
+const PORTRAITS = { wisp: drawWisp, skater: drawSkater, hunter: drawHunter, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, trumpet: drawTrumpet, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter };
 
 function drawEnemy(g, e, t, shipx, shipy) {
   const r = e.r;
@@ -285,7 +304,16 @@ function drawEnemy(g, e, t, shipx, shipy) {
   if (e.flash > 0) { g.globalAlpha = .7; g.fillStyle = '#fff'; blobPath(g, e.x, e.y, r, t, e.id); g.fill(); g.globalAlpha = 1; }
 }
 
+// a guardian's limbs are hers: a root runs under the water from each to her
+function drawRoots(v, t) {
+  const of = v.enemies.find(e => e.type === 'boss' && kindOf(e).limbs); if (!of) return;
+  ctx.strokeStyle = 'rgba(70,130,80,0.35)'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.setLineDash([2, 12]);
+  v.enemies.forEach(e => { if (e.type !== kindOf(of).limbs.type) return; const mx = (e.x + of.x) / 2 + Math.sin(t * 1.3 + e.id) * 14, my = (e.y + of.y) / 2 + Math.cos(t * 1.1 + e.id) * 14; ctx.beginPath(); ctx.moveTo(of.x, of.y); ctx.quadraticCurveTo(mx, my, e.x, e.y + e.r); ctx.stroke(); });
+  ctx.setLineDash([]); ctx.lineCap = 'butt';
+}
+
 export function drawShadows({ v, s, t, seen }) {
+  drawRoots(v, t);
   v.enemies.forEach(e => {
     if (!seen(e.x, e.y, e.r * 2.6 + (e.type === 'whirl' ? 260 : e.type === 'boss' ? 240 : e.type === 'siphon' || e.flare > 0 ? 130 : 40))) return;
     if (e.flare > 0) { const fl = .8 + .2 * Math.sin(t * 15); ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, 120 * fl, '255,224,138', .6); ctx.globalCompositeOperation = 'source-over'; }

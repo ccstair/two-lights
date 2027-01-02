@@ -122,6 +122,9 @@ export function handleEvents(evs) {
       case 'gate': audio.maw(); toast('The roots close. Face the guardian.', 3000); ring(ev.x, ev.y, 520, 560, .8, 'rgba(196,150,255,.7)', 6); break;
       case 'bossheart': audio.nest(); MUSIC.stinger('victory'); titles.phase = { t: performance.now(), variant: seaDef((session.state || session.remote).sea).guardian, p: 'heart' }; screen.hitStop = Math.max(screen.hitStop, .25); ring(ev.x, ev.y, 40, 520, 1.4, 'rgba(255,224,170,.9)', 4); break;
       case 'bossmaw': audio.maw(); break;
+      case 'swell': audio.trumpet(ev.job, false); break;
+      case 'sing': audio.trumpet(ev.job, true); ring(ev.x, ev.y, 20, 160, .6, 'rgba(230,200,255,.7)', 3); break;
+      case 'seed': ring(ev.x, ev.y, 40, 8, .35, 'rgba(255,190,120,.8)', 2); break;
       case 'wake': audio.rear(); break;
       case 'doorshut': audio.door(); doorShut(ev); break;
       case 'doorlatch': audio.checkpoint(); stopGuide(); toast('Through! That door stays open now', 2600); break;

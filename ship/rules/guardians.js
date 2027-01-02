@@ -4,6 +4,7 @@ import { kindOf } from '../content/shadows.js';
 import { LIGHT_MAX } from '../content/tuning.js';
 import { bossSpot, hurtShip, seek, spawnEnemy, spawnRing } from './combat.js';
 import { los, solidAt } from './sea.js';
+import { motherMind } from './siren-mother.js';
 import { cue, cueStory, say } from './story.js';
 
 export function guardianAsleep(st, e, go) {
@@ -130,23 +131,6 @@ function kingMind(st, e, go, { dt, ship }) {
       else e.modeT = .55;
     }
   }
-  if (wounded) say(st, D.lines.wounded);
-}
-
-function motherMind(st, e, go, { dt, ship }) {
-  // the Siren Mother: rooted to her lair; opens her maw to drag the ship in and seed mines; shoot her while she is open
-  const D = kindOf(e), wounded = e.hp < D.hp * D.wounded;
-  go.tx = go.ty = 0; e.cool -= dt;
-  if (e.mode !== 'open' && e.mode !== 'closed') { e.mode = 'closed'; e.cool = 3; }
-  if (e.mode === 'closed') { e.mawOpen = Math.max(0, (e.mawOpen || 0) - dt * 2); if (e.cool <= 0 && go.d < 900) { e.mode = 'open'; e.cool = wounded ? 5 : 4.2; st.events.push({ e: 'bossmaw', x: e.x, y: e.y }); } }
-  else {
-    e.mawOpen = Math.min(1, (e.mawOpen || 0) + dt * 2.5);
-    if (Math.random() < dt * (wounded ? 1.1 : .7) && st.enemies.filter(z => z.type === 'mine').length < 10) { const tw = Math.random() < .5, a = tw ? Math.atan2(go.uy, go.ux) + rnd(-.55, .55) : Math.random() * TAU, dd = tw ? clamp(go.d - rnd(70, 150), e.r + 40, 400) : rnd(e.r + 40, 320); const mx = e.x + Math.cos(a) * dd, my = e.y + Math.sin(a) * dd; if (!solidAt(st, mx, my)) spawnEnemy(st, 'mine', mx, my); }
-    if (Math.random() < dt * (wounded ? .8 : .3)) { const a = Math.atan2(go.uy, go.ux) + rnd(-.3, .3); st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, life: 4.5 }); e.mouth = .4; }
-    if (e.cool <= 0) { e.mode = 'closed'; e.cool = wounded ? 3.2 : 4.5; }
-  }
-  e.farT = go.d > 560 || !los(st, e.x, e.y, ship.x, ship.y) ? (e.farT || 0) + dt : 0;
-  if (e.farT > 5) { e.farT = 0; if (st.enemies.filter(z => z.type === 'hunter').length < 3) spawnRing(st, 'hunter', 2, .4); }
   if (wounded) say(st, D.lines.wounded);
 }
 
