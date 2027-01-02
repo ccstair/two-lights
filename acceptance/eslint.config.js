@@ -11,6 +11,8 @@ module.exports = [
   { ignores: ['vendor/', '**/node_modules/', 'acceptance/results*/'] },
   { files: ['*.js'], languageOptions: { sourceType: 'script', globals: { ...globals.browser, Peer: 'readonly' } }, rules: mistakes },
   { files: ['engine/**/*.js', 'ship/**/*.js', 'examples/**/*.js'], languageOptions: { sourceType: 'module', globals: { ...globals.browser, Peer: 'readonly', qrcode: 'readonly' } }, rules: mistakes },
+  // what runs on the site and not on a phone
+  { files: ['service/**/*.js', 'functions/**/*.js'], languageOptions: { sourceType: 'module', globals: globals.serviceworker }, rules: mistakes },
   // the rules, the content and the app's decisions must run without a page: no document, no window
   { files: ['ship/content/**/*.js', 'ship/rules/**/*.js', 'ship/app/push.js', 'ship/app/save-data.js', 'ship/app/waiting.js'], languageOptions: { globals: Object.fromEntries(Object.keys(globals.browser).map(g => [g, 'off'])) } },
   ...LAYERS.map(layer),

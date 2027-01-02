@@ -30,6 +30,7 @@ npm run bench                  # the benchmarks, alone on a quiet machine, about
 | [pair](specs/pair.spec.js) | joining, stations, pausing, conversations, dropping out |
 | [tv](specs/tv.spec.js) | lobby, controllers, copilot, dropping out |
 | [journey](specs/journey.spec.js) | every sea to the next, and the ending |
+| [relay](specs/relay.spec.js) | two devices that cannot reach each other, with a relay and without |
 | [engine](specs/engine.spec.js) | a second, tiny game on the same engine |
 | [chaos](specs/chaos.spec.js) | a slow link, a frozen link, a helm that lets go, the matchmaker dying, both phones mashed at random |
 
@@ -55,13 +56,13 @@ The faults come from the harness, not from a tool. Gremlin and its kind break se
 
 [bench/lossy-link.js](bench/lossy-link.js) plays two browsers over a link that loses packets, and says how often the guest's picture stood still: `node bench/lossy-link.js 3 40` for 3% lost and 40 ms each way. It also says how soon the guest's own ship answers on the guest's own screen. It has no budget yet.
 
-[bench/relay.js](bench/relay.js) asks whether the relays the game relies on are there. It is the one thing here that reaches the internet.
+[bench/relay.js](bench/relay.js) asks the published game for its relays and tries each: `node bench/relay.js`. It is the one thing here that reaches the internet.
 
 ## What they cannot see
 
 - The phones are desktop browsers with a phone's screen size and touch. `android` is Chromium and `iphone` is WebKit, which is close to Safari but is not Safari on an iPhone. The TV is Chromium at 1080p, not a television.
 - In the `iphone` project the guest is still Android, because two headless WebKits on one machine cannot connect to each other.
-- Sound, heat, haptics, frame rate, and the public PeerJS service and its relay.
+- Sound, heat, haptics, frame rate, the public PeerJS service, and Cloudflare's relays. The tests have a small relay of their own ([relay-server.js](relay-server.js)).
 - Difficulty. The journey carries the ship from place to place and strikes guardians down by hand.
 - Two Lights, the older game.
 

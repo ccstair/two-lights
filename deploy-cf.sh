@@ -19,6 +19,7 @@ $W pages project list 2>/dev/null | grep -q " $PROJECT " || $W pages project cre
 fi
 OUT=$(mktemp -d)
 rsync -a --exclude .git --exclude .wrangler --exclude .gitignore --exclude '*.sh' --exclude '.env*' --exclude '.dev.vars*' --exclude screenshot.jpg --exclude .DS_Store \
-  --exclude /acceptance --exclude /docs --exclude /.github --exclude /AGENTS.md --exclude /CLAUDE.md --exclude /GEMINI.md --exclude /GLOSSARY.md --exclude /deploy --exclude /examples --exclude node_modules --exclude /vendor/README.md --exclude /vendor/SHA256SUMS ./ "$OUT/"
+  --exclude /acceptance --exclude /docs --exclude /.github --exclude /AGENTS.md --exclude /CLAUDE.md --exclude /GEMINI.md --exclude /GLOSSARY.md --exclude /deploy --exclude /functions --exclude /service --exclude /examples --exclude node_modules --exclude /vendor/README.md --exclude /vendor/SHA256SUMS ./ "$OUT/"
+# wrangler finds functions/ here, in the folder it runs in, and publishes it beside the files
 $W pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true --force
 rm -rf "$OUT"

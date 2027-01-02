@@ -40,5 +40,5 @@ The first two are one release and the third is another. With the third, at 40 ms
 
 ## Still to find out
 
-- **A relay.** Phones that cannot reach each other directly were meant to go through PeerJS's free relays. Both are gone: `eu-0.turn.peerjs.com` and `us-0.turn.peerjs.com` have no address at any name service asked (2027-01-01, `node bench/relay.js`). So two players whose networks keep them apart, which is likeliest with one on mobile data, cannot play together today. The game now tells them. To let them play takes a relay of our own, or a paid one, and something that hands out passwords for it. Not decided.
+- **A relay.** Phones that cannot reach each other directly were meant to go through PeerJS's free relays. Both are gone: `eu-0.turn.peerjs.com` and `us-0.turn.peerjs.com` have no address at any name service asked (2027-01-01, `node bench/relay.js`). Settled in [decision 2](0002-relays.md).
 - How the guess feels next to a wall, in a current and in a fight, on two real phones.

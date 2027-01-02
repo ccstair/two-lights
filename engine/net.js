@@ -1,6 +1,7 @@
-/* Phone to phone, or phones to a TV, over WebRTC. PeerJS introduces them; nothing passes through a server of ours.
+/* Phone to phone, or phones to a TV, over WebRTC. PeerJS introduces them. Where two networks keep them apart, a relay passes on what it cannot read.
    This knows seats and messages, not what the messages mean: a game sets net.prefix and fills in net.on. */
 
+import { NO_RELAYS } from './relays.js';
 import { BEAT_MS, QUIET_MS, placeFor } from './seats.js';
 
 // A flat battery or a lost signal says no goodbye: the link turns "disconnected", and PeerJS waits for "failed", which can take minutes. A link that has
@@ -34,6 +35,7 @@ function sayNewest(c, msg) {
 export const net = {
   peer: null, conn: null, conns: [null, null], code: null, role: null, wantReconnect: false, retryT: null, rangAt: 0, unanswered: false, count: 0, beatT: null, beatAt: 0,
   prefix: '',   // goes before every code, so games and versions that cannot talk never meet
+  relays: NO_RELAYS,   // which relays there are, as relayBook() in relays.js has it
   pass: () => '',   // given a code, what this phone calls itself in that game: the same when it comes back. It goes with the call, through the matchmaker, so it must say nothing about the player
   inFront: () => true,   // whether this page is on the screen. One that is not keeps its link, but nobody is playing there
   // what a game hears: status(text, isError), light('ok' | 'warn'), code(letters), open(), joined(), left(), message(data, seat), call(mediaCall), ended(), and for a TV padJoined(seat), padLeft(seat)
@@ -44,13 +46,15 @@ export const net = {
     this.role = asTv ? 'tv' : 'host'; this.code = this.genCode(); this.wantReconnect = true;
     this.on.code(this.code);
     this.status('Connecting to the matchmaking service…'); this.destroyPeer(); this.startBeat();
-    const p = this.peer = new Peer(this.prefix + this.code, { debug: 1 });
+    const p = this.peer = new Peer(this.prefix + this.code, this.peerOptions());
     p.on('open', () => { if (this.peer !== p) return; this.status(asTv ? '' : 'Waiting for your partner…'); this.on.light('warn'); this.on.open(); });
     p.on('connection', c => { if (this.peer === p) this.seat(c, Date.now() + PLACE_MS); });
     p.on('call', mc => { if (this.peer === p && this.role !== 'tv') this.on.call(mc); });
     p.on('disconnected', () => { if (this.peer === p && this.wantReconnect) setTimeout(() => { try { if (this.peer === p && !p.destroyed) p.reconnect(); } catch (e) {} }, 800); });
     p.on('error', err => { if (this.peer !== p) return; if (err.type === 'unavailable-id') { this.host(asTv); return; } this.status(friendlyError(err), true); this.on.light('warn'); });
   },
+  // PeerJS reads the list anew for every link, so what is known by then counts. The first look asks for relays: by the first call the answer is there
+  peerOptions() { const { relays } = this; relays.servers(); return { debug: 1, config: { get iceServers() { return relays.servers(); } } }; },
   // a phone calls: give it the place it had, or a free one, or that of a phone long quiet. While there is none, ask again until `until`
   seat(c, until) {
     const p = this.peer, now = Date.now(), tv = this.role === 'tv', pass = (c.metadata && c.metadata.pass) || '', links = (tv ? this.conns : [this.conn && this.conn.open ? this.conn : null]).map(l => l && { pass: l.pass, heardAt: l.heardAt });
@@ -74,7 +78,7 @@ export const net = {
   join(code) {
     this.role = 'guest'; this.unanswered = false; this.code = code; this.wantReconnect = true; this.on.code(code);
     this.status('Connecting to the matchmaking service…'); this.destroyPeer(); this.startBeat();
-    const p = this.peer = new Peer({ debug: 1 });
+    const p = this.peer = new Peer(this.peerOptions());
     p.on('open', () => { if (this.peer === p) { this.dial(); this.on.open(); } });
     p.on('call', mc => { if (this.peer === p) this.on.call(mc); });
     p.on('disconnected', () => { if (this.peer === p && this.wantReconnect) setTimeout(() => { try { if (this.peer === p && !p.destroyed) p.reconnect(); } catch (e) {} }, 800); });
@@ -89,6 +93,7 @@ export const net = {
   dial() {
     if (!this.peer || this.peer.destroyed || this.role !== 'guest' || this.connected) return;
     if (this.conn) { const left = RING_MS - (Date.now() - this.rangAt); if (left > 0) { this.scheduleDial(left); return; } this.hangUp(); this.unanswered = true; }
+    if (this.relays.waiting()) { this.scheduleDial(100); return; }
     // the matchmaker knows the code, or it would have said so, and still no link: most likely the two networks will not let the phones through to each other
     if (this.unanswered) this.status('The other phone does not answer. If its code is still on its screen, the two cannot reach each other: put both on the same Wi-Fi. Trying again…', true); else this.status('Looking for ' + this.code + '…');
     this.rangAt = Date.now();
