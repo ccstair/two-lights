@@ -6,6 +6,7 @@ import { FIREFLY, SHIELD_R, STATION } from '../content/tuning.js';
 import { SHIELDS } from './gems.js';
 import { freedLightsBurn } from './night-dark.js';
 import { magpiesCarry, moveShadows, sendShadows } from './shadows.js';
+import { lampsRelight, platesRide } from './shell-king.js';
 import { crewWork, goDark, holdInRing, moveShip } from './ship.js';
 import { bramblePatrols, driftHazards, flyBlobs, flyBullets, flytrapHunts } from './shots.js';
 import { shieldArc } from './stations.js';
@@ -48,6 +49,7 @@ export function step(st, inputs, dt) {
   bramblePatrols(st, near);
   flytrapHunts(st, near);
   moveShadows(st, near);
+  platesRide(st);
   magpiesCarry(st, near);
   flyBlobs(st, near);
   goDark(st, near);
@@ -56,6 +58,7 @@ export function step(st, inputs, dt) {
   holdInRing(st, near);
   lightCrystals(st, near);
   workDoors(st, near);
+  lampsRelight(st, dt);
   wakeGrowths(st, near);
   sendShadows(st, got, near);
   openNest(st, got, near);

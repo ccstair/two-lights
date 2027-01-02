@@ -7,7 +7,8 @@
    lured      goes to a light instead of the ship                                   agile    turns quickly
    heavy      a Lure shot stands beside it, not on it                               eatenAt  the tier of Flytrap shield that can swallow it
    big        it goes with a bang                                                   webbed   a web holds it
-   letter     on a map                                                              cage     shot open, the light in it burns where it stood */
+   letter     on a map                                                              cage     shot open, the light in it burns where it stood
+   loosens    a plate of a guardian's shell: shots are turned until it is loose */
 export const ETYPES = {
   wisp:    { r: 14, hp: 1,  speed: 78,  webbed: true, lured: true, eatenAt: 1 },
   hunter:  { r: 15, hp: 2,  speed: 175, webbed: true, lured: true, agile: true, eatenAt: 1 },
@@ -26,6 +27,7 @@ export const ETYPES = {
   mine:    { r: 11, hp: 1,  speed: 0,   big: true },
   trumpet: { r: 26, hp: 18, speed: 0,   big: true, stays: true, rooted: true, shut: .2, rests: { mode: '', tele: 0 } },   // a limb of the Siren Mother: tough until it sings
   lightcage: { r: 24, hp: 8, speed: 0,  big: true, stays: true, rooted: true, cage: true },   // a limb of the Big Dark in the Night Sea: one of the lantern's lights, caged
+  plate:   { r: 14, hp: 10, speed: 0,  big: true, stays: true, rooted: true, loosens: true, rests: { crack: 0 } },   // a limb of the Shell King: a plate of his shell, which rides on him
 };
 
 /* The guardians: each a bigger, meaner cousin of a shadow the crew has already met. Besides the traits above:
@@ -37,14 +39,16 @@ export const ETYPES = {
    floor      the share of its strength that is left for when its limbs are gone: each limb lost frees an equal share of the rest
    turns      how fast it turns the water round itself at the last            maw      shut, soft: how much of a shot gets through it shut, and while it reels
    cloak      wrapped in the dark: nothing hurts it but in a freed light
+   den        the door it shuts itself behind, by the letter of its beacons; they light again when it falls     fell     what is said when it falls, if it is not gone
    lines      what is said of it, by id */
 export const BOSS_DEF = {
   queen:  { name: 'the Hollow Mother', r: 54, hp: 55,  look: 'brood',    ep: 'First brood of the Dark',           ph: { 2: 'Wounded. She calls her hunters.' },
     wounded: .5, unstuck: 'blink', blinkTo: 300, rests: { chargeT: 5 }, lines: { wounded: 'queenp2' } },
   winter: { name: 'the Winter Mother', r: 56, hp: 120, look: 'brood',    ep: 'The cold the Dark left behind',      ph: { 2: 'She swoops now. Block her, then burn.' },
     wounded: .5, unstuck: 'blink', blinkTo: 300, rests: { chargeT: 5 }, lines: { wounded: 'winterp2' } },
-  king:   { name: 'the Shell King',    r: 50, hp: 75,  look: 'carapace', ep: 'A shell like a mountain',           ph: { 2: 'He charges twice now. Block, then burn.' },
-    wounded: .5, unstuck: 'burrow', blinkTo: 230, shell: true, rests: { chargesAgain: true }, lines: { wounded: 'kingp2', burrow: 'king_burrow', crack: 'king_crack' } },
+  king:   { name: 'the Shell King',    r: 50, hp: 80,  look: 'carapace', ep: 'A shell like a mountain',           ph: { 2: 'One plate gone.', 3: 'Two plates gone. He wants his den.', 4: 'No shell left.' },
+    unstuck: 'burrow', blinkTo: 230, shell: true, limbs: { type: 'plate', jobs: ['left', 'right', 'brow'], out: 34 }, floor: .1, den: 'z', fell: 'The dark is out of the Shell King',
+    lines: { plate: 'king_plate', den: 'kingp2', bare: 'king_bare', burrow: 'king_burrow', crack: 'king_crack' } },
   mother: { name: 'the Siren Mother',  r: 62, hp: 100,  look: 'siphon',   ep: 'Keeper of the Dark\u2019s gate',    ph: { 2: 'One voice gone.', 3: 'Two voices gone.', 4: 'No voice left. She turns the sea itself.' },
     rooted: true, limbs: { type: 'trumpet', jobs: ['pull', 'seed', 'spit'], out: 230 }, floor: .4, turns: 130, maw: { pull: 390, reach: 760, shut: 0, soft: 2 }, rests: { mawOpen: 0 }, ending: { phase: 'theft', lasts: 16 }, lines: { first: 'mother_voice', last: 'motherp2' } },
   dark:   { name: 'the Big Dark',      r: 72, hp: 90,  look: 'boss',     ep: 'Everything the lights left behind', ph: { 2: 'One light freed.', 3: 'Two lights freed.', 4: 'The last light. It has nowhere to hide.' },

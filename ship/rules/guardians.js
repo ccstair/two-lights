@@ -4,6 +4,7 @@ import { kindOf } from '../content/shadows.js';
 import { bossSpot, hurtShip, seek, spawnEnemy, spawnRing } from './combat.js';
 import { los, solidAt } from './sea.js';
 import { nightDarkMind } from './night-dark.js';
+import { shellKingMind } from './shell-king.js';
 import { motherMind } from './siren-mother.js';
 import { cue, say } from './story.js';
 
@@ -69,71 +70,6 @@ function queenMind(st, e, go, { dt, ship, openSide }) {
   if (wounded) say(st, D.lines.wounded);
 }
 
-function kingMind(st, e, go, { dt, ship }) {
-  /* the Shell King: armoured all round. He prowls a ring round the ship instead of walking at it, and has four moves, never the same twice running:
-     a charge (block it and the shell cracks); a scuttle sideways and a charge from the new angle; a burrow that comes up under the ship
-     (get clear and he lands on his back, cracked); and thrown clods when the ship keeps its distance. Run him head-first into the bark and that cracks him too */
-  const D = kindOf(e), wounded = e.hp < D.hp * D.wounded;
-  e.crack = Math.max(0, e.crack - dt); e.tele = 0;
-  if (!e.dir) e.dir = e.id % 2 ? 1 : -1;
-  if (e.mode === 'stun') e.mode = 'stunned';
-  if (e.mode === 'stunned') { go.tx = go.ty = 0; e.modeT -= dt; if (e.modeT <= 0) { e.mode = ''; e.cool = wounded ? 1 : 1.7; } }
-  else if (e.mode === 'windup') {
-    go.tx = go.ty = 0; e.face = Math.atan2(go.uy, go.ux); e.modeT -= dt;
-    if (e.modeT <= 0) { const lx = ship.x + ship.vx * .22 - e.x, ly = ship.y + ship.vy * .22 - e.y, lm = Math.hypot(lx, ly) || 1; e.mode = 'charge'; e.modeT = .85; e.dvx = lx / lm; e.dvy = ly / lm; st.events.push({ e: 'lunge', x: e.x, y: e.y }); }
-  }
-  else if (e.mode === 'charge') { go.tx = e.dvx; go.ty = e.dvy; go.speed = 540; go.lock = true; e.face = Math.atan2(go.ty, go.tx); e.modeT -= dt; if (e.modeT <= 0) { e.mode = ''; e.cool = wounded && !e.chargesAgain ? .4 : 1.8; e.chargesAgain = wounded && !e.chargesAgain; if (e.chargesAgain) e.last = ''; } }
-  else if (e.mode === 'skitter') { go.tx = -go.uy * e.dir; go.ty = go.ux * e.dir; go.speed = 430; go.lock = true; e.face = Math.atan2(go.uy, go.ux); e.modeT -= dt; if (e.modeT <= 0) { e.mode = 'windup'; e.modeT = wounded ? .5 : .65; st.events.push({ e: 'rear', x: e.x, y: e.y }); } }
-  else if (e.mode === 'throw') {
-    go.tx = go.ty = 0; e.face = Math.atan2(go.uy, go.ux); e.modeT -= dt; e.tele = clamp(1 - e.modeT / .55, 0, 1);
-    if (e.modeT <= 0) {
-      const lt = Math.min(.8, go.d / 240 * .6), base = Math.atan2(ship.y + ship.vy * lt - e.y, ship.x + ship.vx * lt - e.x), n = wounded ? 2 : 1;
-      for (let k = -n; k <= n; k++) { const a = base + k * .22; st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * 240, vy: Math.sin(a) * 240, life: 3.6 }); }
-      e.mouth = .5; st.events.push({ e: 'spit', x: e.x, y: e.y }); e.mode = ''; e.cool = wounded ? 1 : 1.5;
-    }
-  }
-  else if (e.mode === 'sink') { go.tx = go.ty = 0; go.lock = true; e.sink = Math.min(1, (e.sink || 0) + dt * 2.6); if (e.sink >= 1) { e.mode = 'burrow'; e.modeT = wounded ? 1.7 : 2.3; st.events.push({ e: 'burrow', x: e.x, y: e.y }); say(st, D.lines.burrow); } }
-  else if (e.mode === 'burrow') {
-    // under the ground and after the ship; nothing touches him. The mound shows where he is
-    go.tx = go.ty = 0; go.lock = true; e.sink = 1; e.vx = e.vy = 0; e.modeT -= dt;
-    const sp = Math.min(go.d, (wounded ? 335 : 290) * dt); e.x += go.ux * sp; e.y += go.uy * sp;
-    const q = e.r * .7, free = !(solidAt(st, e.x, e.y) || solidAt(st, e.x + q, e.y) || solidAt(st, e.x - q, e.y) || solidAt(st, e.x, e.y + q) || solidAt(st, e.x, e.y - q));
-    if ((go.d < 44 || e.modeT <= 0) && (free || e.modeT < -1)) { e.aimed = go.d < 130; e.mode = 'rumble'; e.modeT = wounded ? .75 : .9; st.events.push({ e: 'rumble', x: e.x, y: e.y }); }
-  }
-  else if (e.mode === 'rumble') {
-    go.tx = go.ty = 0; go.lock = true; e.sink = 1; e.vx = e.vy = 0; e.modeT -= dt;
-    if (e.modeT <= 0) {
-      e.sink = 0; st.shake = Math.max(st.shake, .7); st.events.push({ e: 'erupt', x: e.x, y: e.y }); e.face = Math.atan2(go.uy, go.ux);
-      if (go.d < 112) { hurtShip(st, -go.ux, -go.uy, 380); e.mode = ''; e.cool = 1.5; }
-      else if (e.aimed) { e.mode = 'stunned'; e.modeT = 2.5; e.crack = 4; st.events.push({ e: 'crack', x: e.x, y: e.y }); say(st, D.lines.crack, true); }
-      else { e.mode = ''; e.cool = .8; }
-    }
-  }
-  else {
-    // the prowl: round the ship on a ring, closing or backing off to hold it; the other way round now and then, and whenever the bark is in the way
-    const ringR = wounded ? 215 : 255, rad = clamp((go.d - ringR) / 110, -1, 1);
-    let px = go.ux * rad - go.uy * e.dir * .9, py = go.uy * rad + go.ux * e.dir * .9; const pm = Math.hypot(px, py) || 1; px /= pm; py /= pm;
-    if (solidAt(st, e.x + px * (e.r + 34), e.y + py * (e.r + 34))) { e.dir = -e.dir; e.turn = rnd(1.5, 3); const s2 = seek(st, e, ship.x, ship.y); px = s2.x; py = s2.y; }
-    e.turn = (e.turn === undefined ? rnd(2, 4) : e.turn) - dt; if (e.turn <= 0) { e.dir = -e.dir; e.turn = rnd(1.8, 4); }
-    go.tx = px; go.ty = py; go.speed = wounded ? 180 : 150; e.face = Math.atan2(go.uy, go.ux); e.sink = 0;
-    e.cool -= dt;
-    if (e.cool <= 0) {
-      let pick;
-      if (e.chargesAgain) pick = 'windup';                                       // the second charge of a pair
-      else if (go.d > 520) pick = 'sink';
-      else if (go.d > 370) pick = e.last === 'throw' ? 'sink' : 'throw';
-      else if (!e.n) pick = 'windup';                                 // the first is always the plain charge: it teaches the fight
-      else { const o = ['windup', 'skitter', 'sink'].filter(m => m !== e.last); pick = o[Math.floor(Math.random() * o.length)]; }
-      e.last = pick; e.n = (e.n || 0) + 1; e.mode = pick;
-      if (pick === 'windup') { e.modeT = wounded ? .7 : 1; st.events.push({ e: 'rear', x: e.x, y: e.y }); if (wounded && st.enemies.filter(z => z.type === 'hunter').length < 3) spawnRing(st, 'hunter', 2, .4); }
-      else if (pick === 'skitter') { e.modeT = .4; e.dir = Math.random() < .5 ? 1 : -1; st.events.push({ e: 'dive', x: e.x, y: e.y }); }
-      else if (pick === 'sink') { e.sink = 0; e.stun = 0; }
-      else e.modeT = .55;
-    }
-  }
-  if (wounded) say(st, D.lines.wounded);
-}
-
 // the Big Dark in its own sea, where it has no cloak and nowhere to run
 function darkMind(st, e, go, { dt, ship, openSide }) {
   const D = kindOf(e), wounded = e.hp < D.hp * D.wounded, desperate = e.hp < D.hp * (D.desperate || 0);
@@ -163,7 +99,7 @@ function darkMind(st, e, go, { dt, ship, openSide }) {
   }
 }
 
-export const GUARDIAN_MINDS = { queen: queenMind, winter: queenMind, king: kingMind, mother: motherMind, dark: nightDarkMind, dark2: darkMind };
+export const GUARDIAN_MINDS = { queen: queenMind, winter: queenMind, king: shellKingMind, mother: motherMind, dark: nightDarkMind, dark2: darkMind };
 
 export function guardianFindsAWay(st, e, go, { dt, ship }) {
   /* a guardian that cannot get at the ship does something about it. Out of sight for a few seconds, pushing at the bark and getting nowhere,

@@ -5,6 +5,7 @@ import { BOSS_DEF, STATIC, kindOf } from '../content/shadows.js';
 import { BULLET_SPEED, CELL, FIREFLY, HOLD_MAX, LANTERN_ARC, SHIP_MAX, SHIP_R, STATION } from '../content/tuning.js';
 import { cloaked, floorOf, limbsOf, seek } from './combat.js';
 import { curAt, isSolid, solidAt } from './sea.js';
+import { looseSide, shellTurns, wearsPlates } from './shell-king.js';
 import { setStation, shieldArc } from './stations.js';
 
 const otherLight = s => s === STATION.FRONT_LIGHT ? STATION.BACK_LIGHT : STATION.FRONT_LIGHT;
@@ -12,16 +13,16 @@ const otherLight = s => s === STATION.FRONT_LIGHT ? STATION.BACK_LIGHT : STATION
 // A medium-competent partner: picks the station the human is not using by what is happening, steers along a
 // grid path, aims with a little lag and scatter, and never dodges. Deliberately not optimal.
 // what is not worth a shot: a guardian still sunk in the nest, or anything of its, a maw shut so tight that nothing gets through, and a cloak
-const cannotBeHurt = (st, e) => e.lurk || (!!kindOf(e).maw && kindOf(e).maw.shut === 0 && e.mode !== 'open') || cloaked(st, e);
+const cannotBeHurt = (st, e) => e.lurk || (!!kindOf(e).maw && kindOf(e).maw.shut === 0 && e.mode !== 'open') || cloaked(st, e) || !!kindOf(e).loosens || (wearsPlates(e) && shellTurns(st, e, st.ship.x, st.ship.y));   // nor a plate: the shot is for whoever wears it, from a side where it will not be turned
 // what is: something that is open only for a while comes before whatever is nearest
-const openNow = e => (kindOf(e).shut !== undefined && e.mode === 'sing') || (e.type === 'boss' && ((!!kindOf(e).maw && e.mode === 'open') || !!kindOf(e).cloak));   // a cloaked guardian that can be hurt at all is bare
+const openNow = e => (kindOf(e).shut !== undefined && e.mode === 'sing') || (e.type === 'boss' && ((!!kindOf(e).maw && e.mode === 'open') || !!kindOf(e).cloak || (wearsPlates(e) && e.crack > 0)));   // a cloaked guardian that can be hurt at all is bare
 // and a cage is the way to get at what keeps it: worth more than whatever is not right on top of the ship
 const prized = e => openNow(e) || !!kindOf(e).cage;
 const worth = (e, ship) => dist(e.x, e.y, ship.x, ship.y) - (openNow(e) ? 400 : kindOf(e).cage ? 250 : 0);
 
 export const copilot = {
-  think: 0, path: null, pathT: 0, target: null, aim: 0, react: 0, idleT: 0, stuckT: 0, unstick: 0, unstickDir: null, lastDir: null,
-  reset() { this.think = 0; this.path = null; this.pathT = 0; this.target = null; this.react = 0; this.idleT = 0; this.stuckT = 0; this.unstick = 0; this.lastDir = null; },
+  think: 0, path: null, pathT: 0, target: null, aim: 0, react: 0, idleT: 0, stuckT: 0, unstick: 0, unstickDir: null, lastDir: null, opened: false,
+  reset() { this.think = 0; this.path = null; this.pathT = 0; this.target = null; this.aim = 0; this.react = 0; this.idleT = 0; this.stuckT = 0; this.unstick = 0; this.unstickDir = null; this.lastDir = null; this.opened = false; },
   objective(st) {
     const { ship, lv } = st;
     const near = (p) => dist(p.x, p.y, ship.x, ship.y);
@@ -29,13 +30,14 @@ export const copilot = {
     const stolen = st.ff.filter(f => f.status === FIREFLY.STOLEN); if (stolen.length) return { x: stolen[0].x, y: stolen[0].y, why: 'magpie' };
     const b = lv.boss && !st.bossDead && st.enemies.find(e => e.type === 'boss' && !e.lurk);
     if (b && kindOf(b).cloak) return this.inItsLair(st, b);   // where the ship stands is the whole of that fight: no errands
+    if (b && wearsPlates(b)) return this.inHisHall(st, b);
     let best = null;
     const cur = this.target;
     const consider = (p, why, bias) => { const d = near(p) + bias - (cur && dist(p.x, p.y, cur.x, cur.y) < 30 ? 140 : 0); if (!best || d < best.d) best = { x: p.x, y: p.y, why, d }; };   // stick with the current goal unless something is clearly better
     st.ff.forEach(f => { if (f.status === FIREFLY.LOOSE) consider(f, 'firefly', 0); });
     lv.gems.forEach((g, i) => { if (!st.gemTaken[i] && st.hold.length < HOLD_MAX) consider(g, 'gem', 150); });
     st.drops.forEach(d => { if (st.hold.length < HOLD_MAX) consider(d, 'gem', 0); });
-    lv.beacons.forEach((b, i) => { if (st.beacon[i] < 1 && !b.timed) consider({ x: b.x, y: b.y + 120 }, 'beacon', 250); });
+    lv.beacons.forEach((b, i) => { if (st.beacon[i] < 1 && !b.timed && b.g !== BOSS_DEF[lv.bossKind].den) consider({ x: b.x, y: b.y + 120 }, 'beacon', 250); });   // the lamps of a guardian's den are no errand: they matter only while it is shut in
     lv.cages.forEach((c, i) => { if (!st.cages[i].open) consider({ x: c.x, y: c.y + 110 }, 'beacon', 200); });
     lv.moss.forEach((m, i) => { if (st.moss[i] <= 0 && ship.light <= 2) consider(m, 'firefly', -100); });
     if (best) return best;
@@ -50,6 +52,14 @@ export const copilot = {
     const light = nearest(st.freed.filter(f => !(f.out > 0))), cage = nearest(limbsOf(st, b));
     if (light && (!cage || b.hp > floorOf(st, b) + .01)) return { ...towardsTheMiddle(light, 140), why: 'wait' };
     if (cage) return { ...towardsTheMiddle(cage, 330), why: 'wait' };
+    return { x: ship.x, y: ship.y, why: 'wait' };
+  },
+  // against a guardian in plates: round to the side of the loose plate while he is dazed, to a dark lamp while he is shut in his den, and otherwise no errands
+  inHisHall(st, b) {
+    const { ship, lv } = st, side = [200, 150].map(out => looseSide(st, b, out)).find(p => p && !solidAt(st, p.x, p.y));
+    if (side) return { ...side, why: 'wait' };
+    const lamps = b.mode === 'den' ? lv.beacons.filter((l, i) => l.g === kindOf(b).den && st.beacon[i] < 1).sort((p, q) => dist(p.x, p.y, ship.x, ship.y) - dist(q.x, q.y, ship.x, ship.y)) : [];
+    if (lamps.length) return { x: lamps[0].x, y: lamps[0].y + (solidAt(st, lamps[0].x, lamps[0].y + 120) ? -120 : 120), why: 'beacon' };
     return { x: ship.x, y: ship.y, why: 'wait' };
   },
   // Dijkstra over the cells, 8-connected, with a cost for hugging walls so the route keeps to the middle of corridors
@@ -133,7 +143,11 @@ export const copilot = {
     const threats = st.blobs.filter(b => { const d = dist(b.x, b.y, ship.x, ship.y); return d < 260 && (b.vx * (ship.x - b.x) + b.vy * (ship.y - b.y)) > 0; });
     const beaconNear = lv.beacons.findIndex((b, i) => st.beacon[i] < 1 && dist(b.x, b.y, ship.x, ship.y) < 330);
     const nearest = foes.reduce((a, e) => (!a || worth(e, ship) < worth(a, ship)) ? e : a, null);
-    const combat = foes.length > 0 || threats.length > 0;
+    const ram = st.enemies.find(e => kindOf(e).shell && (e.mode === 'windup' || e.mode === 'charge') && dist(e.x, e.y, ship.x, ship.y) < 420);   // something armoured is about to charge: that is for the shield
+    const shutIn = st.enemies.find(e => e.mode === 'den' && !!kindOf(e).den), lamp = shutIn ? lv.beacons.filter((b, i) => b.g === kindOf(shutIn).den && st.beacon[i] < 1 && dist(b.x, b.y, ship.x, ship.y) < 430).sort((p, q) => dist(p.x, p.y, ship.x, ship.y) - dist(q.x, q.y, ship.x, ship.y))[0] : null;   // a guardian shut in its den: its lamps come before its hunters, unless one is on top of the ship
+    const opening = foes.some(openNow) || !!lamp; if ((ram && me.station !== STATION.SHIELD) || (opening && !this.opened)) this.think = Math.min(this.think, .12);   // something to block, or something that is open only for a while: no dawdling
+    this.opened = opening;
+    const combat = foes.length > 0 || threats.length > 0 || !!ram;
     /* choose a station, but not too eagerly */
     this.think -= dt;
     if (this.think <= 0) {
@@ -144,7 +158,8 @@ export const copilot = {
       if (this.idleT > 2.5 && free(STATION.HELM)) want = STATION.HELM;   // nothing to shoot from here: get the ship moving instead
       else if (combat) {
         const diving = foes.some(e => e.mode === 'dive' || e.mode === 'lunge');
-        if ((threats.length || diving) && free(STATION.SHIELD) && !(nearest && prized(nearest))) want = STATION.SHIELD;   // but an opening is worth a hit
+        if (lamp && !ram && !(nearest && dist(nearest.x, nearest.y, ship.x, ship.y) < 120)) { const L = lightFor(lamp.x, lamp.y); want = free(L) ? L : otherLight(L); }
+        else if ((threats.length || diving || ram) && free(STATION.SHIELD) && !(nearest && prized(nearest))) want = STATION.SHIELD;   // but an opening is worth a hit
         else if (nearest) { const L = lightFor(nearest.x, nearest.y); want = free(L) ? L : free(otherLight(L)) ? otherLight(L) : free(STATION.SHIELD) ? STATION.SHIELD : STATION.HELM; }
       } else if (beaconNear >= 0) { const b = lv.beacons[beaconNear], L = lightFor(b.x, b.y); want = free(L) ? L : free(STATION.HELM) ? STATION.HELM : otherLight(L); }
       else want = free(STATION.HELM) ? STATION.HELM : STATION.FRONT_LIGHT;
@@ -164,7 +179,8 @@ export const copilot = {
     }
     if (me.station === STATION.SHIELD) {
       let tx = null, ty = null;
-      if (threats.length) { tx = threats[0].x; ty = threats[0].y; }
+      if (ram) { tx = ram.x; ty = ram.y; }
+      else if (threats.length) { tx = threats[0].x; ty = threats[0].y; }
       else if (nearest) { tx = nearest.x; ty = nearest.y; }
       if (tx === null) return { x: 0, y: 0 };
       const a = Math.atan2(ty - ship.y, tx - ship.x) + Math.sin(st.time * .7) * .12;
@@ -175,7 +191,8 @@ export const copilot = {
     const inArc = (x, y) => Math.abs(adiff(Math.atan2(y - ship.y, x - ship.x), centre)) < LANTERN_ARC / 2 + .1;
     let aimAt = null;
     const cand = foes.filter(e => inArc(e.x, e.y)).sort((a, b) => worth(a, ship) - worth(b, ship));
-    if (cand.length) { const e = cand[0], tt = dist(e.x, e.y, ship.x, ship.y) / BULLET_SPEED; aimAt = { x: e.x + e.vx * tt * .6, y: e.y + e.vy * tt * .6 }; }
+    if (lamp && inArc(lamp.x, lamp.y) && !(cand.length && dist(cand[0].x, cand[0].y, ship.x, ship.y) < 120)) aimAt = lamp;
+    else if (cand.length) { const e = cand[0], tt = dist(e.x, e.y, ship.x, ship.y) / BULLET_SPEED; aimAt = { x: e.x + e.vx * tt * .6, y: e.y + e.vy * tt * .6 }; }
     else if (beaconNear >= 0 && inArc(lv.beacons[beaconNear].x, lv.beacons[beaconNear].y)) aimAt = lv.beacons[beaconNear];
     else { const ci = lv.cages.findIndex((c, i) => !st.cages[i].open && dist(c.x, c.y, ship.x, ship.y) < 380 && inArc(c.x, c.y)); if (ci >= 0) aimAt = lv.cages[ci]; }
     if (!aimAt) { this.idleT += dt; if (this.idleT > 2.5) this.think = Math.min(this.think, .1); return { x: 0, y: 0 }; }
