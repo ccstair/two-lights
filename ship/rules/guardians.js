@@ -1,7 +1,7 @@
 /* What the guardians do. They take the same four things as the minds of other shadows. */
-import { TAU, clamp, dist, rnd } from '../../engine/math.js';
+import { TAU, dist, rnd } from '../../engine/math.js';
 import { kindOf } from '../content/shadows.js';
-import { bossSpot, hurtShip, seek, spawnEnemy, spawnRing } from './combat.js';
+import { bossSpot, seek, spawnEnemy } from './combat.js';
 import { los, solidAt } from './sea.js';
 import { nightDarkMind } from './night-dark.js';
 import { shellKingMind } from './shell-king.js';
