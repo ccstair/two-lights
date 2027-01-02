@@ -22,10 +22,10 @@ for (let i = 0; i < SEAS.length; i++) test(`sea ${i + 1}, ${SEAS[i]}, ${i < LAST
   // the guardian rises; into its ring; the roots close
   await host.until(ls => ls.state.bossSpawned && ls.state.arena);
   await host.until(ls => { const s = ls.state; if (s.arenaClosed) return true; s.ship.x = s.arena.x; s.ship.y = s.arena.y + 300; return false; });
-  // strike it down. The first Big Dark flees when wounded rather than dying; the last one opens a heart, and the ship has to stay in it
+  // strike it down. The first Big Dark cannot be hurt until its caged lights are let out, and flees when wounded rather than dying; the last one opens a heart, and the ship has to stay in it
   await host.until(ls => {
     const s = ls.state, b = s.enemies.find(e => e.type === 'boss'); if (s.bossDead) return true;
-    if (b && b.heart) { s.ship.x = b.x; s.ship.y = b.y; s.ship.vx = s.ship.vy = 0; } else if (b && !(b.roar > 0)) b.hp = b.variant === 'dark' ? Math.min(b.hp, 30) : 0;
+    if (b && b.heart) { s.ship.x = b.x; s.ship.y = b.y; s.ship.vx = s.ship.vy = 0; } else if (b && !(b.roar > 0)) { s.enemies.forEach(e => { if (e.type === 'lightcage') e.hp = 0; }); b.hp = b.variant === 'dark' ? Math.min(b.hp, 30) : 0; }
     return false;
   }, null, 40_000);
   if (i === 2) await host.until(ls => ls.state.phase === 'theft');
