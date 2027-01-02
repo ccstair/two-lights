@@ -8,7 +8,7 @@ const sailing = async crew => { const p = await crew.solo(); await p.calmSea(); 
 const fit = async (p, s) => { await p.$('#hold .gem').first().tap(); await p.tap(`.st[data-st="${s}"]`); };
 
 // from now on: whether a gem's notice came, and how much of it was ever to be seen. It is gone after some seconds, so to look once is not enough
-const watchNotice = p => p.page.evaluate(() => { const el = document.getElementById('toast'), w = window.__notice = { came: false, seen: 0 }; (function look() { if (el.matches('.gem.show')) { w.came = true; w.seen = Math.max(w.seen, +getComputedStyle(el).opacity); } requestAnimationFrame(look); })(); });
+const watchNotice = p => p.page.evaluate(() => { const el = document.getElementById('toast'), w = window.__notice = { came: false, seen: 0 }; (function look() { if (el.matches('.gem.show')) { w.came = true; w.seen = Math.max(w.seen, +window.getComputedStyle(el).opacity); } requestAnimationFrame(look); })(); });
 
 test('the refit screen says what each station’s gem does, and what the one in the hand would do there', async ({ crew }) => {
   const p = await crew.solo(); await p.calmSea(); await p.sim(ls => { ls.state.gems[0] = { k: 'ember', tier: 1 }; ls.state.hold.push('mire'); });
