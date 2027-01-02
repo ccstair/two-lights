@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readSave } from '../../ship/app/save-data.js';
-import { JOURNEY } from '../../ship/content/journey.js';
+import { JOURNEY, layoutOf } from '../../ship/content/journey.js';
 import { LAYOUT } from '../../ship/content/tuning.js';
 import { logLine } from '../../ship/rules/log.js';
 import { newState } from '../../ship/rules/state.js';
@@ -14,7 +14,10 @@ const SAVES = JSON.parse(readFileSync(new URL('fixtures/saves-v6.json', import.m
 const NAMES = ['The Shallows', 'The Warrens', 'Undertow', 'The Night Sea', 'The Heart of the Dark'];
 const ABOARD = 1, resumed = text => { const sv = readSave(text); return newState(sv.sea, null, { gems: sv.gems, hold: sv.hold, resume: sv, log: sv.log }); };
 
-SAVES.forEach((old, i) => test(`a journey saved in ${NAMES[i]} goes on from where it was`, () => {
+// Undertow was laid out anew (layout 3), and the Night Sea was given a lair (layout 3) and then made open water with islands in it (layout 4), so a save made in the old ones cannot say where its ship was
+const RELAID = ['Undertow', 'The Night Sea'];
+
+SAVES.forEach((old, i) => RELAID.includes(NAMES[i]) || test(`a journey saved in ${NAMES[i]} goes on from where it was`, () => {
   const st = resumed(JSON.stringify(old)), crystal = st.lv.checkpoints[1];
   assert.equal(st.lv.name, NAMES[i]);
   assert.deepEqual([st.ship.x, st.ship.y], [crystal.x, crystal.y], 'it wakes at its last crystal');
@@ -24,9 +27,25 @@ SAVES.forEach((old, i) => test(`a journey saved in ${NAMES[i]} goes on from wher
   assert.equal(logLine(st.log), logLine(old.log), 'and its log');
 }));
 
-// a save says "the second crystal", so a map that moves one cell puts an old ship somewhere else. Meant to change a sea? Then raise LAYOUT, and put its new shape here
+RELAID.forEach(name => test(`a journey saved in ${name}, which has since been laid out anew, starts that sea again, and keeps its gems, its hold and its log`, () => {
+  const old = SAVES[NAMES.indexOf(name)], st = resumed(JSON.stringify(old));
+  assert.equal(st.lv.name, name); assert.deepEqual([st.ship.x, st.ship.y], [st.lv.start.x, st.lv.start.y], 'it starts where the sea starts');
+  assert.ok(st.ff.every(f => f.status !== ABOARD), 'with no fireflies aboard'); assert.ok(st.waves.every(w => !w)); assert.equal(st.doorOpen.u, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(st.gems)), old.gems); assert.deepEqual(st.hold, old.hold); assert.equal(logLine(st.log), logLine(old.log));
+}));
+
+// a save says "the second crystal", so a map that moves one cell puts an old ship somewhere else. Meant to change a sea? Then give its map.js a new `layout`, and put its new shape here
 test('the seas have the shape that saves were made in', () => {
   const shape = sea => createHash('sha256').update(sea.map.join('\n')).digest('hex').slice(0, 12);
-  assert.equal(LAYOUT, 2);
-  assert.deepEqual(JOURNEY.slice(0, 5).map(shape), ['a8a3a564ca8f', '9a48d4622072', 'da347f1f56f4', 'a171ef7068ca', '08dca4b9b504']);
+  assert.equal(LAYOUT, 2); assert.deepEqual(JOURNEY.slice(0, 5).map(sea => layoutOf(sea.id)), [2, 2, 4, 4, 2]);
+  assert.deepEqual(JOURNEY.slice(0, 5).map(shape), ['a8a3a564ca8f', '9a48d4622072', '093426a6a4da', '265adb51ed6f', '08dca4b9b504']);
+});
+
+// the Frozen Mere came out as a field with caves (layout 2) and is one round lake now (layout 3). No save of it is in the fixtures, which are older than it is
+test('a journey saved in the Frozen Mere when it was a field with caves starts that sea again, and keeps its gems, its hold and its log', () => {
+  const old = { sea: 'frozen-mere', lay: 2, gems: [{ k: 'ice', tier: 2 }, null, { k: 'ember', tier: 1 }, null], hold: ['metal'], log: { heartwood: { t: 500, h: 2, d: 1, s: 3, k: 30, x: 1, f: 9, n: 9, when: 1 } }, cps: [1, 1], ff: Array(32).fill(1), waves: [1, 1, 1], cages: [], when: 1 };
+  const st = resumed(JSON.stringify(old));
+  assert.equal(layoutOf('frozen-mere'), 3); assert.equal(st.lv.name, 'The Frozen Mere'); assert.deepEqual([st.ship.x, st.ship.y], [st.lv.start.x, st.lv.start.y], 'it starts where the sea starts');
+  assert.ok(st.ff.every(f => f.status !== ABOARD), 'with no fireflies aboard'); assert.ok(st.waves.every(w => !w)); assert.ok(st.pillars.every(p => !p.free));
+  assert.deepEqual(JSON.parse(JSON.stringify(st.gems)), old.gems); assert.deepEqual(st.hold, old.hold); assert.equal(logLine(st.log), logLine(old.log));
 });

@@ -1,7 +1,8 @@
 /* What the ship and the shadows do to each other: harm, traps, light, and new shadows. */
 import { TAU, dist, rnd } from '../../engine/math.js';
 import { BOSS_DEF, ETYPES, kindOf } from '../content/shadows.js';
-import { CELL, INVUL } from '../content/tuning.js';
+import { CELL, FREED_R, INVUL } from '../content/tuning.js';
+import { inLighthouseLight } from './lighthouses.js';
 import { los, solidAt } from './sea.js';
 
 export function igniteSlime(st, sl, ct) { if (!sl.nap || sl.lit) return; sl.lit = true; sl.life = sl.life0 = 1.5 + .2 * (ct || 1); sl.dps = 4 + 2 * (ct || 1); sl.spread = .09; sl.r = sl.r * 1.3; st.events.push({ e: 'ignite', x: sl.x, y: sl.y }); }
@@ -10,12 +11,18 @@ export function igniteNear(st, x, y, extra, ct) { for (const sl of st.slime) if 
 export function damageEnemy(st, e, dmg, x, y) {
   if (e.mode === 'hide' || e.hp <= 0 || e.heart || e.lurk || e.sink > .5) return;   // nothing hurts an open heart, a guardian still sunk in the nest, or one gone under
   if (kindOf(e).shell && e.crack <= 0) dmg *= .12;          // armoured until a blocked charge cracks it
-  if (kindOf(e).maw && e.mode !== 'open') dmg *= .25;       // tough while the maw is shut
+  const K = kindOf(e);
+  if (cloaked(st, e)) { st.events.push({ e: 'sink', x: x === undefined ? e.x : x, y: y === undefined ? e.y : y }); return; }   // the shot is gone into the dark
+  if (K.maw) dmg *= e.mode !== 'open' ? K.maw.shut ?? .25 : e.reel > 0 ? K.maw.soft : 1;   // tough while the maw is shut, and soft while it reels
+  if (K.shut !== undefined && e.mode !== (K.opens || 'sing')) dmg *= K.shut;   // and a trumpet until it sings, a cold lamp until it is soft
+  if (K.rime && e.hp <= floorOf(st, e)) dmg = 0;   // rimed: nothing gets through while its limbs keep it whole
+  if (dmg <= 0) { st.events.push({ e: 'clank', x: x === undefined ? e.x : x, y: y === undefined ? e.y : y }); return; }
   if (e.type === 'spore' && e.mode === 'bloom') return;            // too late once it has bloomed
   if (e.type === 'boss' && e.exposed > 0) dmg *= 3;
   if (e.stuck > 0) dmg *= e.type === 'boss' ? 1.25 : 1.8;                         // wrapped in web: everything bites deeper
   if (e.type === 'boss' && e.roar > 0) dmg *= .1;                                 // roaring: nothing much gets through
   e.hp -= dmg; e.flash = .14;
+  e.hp = Math.max(e.hp, floorOf(st, e));
   if (e.type === 'magpie' && e.mode !== 'flee') { e.mode = 'flee'; e.fleeT = 1.2; }
   st.events.push({ e: 'spark', x: x === undefined ? e.x : x, y: y === undefined ? e.y : y });
 }
@@ -33,18 +40,39 @@ export function bossSpot(st, e, ang, R) {
     const a = ang + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .42, rr = R * (k < 9 ? 1 : .72), x = sh.x + Math.cos(a) * rr, y = sh.y + Math.sin(a) * rr;
     if (A && dist(x, y, A.x, A.y) > A.r - e.r) continue;
     if (solidAt(st, x, y) || solidAt(st, x + q, y) || solidAt(st, x - q, y) || solidAt(st, x, y + q) || solidAt(st, x, y - q)) continue;
-    if (!los(st, x, y, sh.x, sh.y)) continue;
+    if (!los(st, x, y, sh.x, sh.y) || (kindOf(e).cloak && inLight(st, x, y, e.r))) continue;
     return [x, y];
   }
   return null;
 }
 
+// is this place in a freed light that is burning? Takes the rules' sea or a view of it
+export const inFreedLight = (st, x, y, pad = 0) => (st.freed || []).some(f => !(f.out > 0) && dist(f.x, f.y, x, y) < FREED_R + pad);
+// or in any light that does what a freed light does: a freed light, or a lighthouse that is lit
+export const inLight = (st, x, y, pad = 0) => inFreedLight(st, x, y, pad) || inLighthouseLight(st, x, y, pad);
+// a cloak comes off in a light, and off whatever reels from a charge that went wrong. It holds again once the lights freed so far have done all they can
+export const cloaked = (st, e) => !!kindOf(e).cloak && (e.hp <= floorOf(st, e) || !(e.mode === 'stun' || inLight(st, e.x, e.y)));
+
+// the limbs of a guardian that still stand
+export const limbsOf = (st, e) => st.enemies.filter(z => z.of === e.id && z.hp > 0 && !ETYPES[z.type].lit);   // a stump is not one
+// how low it can be brought for now: each limb lost frees a share of its strength, and the last share is free once it has stopped reeling from the last limb
+export function floorOf(st, e) {
+  const K = kindOf(e); if (!K.floor) return 0;
+  const left = limbsOf(st, e).length; return left || e.reel > 0 ? K.hp * (K.floor + (1 - K.floor) * left / K.limbs.jobs.length) : 0;
+}
+
 export function spawnRing(st, type, n, delay) { for (let i = 0; i < n; i++) st.queue.push({ type, t: delay * i }); }
 
-// the guardian rises at the nest and waits there, half-sunk and untouchable, until the ship comes into the ring
-export function riseBoss(st) {
+// the guardian rises at the nest and waits there, half-sunk and untouchable, until the ship comes into the ring.
+// again: the guardian that was here when a ship went dark in the ring. A light that was freed stays free and its cage stays open, and what the lights before the last one burnt stays burnt
+export function riseBoss(st, again) {
   const { lv } = st, kind = lv.bossKind, D = BOSS_DEF[kind];
   const e = spawnEnemy(st, 'boss', lv.boss.x, lv.boss.y); e.variant = kind; e.r = D.r; e.hp = D.hp; e.lurk = true; e.phase = 1; if (D.maw) { e.mode = 'closed'; e.cool = 3; }
+  // its limbs stand where the lair has places for them, or else in a ring round it
+  if (again) st.freed.forEach(f => { f.out = 0; }); else st.freed.length = 0;
+  if (D.limbs) D.limbs.jobs.forEach((job, k) => { if (st.freed.some(f => f.room === job)) return; const a = Math.PI / 2 + k * TAU / D.limbs.jobs.length, at = lv.limbs[k] || { x: e.x + Math.cos(a) * D.limbs.out, y: e.y + Math.sin(a) * D.limbs.out }; Object.assign(spawnEnemy(st, D.limbs.type, at.x, at.y), { job, of: e.id, lurk: true, cool: 0 }); });
+  if (again && st.freed.length) e.rose = st.freed.length;   // how many of its lights were already free when it rose
+  if (again && st.freed.length) e.hp = Math.max(again.hp || 0, D.hp * (1 - (1 - D.floor) * (st.freed.length - 1) / D.limbs.jobs.length));
   st.arena = { x: lv.boss.x, y: lv.boss.y - 90, r: 720, ex: lv.boss.x, ey: lv.boss.y + 900 }; st.arenaClosed = false;
   return e;
 }

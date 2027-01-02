@@ -10,6 +10,7 @@ export const CAST = {
   moth:   { name: 'The Moth Mother', col: '#f0d8ff', tone: 330, kind: 'bird', body: '#cdbfd6', dark: '#9a8aa8', belly: '#f4ecf8', beak: '#6a5a78', eye: '#2a1a3a', iris: '#5a3a7a', cloak: '#4a3a5a', collar: '#6a587a', crest: 'moth', brow: 'kind' },
   king:   { name: 'The Shell King', col: '#d8b070', tone: 180, kind: 'bird', body: '#6a4a2a', dark: '#46301a', belly: '#b89060', beak: '#2a1a0a', eye: '#1a0e04', iris: '#8a5a1a', cloak: '#3a2a18', collar: '#5a4228', crest: 'shell', brow: 'stern' },
   siren:  { name: 'The Siren Mother', col: '#9ff3ec', tone: 460, kind: 'bird', body: '#2f7a86', dark: '#1e5660', belly: '#9fe8e0', beak: '#1a3a40', eye: '#06161a', iris: '#5fe3d9', cloak: '#1a3a48', collar: '#245a6a', crest: 'fin', brow: 'kind' },
+  winter: { name: 'The Winter Mother', col: '#d6eeff', tone: 494, kind: 'bird', body: '#e9f1f8', dark: '#b4c6d8', belly: '#ffffff', beak: '#4a5a6e', eye: '#101a26', iris: '#7fb4e6', cloak: '#3a4a64', collar: '#6f86a8', brow: 'kind' },
   pip:    { name: 'Pip', col: '#d8ff7a', tone: 740, kind: 'pip' },
   dark:   { name: 'The Dark', col: '#c496ff', tone: 110, kind: 'dark' },
 };

@@ -6,6 +6,10 @@ export const SHIP_R = 30, SHIP_MAX = 285, SHIP_RESP = 3.2;
 export const BULLET_SPEED = 580, BULLET_LIFE = 1.05, FIRE_INTERVAL = 0.16, LANTERN_ARC = Math.PI * 1.1;
 export const SHIELD_R = 50, SHIELD_ARC = Math.PI * 0.62, SHIELD_TURN = 4.2;
 export const LIGHT_MAX = 5, REGEN_EVERY = 14, INVUL = 1.4;
+export const LIMB_CH = '123456789';   // on a map: where a guardian's limbs stand, in their order
+export const FREED_R = 340;   // how far a freed light reaches, and a lit lighthouse
+export const LIGHTHOUSE_CH = 'iq';   // on a map: a lighthouse, and one within the Big Dark's breath
+export const PALL = { breath: 1.2, lasts: 6 };   // how long a pall is coming, and how long the light under it stays out
 export const FF_PICK_R = 100, CP_R = 125, WAVE_R = 300, BEACON_R = 24, BEACON_HIT = 0.07;
 export const SNAP_MS = 50, TV_SNAP_MS = 100, INPUT_MS = 33;   // the least time between two messages: a snapshot, one from a TV, a push
 export const PEER_PREFIX = 'lantern-ship-v7-';   // the same for every release from now on: devices that meet compare releases (ship/content/releases.js)

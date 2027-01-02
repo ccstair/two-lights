@@ -1,16 +1,18 @@
 /* A map turned into a sea: walls, currents, and what can see what. */
 import { clamp, dist, lerp } from '../../engine/math.js';
 import { GEM_CH, GEM_KINDS } from '../content/gems.js';
+import { nearestTwo } from '../content/islands.js';
 import { seaDef } from '../content/journey.js';
 import { STATIC_CH, WAVES } from '../content/shadows.js';
-import { CELL, CUR_DIRS, DOOR_CH } from '../content/tuning.js';
+import { CELL, CUR_DIRS, DOOR_CH, LIGHTHOUSE_CH, LIMB_CH } from '../content/tuning.js';
 
 export function parseLevel(sea) {
   const def = seaDef(sea);
   const grid = def.map.map(r => [...r]);
   const rows = grid.length, cols = grid[0].length;
-  const lv = { sea, name: def.name, hint: def.hint, act: def.act || '', bossKind: def.guardian, dim: !!def.dim, gemKinds: def.gemKinds || GEM_KINDS, stations: def.stations || [0, 1, 2, 3], actions: def.actions || {}, cageGuards: def.cageGuards || 3, grid, rows, cols, W: cols * CELL, H: rows * CELL,
-    start: null, nest: [], fireflies: [], checkpoints: [], waves: [], lurkers: [], beacons: [], doors: [], gems: [], boss: null, open: [], cages: [], moss: [], statics: [], spores: [], cur: new Map(), curCells: [] };
+  const lv = { sea, name: def.name, hint: def.hint, act: def.act || '', bossKind: def.guardian, dim: !!def.dim, gemKinds: def.gemKinds || GEM_KINDS, stations: def.stations || [0, 1, 2, 3], actions: def.actions || {}, cageGuards: def.cageGuards || 3, guards: def.guards || 'hunter', grid, rows, cols, W: cols * CELL, H: rows * CELL,
+    start: null, nest: [], fireflies: [], checkpoints: [], waves: [], lurkers: [], beacons: [], doors: [], gems: [], boss: null, open: [], cages: [], moss: [], statics: [], spores: [], limbs: [], pillars: [], cur: new Map(), curCells: [] };
+  const rises = [], stands = {}, between = ps => ({ x: ps.reduce((s, p) => s + p.x, 0) / ps.length, y: ps.reduce((s, p) => s + p.y, 0) / ps.length });
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const ch = grid[r][c], x = (c + .5) * CELL, y = (r + .5) * CELL;
     if (ch !== '#') lv.open.push([x, y]);
@@ -26,15 +28,36 @@ export function parseLevel(sea) {
       case 'U': case 'V': case 'T': case 'X': case 'Y': case 'Z': case 'O': case 'J': lv.doors.push({ c, r, g: ch.toLowerCase() }); break;
       case '<': case '>': case '^': case '_': lv.cur.set(r * cols + c, CUR_DIRS[ch]); lv.curCells.push({ c, r, d: CUR_DIRS[ch] }); break;
       case 'F': lv.cages.push({ x, y }); break;
+      case 'P': lv.pillars.push({ x, y }); break;
       case 'h': lv.moss.push({ x, y }); break;
       case 'd': lv.spores.push({ x, y }); break;
-      case 'B': lv.boss = { x, y }; break;
-      default: if (GEM_CH[ch]) lv.gems.push({ x, y, k: GEM_CH[ch] }); else if (WAVES[ch]) lv.waves.push({ x, y, type: ch }); else if (STATIC_CH[ch]) lv.statics.push({ x, y, type: STATIC_CH[ch], husky: ch === 'K' });
+      case 'B': rises.push({ x, y }); break;
+      default: if (LIGHTHOUSE_CH.includes(ch)) lv.beacons.push({ x, y, lighthouse: true, gutters: ch === LIGHTHOUSE_CH[1] }); else if (LIMB_CH.includes(ch)) (stands[ch] = stands[ch] || []).push({ x, y }); else if (GEM_CH[ch]) lv.gems.push({ x, y, k: GEM_CH[ch] }); else if (WAVES[ch]) lv.waves.push({ x, y, type: ch }); else if (STATIC_CH[ch]) lv.statics.push({ x, y, type: STATIC_CH[ch], husky: ch === 'K' });
     }
   }
+  if (rises.length) lv.boss = between(rises);
+  lv.limbs = Object.keys(stands).sort().map(ch => between(stands[ch]));
+  showTheWay(lv);
+  runOn(lv);
   const xs = lv.nest.map(n => n.c), ys = lv.nest.map(n => n.r);
   lv.nestC = { x: (Math.min(...xs) + Math.max(...xs) + 1) / 2 * CELL, y: (Math.min(...ys) + Math.max(...ys) + 1) / 2 * CELL, r: (Math.max(...xs) - Math.min(...xs) + 1) * CELL / 2 };
   return lv;
+}
+
+// Each lighthouse shows the way to the two nearest to it: `shows` is their places among the beacons
+function showTheWay(lv) {
+  const at = lv.beacons.map((b, k) => k).filter(k => lv.beacons[k].lighthouse), two = nearestTwo(at.map(k => lv.beacons[k]));
+  at.forEach((k, i) => { lv.beacons[k].shows = two[i].map(j => at[j]); });
+}
+
+// A thing that lies in a stream does not still the water: between two cells that run the same way, its own cell runs that way too
+function runOn(lv) {
+  const { grid, cols } = lv, way = (c, r) => CUR_DIRS[(grid[r] || [])[c]];
+  for (let r = 0; r < lv.rows; r++) for (let c = 0; c < cols; c++) {
+    if ('#.'.includes(grid[r][c]) || CUR_DIRS[grid[r][c]] || DOOR_CH.includes(grid[r][c])) continue;
+    const d = way(c - 1, r) && way(c - 1, r) === way(c + 1, r) ? way(c - 1, r) : way(c, r - 1) && way(c, r - 1) === way(c, r + 1) ? way(c, r - 1) : null;
+    if (d) { lv.cur.set(r * cols + c, d); lv.curCells.push({ c, r, d }); }
+  }
 }
 
 export function isSolid(st, c, r) {

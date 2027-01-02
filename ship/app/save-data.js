@@ -1,16 +1,16 @@
 /* What a save holds, and how one reads in a list. Needs no page, so it is tested on its own. */
-import { isSea, nextSea, seaDef, seaNumber } from '../content/journey.js';
-import { FIREFLY, LAYOUT } from '../content/tuning.js';
+import { isSea, layoutOf, nextSea, seaDef, seaNumber } from '../content/journey.js';
+import { FIREFLY } from '../content/tuning.js';
 import { logLine } from '../rules/log.js';
 
 const bits = list => list.map(b => b ? 1 : 0);
 
 export function saveData(st, fog, when) {
-  return { sea: st.sea, lay: LAYOUT, gems: st.gems, hold: st.hold, log: st.log, cps: bits(st.cps), ff: st.ff.map(f => f.status === FIREFLY.ABOARD ? 1 : 0), waves: bits(st.waves), beacon: st.beacon, latch: st.latch, doorOpen: st.doorOpen, gemTaken: bits(st.gemTaken), cages: st.cages.map(c => c.open ? 1 : 0), fog, when };
+  return { sea: st.sea, lay: layoutOf(st.sea), gems: st.gems, hold: st.hold, log: st.log, cps: bits(st.cps), ff: st.ff.map(f => f.status === FIREFLY.ABOARD ? 1 : 0), waves: bits(st.waves), beacon: st.beacon, latch: st.latch, doorOpen: st.doorOpen, gemTaken: bits(st.gemTaken), cages: st.cages.map(c => c.open ? 1 : 0), fog, when };
 }
 
 // a journey that has crossed every sea there was. It keeps what it carried, for the day there is another
-export function finishedSave(st, when) { return { sea: st.sea, lay: LAYOUT, done: true, gems: st.gems, hold: st.hold, log: st.log, when }; }
+export function finishedSave(st, when) { return { sea: st.sea, lay: layoutOf(st.sea), done: true, gems: st.gems, hold: st.hold, log: st.log, when }; }
 // the sea a save goes on from, or null if it has crossed them all
 export const sailsTo = sv => sv.done ? nextSea(sv.sea) : sv.sea;
 

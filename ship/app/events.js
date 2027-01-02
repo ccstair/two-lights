@@ -68,7 +68,7 @@ export function handleEvents(evs) {
       case 'wave': audio.wave(); break;
       case 'boss': audio.boss(); MUSIC.stinger('boss'); titles.guardian = { t: performance.now(), variant: ev.variant }; screen.hitStop = Math.max(screen.hitStop, .12); break;
       case 'phase': audio.rear(); audio.boss(); titles.phase = { t: performance.now(), variant: ev.variant, p: ev.p }; screen.hitStop = Math.max(screen.hitStop, .22); screen.kick = .12; ring(ev.x, ev.y, 30, 260, .7, 'rgba(230,200,255,.9)', 4); break;
-      case 'bossdead': { const { ending, name } = BOSS_DEF[ev.variant]; if (ending) { MUSIC.stinger(ending.phase); audio.boss(); } else toast(name.replace(/^the /, 'The ') + ' is gone ✦', 3000); break; }
+      case 'bossdead': { const { ending, name, fell } = BOSS_DEF[ev.variant]; if (ending) { MUSIC.stinger(ending.phase); audio.boss(); } else toast(fell || name.replace(/^the /, 'The ') + ' is gone ✦', 3000); break; }
       case 'bossflee': audio.boss(); toast('It flees… and your light comes back', 3200); break;
       case 'theftblow': audio.dark(); break;
       case 'maw': audio.spit(); break;
@@ -107,6 +107,18 @@ export function handleEvents(evs) {
       case 'ember': spawnParticles(ev.x, ev.y, '#ff9a3c', 1, 40, 2, .5); break;
       case 'grab': audio.grab(); break;
       case 'clank': audio.clank(); spawnParticles(ev.x, ev.y, '#d6dcea', 4, 80, 1.4, .4); break;
+      case 'chip': audio.chunk(); spawnParticles(ev.x, ev.y, '#d6eeff', 5, 90, 1.6, .5); break;
+      case 'pillarlit': audio.pillar(0); ring(ev.x, ev.y, 20, 210, .7, 'rgba(255,214,140,.9)', 3); spawnParticles(ev.x, ev.y, '#fff3cf', 14, 110, 2, .8); break;
+      case 'pillarcold': audio.sink(); ring(ev.x, ev.y, 120, 24, .6, 'rgba(168,220,255,.8)', 3); break;
+      case 'siege': audio.wave(); break;
+      case 'score': audio.winter('score'); break;
+      case 'lampcall': audio.winter('call'); ring(ev.x, ev.y, 24, 110, .5, 'rgba(214,238,255,.8)', 2); break;
+      case 'rise': audio.wave(); break;
+      case 'lampsoft': audio.winter('soft'); for (let i = 0; i <= 6; i++) spawnParticles(ev.fx + (ev.x - ev.fx) * i / 6, ev.fy + (ev.y - ev.fy) * i / 6, '#fff3cf', 3, 40, 2, .9); ring(ev.x, ev.y, 70, 24, .6, 'rgba(255,214,140,.9)', 3); break;
+      case 'lampoff': audio.winter('off'); spawnParticles(ev.x, ev.y, '#d6eeff', 26, 190, 2.2, .9); spawnParticles(ev.x, ev.y, '#fff3cf', 12, 120, 2, .8); break;
+      case 'keep': audio.winter('keep'); ring(ev.x, ev.y, 280, 70, .9, 'rgba(214,238,255,.9)', 5); screen.kick = .1; break;
+      case 'spring': audio.winter('spring'); spawnParticles(ev.x, ev.y, '#fff3cf', 40, 200, 2.4, 1.6); ring(ev.x, ev.y, 30, 700, 1.6, 'rgba(255,224,170,.8)', 5); break;
+      case 'thaw': audio.pillar(ev.great ? 2 : 1); spawnParticles(ev.x, ev.y, '#d6eeff', 30, 170, 2.4, 1.1); spawnParticles(ev.x, ev.y, '#fff3cf', 16, 120, 2, 1); ring(ev.x, ev.y, 20, 250, .6, 'rgba(214,238,255,.9)', 4); screen.kick = .08; break;
       case 'cage': audio.cage(); toast('The cage is open', 2200); spawnParticles(ev.x, ev.y, '#d6dcea', 20, 120, 2, .9); break;
       case 'moss': audio.regen(); audio.firefly(3); toast('Glow moss: +1 light', 1600); spawnParticles(ev.x, ev.y, '#d8ff7a', 14, 70, 2, .9); break;
       case 'beep': audio.beep(); break;
@@ -122,6 +134,25 @@ export function handleEvents(evs) {
       case 'gate': audio.maw(); toast('The roots close. Face the guardian.', 3000); ring(ev.x, ev.y, 520, 560, .8, 'rgba(196,150,255,.7)', 6); break;
       case 'bossheart': audio.nest(); MUSIC.stinger('victory'); titles.phase = { t: performance.now(), variant: seaDef((session.state || session.remote).sea).guardian, p: 'heart' }; screen.hitStop = Math.max(screen.hitStop, .25); ring(ev.x, ev.y, 40, 520, 1.4, 'rgba(255,224,170,.9)', 4); break;
       case 'bossmaw': audio.maw(); break;
+      case 'freed': audio.freed(); spawnParticles(ev.x, ev.y, '#ffe9a8', 40, 220, 2.4, 1.2); ring(ev.x, ev.y, 20, 340, .8, 'rgba(255,224,170,.9)', 4); screen.hitStop = Math.max(screen.hitStop, .12); break;
+      case 'sink': audio.sink(); spawnParticles(ev.x, ev.y, '#2a1446', 3, 40, 2.2, .35); break;
+      case 'fizz': spawnParticles(ev.x, ev.y, '#ffe9a8', 6, 70, 1.4, .4); break;
+      case 'breath': audio.pall(true); break;
+      case 'pall': audio.pall(false); ring(ev.x, ev.y, 340, 40, .7, 'rgba(120,60,200,.8)', 5); break;
+      case 'lighthouse': audio.lighthouse(); spawnParticles(ev.x, ev.y, '#ffe9a8', 36, 200, 2.4, 1.2); ring(ev.x, ev.y, 20, 340, .8, 'rgba(255,224,170,.9)', 4); break;
+      case 'lighthouses': audio.lighthouse(); break;
+      case 'gather': audio.gather(); break;
+      case 'thief': audio.thief(); spawnParticles(ev.x, ev.y, '#c496ff', 10, 90, 2, .6); break;
+      case 'fed': audio.fed(); ring(ev.x, ev.y, 130, 30, .5, 'rgba(216,255,122,.9)', 3); spawnParticles(ev.x, ev.y, '#d8ff7a', 12, 60, 2, .7); break;
+      case 'cower': audio.cower(); ring(ev.x, ev.y, 190, 80, .7, 'rgba(120,60,200,.8)', 4); break;
+      case 'swell': audio.trumpet(ev.job, false); break;
+      case 'sing': audio.trumpet(ev.job, true); ring(ev.x, ev.y, 20, 160, .6, 'rgba(230,200,255,.7)', 3); break;
+      case 'seed': ring(ev.x, ev.y, 40, 8, .35, 'rgba(255,190,120,.8)', 2); break;
+      case 'lit': audio.stump(ev.job); ring(ev.x, ev.y, 10, 120, .6, 'rgba(255,224,150,.9)', 3); spawnParticles(ev.x, ev.y, '#ffe9a8', 18, 120, 2, .8); break;
+      case 'gasp': audio.gasp(); ring(ev.x, ev.y, 320, 60, 1, 'rgba(255,150,200,.8)', 4); break;
+      case 'hush': ring(ev.x, ev.y, 140, 40, .45, 'rgba(196,150,255,.7)', 3); break;
+      case 'brood': audio.dive(); ring(ev.x, ev.y, 30, 150, .5, 'rgba(196,150,255,.8)', 3); break;
+      case 'motherfall': audio.wail(); screen.hitStop = Math.max(screen.hitStop, .2); screen.kick = .12; spawnParticles(ev.x, ev.y, '#ff96c8', 50, 240, 3, 1.6); [300, 520, 720].forEach((far, k) => ring(ev.x, ev.y, 40, far, 1 + k * .6, 'rgba(255,200,230,.85)', 4)); break;
       case 'wake': audio.rear(); break;
       case 'doorshut': audio.door(); doorShut(ev); break;
       case 'doorlatch': audio.checkpoint(); stopGuide(); toast('Through! That door stays open now', 2600); break;

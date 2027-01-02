@@ -6,17 +6,20 @@
 //   w  wisp wave      b  hunter pack      p  spitter wave      m  magpie wave
 //   L  lurker (hides in the dark, lunges when you come close)
 //   B  where the world's guardian rises
+//   1 2 3  in a lair (lairs.js): where the guardian's limbs stand
 //   u v t x y z  beacons: charge one by shooting it with lantern light;  U V T X Y Z  sealed doors (open when every beacon of that letter is charged)
 //   o j / O J    timed beacon and door: the door is open only while the beacon's charge is high
 //   M E A  gems: Metal, Ember, Amoeba. Fly over one to take it into the hold, then fit it to a station
 //   < > ^ _  currents that push the ship west, east, north, south
 //   F  caged firefly: shoot the cage open, then deal with what guarded it
+//   P  pillar: a firefly frozen in ice. Shoot it to wake it, then hold ground beside it until it thaws
 //   h  glow moss: fly over it to regain a light; it regrows
 //   k  barnacle (crawls along rock, shoots down corridors)   K  husk barnacle (leaves a husk that wakes again)
 //   C  carapace (armoured charger: block its charge with the shield to crack it)
 //   Q  siphon (opens its maw to drag the ship in, seeds mines; hit it while open)
 //   H  brood mother (spits goo that bursts into wisps)   W  whirl (no damage, makes a current around itself)
 //   d  doom spore (wakes when you come close, blooms into a spreading dark; shoot it first or flee)
+//   i  lighthouse (shoot it to light it: spit dies in its light, a cloak is off there, and it shows the way to the next)   q  a lighthouse within the Big Dark's breath
 // Each is flown bottom to top; compose.js stitches them on to a sea's open field.
 export const CAVES = {
 "shallows": {

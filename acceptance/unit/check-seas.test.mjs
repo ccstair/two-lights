@@ -26,4 +26,9 @@ test('a firefly behind rock, a door with no beacon and a sea with no nest are fo
   assert.match(wrongWithMap(['#######', '#.BfS?#', '#######']).join(), /means nothing.*no nest/);
 });
 
+test('a door whose beacon is behind it is found, and one behind another door is not', () => {
+  assert.match(wrongWithMap(['########', '#NBfSUu#', '########']).join(), /door 'U' can never be opened/);
+  assert.deepEqual(wrongWithMap(['##########', '#NBfSvVuU#', '##########']), []);
+});
+
 test('two seas may not share a line', () => { assert.match(sharedNames([shallows, { ...warrens, lines: shallows.lines }]).join(), /both have the line/); });

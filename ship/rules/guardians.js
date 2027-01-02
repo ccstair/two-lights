@@ -1,10 +1,12 @@
 /* What the guardians do. They take the same four things as the minds of other shadows. */
 import { TAU, clamp, dist, rnd } from '../../engine/math.js';
 import { kindOf } from '../content/shadows.js';
-import { LIGHT_MAX } from '../content/tuning.js';
 import { bossSpot, hurtShip, seek, spawnEnemy, spawnRing } from './combat.js';
 import { los, solidAt } from './sea.js';
-import { cue, cueStory, say } from './story.js';
+import { nightDarkMind } from './night-dark.js';
+import { motherMind } from './siren-mother.js';
+import { winterMind } from './winter-mother.js';
+import { cue, say } from './story.js';
 
 export function guardianAsleep(st, e, go) {
   go.tx = go.ty = 0; go.lock = true; e.tele = 0; e.vx = e.vy = 0; e.mouth = .1 + .05 * Math.sin(st.time * 1.5);
@@ -33,7 +35,7 @@ export function guardianBlink(st, e, go, { dt, openSide }) {
   go.tx = go.ty = 0; go.lock = true; e.tele = 0; e.modeT -= dt;
   if (e.modeT > .5) e.sink = Math.min(1, (e.sink || 0) + dt * 2.6);
   else {
-    if (!e.blinked) { e.blinked = true; const p = bossSpot(st, e, openSide, kindOf(e).blinkTo); if (p) { e.x = p[0]; e.y = p[1]; } e.vx = e.vy = 0; st.events.push({ e: 'blink', x: e.x, y: e.y }); }
+    if (!e.blinked) { e.blinked = true; const p = e.spot || bossSpot(st, e, openSide, kindOf(e).blinkTo); e.spot = null; if (p) { e.x = p[0]; e.y = p[1]; } e.vx = e.vy = 0; st.events.push({ e: 'blink', x: e.x, y: e.y }); }
     e.sink = Math.max(0, (e.sink || 0) - dt * 2.6);
   }
   if (e.modeT <= 0) { e.mode = ''; e.sink = 0; e.cool = Math.max(e.cool, .9); }
@@ -133,28 +135,9 @@ function kingMind(st, e, go, { dt, ship }) {
   if (wounded) say(st, D.lines.wounded);
 }
 
-function motherMind(st, e, go, { dt, ship }) {
-  // the Siren Mother: rooted to her lair; opens her maw to drag the ship in and seed mines; shoot her while she is open
-  const D = kindOf(e), wounded = e.hp < D.hp * D.wounded;
-  go.tx = go.ty = 0; e.cool -= dt;
-  if (e.mode !== 'open' && e.mode !== 'closed') { e.mode = 'closed'; e.cool = 3; }
-  if (e.mode === 'closed') { e.mawOpen = Math.max(0, (e.mawOpen || 0) - dt * 2); if (e.cool <= 0 && go.d < 900) { e.mode = 'open'; e.cool = wounded ? 5 : 4.2; st.events.push({ e: 'bossmaw', x: e.x, y: e.y }); } }
-  else {
-    e.mawOpen = Math.min(1, (e.mawOpen || 0) + dt * 2.5);
-    if (Math.random() < dt * (wounded ? 1.1 : .7) && st.enemies.filter(z => z.type === 'mine').length < 10) { const tw = Math.random() < .5, a = tw ? Math.atan2(go.uy, go.ux) + rnd(-.55, .55) : Math.random() * TAU, dd = tw ? clamp(go.d - rnd(70, 150), e.r + 40, 400) : rnd(e.r + 40, 320); const mx = e.x + Math.cos(a) * dd, my = e.y + Math.sin(a) * dd; if (!solidAt(st, mx, my)) spawnEnemy(st, 'mine', mx, my); }
-    if (Math.random() < dt * (wounded ? .8 : .3)) { const a = Math.atan2(go.uy, go.ux) + rnd(-.3, .3); st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, life: 4.5 }); e.mouth = .4; }
-    if (e.cool <= 0) { e.mode = 'closed'; e.cool = wounded ? 3.2 : 4.5; }
-  }
-  e.farT = go.d > 560 || !los(st, e.x, e.y, ship.x, ship.y) ? (e.farT || 0) + dt : 0;
-  if (e.farT > 5) { e.farT = 0; if (st.enemies.filter(z => z.type === 'hunter').length < 3) spawnRing(st, 'hunter', 2, .4); }
-  if (wounded) say(st, D.lines.wounded);
-}
-
+// the Big Dark in its own sea, where it has no cloak and nowhere to run
 function darkMind(st, e, go, { dt, ship, openSide }) {
   const D = kindOf(e), wounded = e.hp < D.hp * D.wounded, desperate = e.hp < D.hp * (D.desperate || 0);
-  if (D.flees && wounded && e.mode !== 'flee') { e.mode = 'flee'; e.modeT = 3; e.exposed = 0; st.events.push({ e: 'bossflee' }); cueStory(st, 'flee'); st.bossDead = true; st.dim = false; ship.light = LIGHT_MAX; }
-  if (e.mode === 'flee') { go.tx = -go.ux; go.ty = -go.uy; go.speed = 520; go.lock = true; e.modeT -= dt; if (e.modeT <= 0) { e.hp = 0; e.faded = true; } }
-  else {
   const want = openSide + Math.sin(e.wob * .5) * .9;
   const hov = 200 + 60 * Math.sin(e.wob * .31), px = ship.x + Math.cos(want) * hov, py = ship.y + Math.sin(want) * hov;
   const s = seek(st, e, px, py); go.tx = s.x; go.ty = s.y;
@@ -179,10 +162,9 @@ function darkMind(st, e, go, { dt, ship, openSide }) {
     else if (e.mode === 'stun') { go.tx = go.ty = 0; e.modeT -= dt; if (e.modeT <= 0) { e.mode = ''; e.chargeT = 7; } }
     else if (e.chargeT <= 0 && go.d < 420) { e.mode = 'windup'; e.modeT = 1; st.events.push({ e: 'rear', x: e.x, y: e.y }); }
   }
-  }
 }
 
-export const GUARDIAN_MINDS = { queen: queenMind, winter: queenMind, king: kingMind, mother: motherMind, dark: darkMind, dark2: darkMind };
+export const GUARDIAN_MINDS = { queen: queenMind, winter: winterMind, king: kingMind, mother: motherMind, dark: nightDarkMind, dark2: darkMind };
 
 export function guardianFindsAWay(st, e, go, { dt, ship }) {
   /* a guardian that cannot get at the ship does something about it. Out of sight for a few seconds, pushing at the bark and getting nowhere,

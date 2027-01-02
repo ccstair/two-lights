@@ -2,17 +2,21 @@
 import { adiff, dist, lerp, rnd } from '../../engine/math.js';
 import { ETYPES, STATIC, WAVES, kindOf } from '../content/shadows.js';
 import { CUR_SPEED, FIREFLY, INVUL, SHIELD_R, SHIP_R, WAVE_R } from '../content/tuning.js';
-import { burst, damageEnemy, hurtShip, igniteNear, lureFor, pickSpawnPoint, riseBoss, spawnEnemy, spawnRing } from './combat.js';
+import { burst, cloaked, damageEnemy, hurtShip, igniteNear, inLight, lureFor, pickSpawnPoint, riseBoss, spawnEnemy, spawnRing } from './combat.js';
 import { SHIELDS } from './gems.js';
 import { guardianFindsAWay } from './guardians.js';
 import { finishSea } from './log.js';
 import { drawnToLight, mindOf } from './minds.js';
-import { collide, curAt } from './sea.js';
+import { freeLight } from './night-dark.js';
+import { sirenKeeps } from './siren-mother.js';
+import { collide, curAt, solidAt } from './sea.js';
 import { cueStory, say } from './story.js';
 
 // at the end of its strength: most shadows are gone, but a husk is left behind, and in the last guardian a heart
 function shadowFalls(st, e, i) {
+  if (e.hp <= 0 && sirenKeeps(st, e)) return true;
   if (e.hp <= 0 && e.type === 'barnacle' && e.husky) { e.type = 'husk'; e.hp = ETYPES.husk.hp; e.cool = 7; e.mode = ''; e.husky = false; st.events.push({ e: 'pop', x: e.x, y: e.y, big: false }); st.events.push({ e: 'husk', x: e.x, y: e.y }); return true; }
+  if (e.hp <= 0 && ETYPES[e.type].cage) { freeLight(st, e); st.enemies.splice(i, 1); return true; }
   if (e.hp <= 0 && kindOf(e).heart && !e.heart) {
     // the last of its strength is gone, and what is left is a heart, and the heart is someone: the lantern has to be carried in
     e.heart = 1; e.hp = 1; e.mode = 'heart'; e.heartT = 0; e.exposed = 0; e.roar = 1.1; e.tele = 0; e.cool = 2.5; e.vx = e.vy = 0; st.shake = 1; st.blobs.length = 0;
@@ -32,7 +36,7 @@ function shadowFalls(st, e, i) {
       else cueStory(st, 'won');
     }
     const ks = st.lv.gemKinds;
-    if (e.type === 'boss') for (let k = 0; k < 1; k++) st.drops.push({ id: st.nextId++, x: e.x + rnd(-40, 40), y: e.y + rnd(-40, 40), k: ks[Math.floor(Math.random() * ks.length)], t: 0 });
+    if (e.type === 'boss' && !kindOf(e).falls) for (let k = 0; k < 1; k++) st.drops.push({ id: st.nextId++, x: e.x + rnd(-40, 40), y: e.y + rnd(-40, 40), k: ks[Math.floor(Math.random() * ks.length)], t: 0 });
     else if (e.type === 'spitter' && Math.random() < .08) st.drops.push({ id: st.nextId++, x: e.x, y: e.y, k: ks[Math.floor(Math.random() * ks.length)], t: 0 });
     st.enemies.splice(i, 1); return true;
   }
@@ -43,10 +47,11 @@ function shadowFalls(st, e, i) {
 function shadowAilments(st, e, { dt }) {
   e.flash = Math.max(0, e.flash - dt); e.stun = Math.max(0, e.stun - dt); e.t += dt; e.wob += dt; e.mouth = Math.max(0, e.mouth - dt);
   e.slow = Math.max(0, e.slow - dt); e.burn = Math.max(0, e.burn - dt);
-  if (e.burn > 0 && e.mode !== 'hide') { e.hp -= dt * .9; if (Math.random() < dt * 6) st.events.push({ e: 'ember', x: e.x, y: e.y }); igniteNear(st, e.x, e.y, e.r, 1); }
-  if (e.barb > 0) { e.barb -= dt; if (e.mode !== 'hide' && (!ETYPES[e.type].shell || e.crack > 0)) { e.hp -= (.45 + .3 * (e.barbCt || 1)) * dt; e.slow = Math.max(e.slow, .2); } }
+  const shut = e.mode === 'hide' || cloaked(st, e);   // out of reach of fire and barbs
+  if (e.burn > 0 && !shut) { e.hp -= dt * .9; if (Math.random() < dt * 6) st.events.push({ e: 'ember', x: e.x, y: e.y }); igniteNear(st, e.x, e.y, e.r, 1); }
+  if (e.barb > 0) { e.barb -= dt; if (!shut && (!ETYPES[e.type].shell || e.crack > 0)) { e.hp -= (.45 + .3 * (e.barbCt || 1)) * dt; e.slow = Math.max(e.slow, .2); } }
   if (e.flare > 0) { e.flare -= dt; if (e.flare <= 0) { e.flare = 0; burst(st, e.x, e.y, 90 + 30 * (e.flareCt || 1), 2 + (e.flareCt || 1), null); st.events.push({ e: 'flareburst', x: e.x, y: e.y }); } }
-  if (e.mode !== 'hide' && e.type !== 'boss') for (const sl of st.slime) { const f = sl.life / sl.life0; if (dist(sl.x, sl.y, e.x, e.y) < sl.r * (.5 + .5 * f) + e.r * .5) { e.hp -= sl.dps * (sl.lit || sl.hot ? 1 : f) * dt; e.slow = Math.max(e.slow, .2); if (sl.lit || sl.hot) e.burn = Math.max(e.burn, 1); break; } }
+  if (!shut && e.type !== 'boss') for (const sl of st.slime) { const f = sl.life / sl.life0; if (dist(sl.x, sl.y, e.x, e.y) < sl.r * (.5 + .5 * f) + e.r * .5) { e.hp -= sl.dps * (sl.lit || sl.hot ? 1 : f) * dt; e.slow = Math.max(e.slow, .2); if (sl.lit || sl.hot) e.burn = Math.max(e.burn, 1); break; } }
 }
 
 function shadowDigested(st, e, near) {
@@ -91,10 +96,12 @@ function shadowTouchesShip(st, e, near) {
       if (e.type === 'mine') { e.hp = 0; st.events.push({ e: 'block', x: e.x, y: e.y }); return; }
       e.x = ship.x + ax * (SHIELD_R + e.r + 4); e.y = ship.y + ay * (SHIELD_R + e.r + 4);
       e.vx = ax * 260; e.vy = ay * 260; e.stun = .7;
-      if (e.type !== 'boss') e.hp -= .5;
+      if (e.type !== 'boss' && !cloaked(st, e)) e.hp -= .5;
       const S = SHIELDS[near.shieldGem]; if (S && S.meets) S.meets(st, e, { ax, ay }, near);
       if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return';
       st.events.push({ e: 'block', x: ship.x + ax * SHIELD_R, y: ship.y + ay * SHIELD_R });
+    } else if (kindOf(e).cloak && e.mode !== 'charge' && (e.mode === 'stun' || e.mode === 'blink' || inLight(st, e.x, e.y))) {
+      e.x = ship.x + ax * (SHIP_R + e.r + 6); e.y = ship.y + ay * (SHIP_R + e.r + 6);   // in a light, reeling, or still coming out of the dark, it has no bite but its charge: the two only push apart
     } else if (e.type === 'magpie') {
       const f = followers.find(z => z.status === FIREFLY.ABOARD);
       if (f && e.mode !== 'flee' && e.mode !== 'hover') { f.status = FIREFLY.STOLEN; f.by = e.id; st.events.push({ e: 'steal', x: e.x, y: e.y }); e.mode = 'flee'; e.fleeT = 6; e.far = pickSpawnPoint(st, 650, 1100) || [e.sx, e.sy]; }
@@ -104,7 +111,7 @@ function shadowTouchesShip(st, e, near) {
       if (e.type === 'mine') { hurtShip(st, ax, ay, 200); e.hp = 0; st.events.push({ e: 'pop', x: e.x, y: e.y, big: true }); return; }
       hurtShip(st, ax, ay, charging ? 420 : 120);
       if (charging) { if (ship.inv >= INVUL - .01) ship.light = Math.max(0, ship.light - 1); e.mode = (e.type === 'boss' && !kindOf(e).shell) ? 'stun' : 'stunned'; e.modeT = 1.2; st.shake = 1; }
-      if (e.type === 'wisp') e.hp = 0;
+      if (ETYPES[e.type].frail) e.hp = 0;
       else { e.x = ship.x + ax * (SHIP_R + e.r + 6); e.y = ship.y + ay * (SHIP_R + e.r + 6); e.vx = ax * 220; e.vy = ay * 220; e.stun = .9; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; }
     }
   }
@@ -133,8 +140,8 @@ export function moveShadows(st, near) {
 }
 
 export function magpiesCarry(st, { dt }) {
-  // stolen fireflies ride with their magpie
-  st.ff.forEach(f => { if (f.status === FIREFLY.STOLEN) { const m = st.enemies.find(e => e.id === f.by); if (m) { f.x = lerp(f.x, m.x + Math.cos(f.ph + st.time * 3) * 14, Math.min(1, dt * 8)); f.y = lerp(f.y, m.y + Math.sin(f.ph + st.time * 3) * 14, Math.min(1, dt * 8)); } else { f.status = FIREFLY.LOOSE; f.by = -1; } } });
+  // stolen fireflies ride with their magpie. Round a guardian that keeps them, they circle where they can be seen
+  st.ff.forEach(f => { if (f.status === FIREFLY.STOLEN) { const m = st.enemies.find(e => e.id === f.by); if (m) { const out = m.r > 40 ? m.r * 1.7 : 14; f.x = lerp(f.x, m.x + Math.cos(f.ph + st.time * 3) * out, Math.min(1, dt * 8)); f.y = lerp(f.y, m.y + Math.sin(f.ph + st.time * 3) * out, Math.min(1, dt * 8)); } else { f.status = FIREFLY.LOOSE; f.by = -1; } } });
 }
 
 export function sendShadows(st, got, { dt, ship, lv }) {
@@ -148,10 +155,11 @@ export function sendShadows(st, got, { dt, ship, lv }) {
     if (lv.boss && !st.bossSpawned && got === st.ff.length && st.ff.length) { st.bossSpawned = true; riseBoss(st); st.events.push({ e: 'rising' }); st.shake = .5; }
     // the ring: once the ship is well inside, the roots close and the guardian wakes. The gate stays shut until the guardian falls
     if (st.arena && !st.arenaClosed && !st.bossDead) {
-      const A = st.arena, b = st.enemies.find(e => e.type === 'boss');
-      if (b && b.lurk && dist(ship.x, ship.y, A.x, A.y) < A.r - 150) {
-        st.arenaClosed = true; const d = dist(ship.x, ship.y, A.x, A.y) || 1; A.ex = A.x + (ship.x - A.x) / d * (A.r + 150); A.ey = A.y + (ship.y - A.y) / d * (A.r + 150);
-        b.lurk = false; b.roar = 1.1; b.tele = 0; if (kindOf(b).maw) { b.mode = 'closed'; b.cool = 2.5; }
+      const A = st.arena, b = st.enemies.find(e => e.type === 'boss'), d = dist(ship.x, ship.y, A.x, A.y) || 1;
+      if (d > A.r + 120) { A.ex = ship.x; A.ey = ship.y; }   // where a ship that goes dark in the ring will wake: the last water it crossed on its way in
+      if (b && b.lurk && d < A.r - 150) {
+        st.arenaClosed = true; const ex = A.x + (ship.x - A.x) / d * (A.r + 150), ey = A.y + (ship.y - A.y) / d * (A.r + 150); if (!solidAt(st, ex, ey)) { A.ex = ex; A.ey = ey; }   // or straight out from where it came in, if that is water
+        b.lurk = false; st.enemies.forEach(z => { if (z.of === b.id) z.lurk = false; }); b.roar = 1.1; b.tele = 0; if (kindOf(b).maw) { b.mode = 'closed'; b.cool = 2.5; }
         st.events.push({ e: 'boss', variant: b.variant }); st.events.push({ e: 'gate', x: A.x, y: A.y }); st.shake = .8; cueStory(st, 'guardian');
       }
     }

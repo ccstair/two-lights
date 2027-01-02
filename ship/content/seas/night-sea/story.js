@@ -7,7 +7,8 @@ export const LINES = {
   all4: ['keeper', "That's all of them back aboard. And it's waiting at the nest. It came for them."],
   boss_dark: ['dark', "Mine. You carried them for me."],
   darkp2: ['keeper', "It's rearing up. It's frightened of you. Good."],
-  flee1: ['dark', "Not yet. Not here."], flee2: ['pip', "It's running! And look, the lantern—"],
+  dark_bare: ['pip', "That's all three! Every light it took. Now where's it going to sulk?"],
+  flee1: ['dark', "Not yet. Not here."], flee2: ['pip', "It's running! And look, the lighthouses, every one of them! And the lantern—"],
   flee3: ['keeper', "Your light's back. And now you know where it lives. Go and wake it."],
 };
 

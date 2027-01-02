@@ -4,7 +4,7 @@
 import { ETYPES } from '../content/shadows.js';
 
 const TIMES = 3, WHOLE_EVERY = 10;
-const SHADOW = 25;   // the fields of a shadow in snapshot(). Those at the end are mostly 0, and are left off
+const SHADOW = 27;   // the fields of a shadow in snapshot(). Those at the end are mostly 0, and are left off
 
 // a shadow's kind goes as its place in the list: both devices are on one release, so they have the same list
 const KINDS = Object.keys(ETYPES);
