@@ -3,7 +3,7 @@
 //   #  rock           .  open sky
 //   S  start          N  nest (the exit; fly the ship into it together)
 //   f  firefly        g  heart firefly (a pocket's prize)      c  checkpoint crystal
-//   w  wisp wave      b  hunter pack      p  spitter wave      m  magpie wave
+//   w  wisp wave      b  hunter pack      p  spitter wave      m  magpie wave      a  one wisp, alone
 //   L  lurker (hides in the dark, lunges when you come close)
 //   B  where the world's guardian rises
 //   1 2 3  in a lair (lairs.js): where the guardian's limbs stand

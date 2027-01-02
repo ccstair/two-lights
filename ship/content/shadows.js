@@ -26,7 +26,7 @@ export const ETYPES = {
   mine:    { r: 11, hp: 1,  speed: 0,   big: true },
   trumpet: { r: 26, hp: 18, speed: 0,   big: true, stays: true, rooted: true, shut: .2, rests: { mode: '', tele: 0 } },   // a limb of the Siren Mother: tough until it sings
   lightcage: { r: 24, hp: 8, speed: 0,  big: true, stays: true, rooted: true, cage: true },   // a limb of the Big Dark in the Night Sea: one of the lantern's lights, caged
-  sac:     { r: 18, hp: 16, speed: 0,   big: true, stays: true, rooted: true, rests: { mode: '', tele: 0 } },   // a limb of the Hollow Mother: a sac of the Dark's brood, hung on her. She carries it
+  sac:     { r: 18, hp: 20, speed: 0,   big: true, stays: true, rooted: true, rests: { mode: '', tele: 0 } },   // a limb of the Hollow Mother: a sac of the Dark's brood, hung on her. She carries it
 };
 
 /* The guardians: each a bigger, meaner cousin of a shadow the crew has already met. Besides the traits above:
@@ -40,10 +40,11 @@ export const ETYPES = {
    cloak      wrapped in the dark: nothing hurts it but in a freed light
    basks      its wings are shut round its limbs, and a shot on it or on them only warms it. Warm through, it opens them, and then its limbs can be shot off
    wakes      it does not die when it falls: it wakes, and every shadow about goes with the Dark that was in it
+   gentle     its charge, when it lands, costs the lantern one light and not two, and it does not reel from it: it goes on as it was
    lines      what is said of it, by id */
 export const BOSS_DEF = {
-  queen:  { name: 'the Hollow Mother', r: 54, hp: 85,  look: 'boss',     ep: 'First brood of the Dark',           ph: { 2: 'One sac gone.', 3: 'Two sacs gone.', 4: 'The last sac. Only the hollow is left in her.' },
-    basks: true, wakes: true, limbs: { type: 'sac', jobs: ['spit', 'wisps', 'hunters'], out: 34 }, floor: .4, lines: { first: 'queen_sac', last: 'queen_hollow' } },
+  queen:  { name: 'the Hollow Mother', r: 54, hp: 100, look: 'boss',     ep: 'First brood of the Dark',           ph: { 2: 'One sac gone.', 3: 'Two sacs gone.', 4: 'The last sac. Only the hollow is left in her.' },
+    basks: true, wakes: true, gentle: true, limbs: { type: 'sac', jobs: ['spit', 'wisps', 'hunters'], out: 34 }, floor: .4, lines: { first: 'queen_sac', last: 'queen_hollow' } },
   winter: { name: 'the Winter Mother', r: 56, hp: 120, look: 'brood',    ep: 'The cold the Dark left behind',      ph: { 2: 'She swoops now. Block her, then burn.' },
     wounded: .5, unstuck: 'blink', blinkTo: 300, rests: { chargeT: 5 }, lines: { wounded: 'winterp2' } },
   king:   { name: 'the Shell King',    r: 50, hp: 75,  look: 'carapace', ep: 'A shell like a mountain',           ph: { 2: 'He charges twice now. Block, then burn.' },

@@ -47,7 +47,9 @@ The word on the left is the one to use. Some of the code is older than the words
 **Release**: what came out together, by number. In code: `RELEASES`, `RELEASE`.
 **Sea**: one of the levels. Its **id** (`night-sea`) is what the code, saves and messages call it; its number is only its place in the journey, `seaNumber()`. In code: `sea`, `seaDef()`; the intro card says "World". _Avoid_: level, world.
 **Field**: the wide open middle of a sea, laid out by `composeWorld()`.
-**Plan**: the whole shape of a sea. A **field** with caves off it (`composeWorld()`), or **gyres** round an eye (`composeGyres()`). In code: `plan` in a sea's `map.js`, `layOut()`.
+**Plan**: the whole shape of a sea. A **field** with caves off it (`composeWorld()`), **gyres** round an eye (`composeGyres()`), or a **river mouth** (`composeRiverMouth()`). In code: `plan` in a sea's `map.js`, `layOut()`.
+**River mouth**: the plan of the Shallows. A **channel** winds up from where the ship starts and opens into a **lagoon**, the round water with the nest in it, where the guardian is fought. Three **coves** open off the lagoon, each through a **neck**, and each round a rock in its middle so the way through it is a loop. In code: `channel`, `lagoon`, `coves` in the sea's `map.js`.
+**Standing stone**: a rock alone in open water, to put between the ship and something coming at it.
 **Gyre**: a ring of current. Undertow has two, the outer one clockwise and the inner one the other way. _Avoid_: ring, which is the guardian's.
 **Track**: every cell of a gyre that is equally far out from the middle. A ship the stream carries stays in its track. _Avoid_: lane, which is a link's.
 **Shore**, **isle**, **eye**: the rock outside the outer gyre, the rock between the two, and the calm water in the middle, where the nest is. The **eye gate** is the eye's door.
@@ -89,6 +91,11 @@ The word on the left is the one to use. Some of the code is older than the words
 **Shadow**: anything hostile. In code: `enemies`, `ETYPES`. _Avoid_: enemy, monster, mob.
 **Guardian**: the great shadow of a sea. In code: `boss`, `BOSS_DEF`. _Avoid_: boss.
 **Limb**: a shadow that stands round a guardian and is part of it, or kept by it. Shoot one off and the guardian changes what it does. In code: `limbs`, `limbsOf()`, and `of` on the limb. _Avoid_: part, which is a piece of a snapshot.
+**Sac**: a limb of the Hollow Mother: a sac of the Dark's brood, hung on her. She has three, each with a **job**: spit, wisps or hunters. A sac **swells** before it does its job. In code: `sac`, `sacMind()`.
+**Warmth**: how warm the Hollow Mother is. While her wings are **shut** a shot does her no harm and only warms her; out of the light she cools. Warm through, she **basks**: she comes to the lantern and opens her wings, and for as long as they are open her sacs are **bare** and can be shot off. In code: `mawOpen` on her, `basks`, `wingsOpen()`.
+**Swoop**: what the Hollow Mother does once a sac is gone: she **rears**, then flies straight at the ship. Met on the shield she reels with her wings open; one that meets nothing leaves her **spent**, wings open for a moment.
+**Hollow**: what is left in the Hollow Mother when her last sac is gone, and where the Dark sits in her. It can be hurt only while her wings are open.
+**Woken**: what the Hollow Mother is when the Dark is burnt out of her: a moth, that flies to the nest. In code: `wakes`, `motherWakes()`, `woken`.
 **Trumpet**: a limb of the Siren Mother. She has three, each with a **job**: pull, seed or spit. A trumpet **swells**, so the crew can see it coming, and then **sings**, which is when it does its job and can be hurt.
 **Reel**: what the Siren Mother does when a trumpet falls: her maw hangs open and soft until she has her breath back, or until the crew has taken the share of her strength that trumpet was worth.
 **Turning eye**: the water of Undertow's eye once her last trumpet is gone: it carries the ship round her. In code: `eyeTurns()`, `turns`.

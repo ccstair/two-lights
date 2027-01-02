@@ -6,7 +6,7 @@ import { adiff } from '../../engine/math.js';
 import { BOSS_DEF, ETYPES } from '../../ship/content/shadows.js';
 import shallows from '../../ship/content/seas/shallows/sea.js';
 import { FIREFLY, LIGHT_MAX, STATION } from '../../ship/content/tuning.js';
-import { damageEnemy, riseBoss, spawnEnemy } from '../../ship/rules/combat.js';
+import { damageEnemy, riseBoss, spawnEnemy, wingsOpen } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
 import { newState } from '../../ship/rules/state.js';
@@ -36,8 +36,8 @@ function ground({ closed = true } = {}) {
   return { st, m };
 }
 // a light is held on her for so long while her wings are shut: a shot lands every sixth of a second
-function shine(st, m, seconds, until = () => false) { let n = 0; return run(st, seconds, { each: () => { if (n++ % 10 === 0 && m.hp > 0 && m.mode !== 'stun') damageEnemy(st, m, 1, m.x, m.y); return !until(); } }); }
-const bask = (st, m) => { const heard = shine(st, m, 12, () => m.mode === 'bask'); assert.equal(m.mode, 'bask', 'she did not bask'); return heard; };
+function shine(st, m, seconds, until = () => false) { let n = 0; return run(st, seconds, { each: () => { if (n++ % 10 === 0 && m.hp > 0 && m.mode !== 'stun' && m.mode !== 'bask') damageEnemy(st, m, 1, m.x, m.y); return !until(); } }); }
+const bask = (st, m) => { const heard = shine(st, m, 20, () => m.mode === 'bask'); assert.equal(m.mode, 'bask', 'she did not bask'); return heard; };
 // a sac is shot off while she basks, and she has roared about it
 function burst(st, m, job) { if (m.mode !== 'bask') bask(st, m); const s = sac(st, job); damageEnemy(st, m, ETYPES.sac.hp + 1, s.x, s.y); const heard = run(st, .1); run(st, 1.3); return heard; }
 const quiet = st => { st.enemies = st.enemies.filter(e => e.type === 'boss' || e.type === 'sac'); st.blobs.length = 0; };
@@ -110,6 +110,17 @@ test('whole, she never swoops. With a sac gone she rears for more than a second,
   const to = Math.atan2(st.ship.y - m.y, st.ship.x - m.x); assert.ok(Math.abs(adiff(Math.atan2(m.dvy, m.dvx), to)) < .2, 'the swoop is not at the ship');
 });
 
+test('her swoop, when it lands, costs the lantern one light and no more, and does not open her wings', () => {
+  const { st, m } = ground(); burst(st, m, 'spit'); st.ship.inv = 0;
+  let lost = 0; const at = { x: st.ship.x, y: st.ship.y };
+  for (let i = 0; i < 60 * 20 && !lost; i++) {
+    quiet(st); st.ship.light = LIGHT_MAX; step(st, [still], DT); Object.assign(st.ship, at, { vx: 0, vy: 0 }); st.scene.length = 0;
+    if (st.events.some(e => e.e === 'hurt')) lost = LIGHT_MAX - st.ship.light; st.events.length = 0;
+  }
+  assert.equal(lost, 1); assert.equal(wingsOpen(m), false, 'a ship that lets her hit it is given an opening for it');
+  run(st, 1.5); assert.equal(m.mode, '', 'she did not go back to circling'); assert.equal(m.hp, strength(2));
+});
+
 test('a swoop met on the shield leaves her reeling with her wings open', () => {
   const { st, m } = ground(); burst(st, m, 'spit');
   const heard = run(st, 30, { each: events => { quiet(st); st.ship.shieldA = Math.atan2(m.y - st.ship.y, m.x - st.ship.x); if (names(events).includes('expose')) return false; } });
@@ -136,6 +147,7 @@ test('with no sac left only the hollow in her can be hurt, and only while her wi
   const { st, m } = ground(); for (const job of JOBS) burst(st, m, job);
   assert.equal(sacs(st).length, 0); assert.equal(m.hp, strength(0));
   damageEnemy(st, m, 3, m.x, m.y); assert.equal(m.hp, strength(0), 'she was hurt with her wings shut');
+  m.burn = 3; run(st, 2); assert.equal(m.hp, strength(0), 'what was burning her went on eating at her under her wings');
   bask(st, m); damageEnemy(st, m, 3, m.x, m.y); assert.equal(m.hp, strength(0) - 3);
 });
 
@@ -179,11 +191,13 @@ test('a copilot at a light keeps it on her while her wings are shut, and on her 
   assert.ok(aims() < .4, 'it does not aim at her shut'); m.mode = 'bask'; assert.ok(aims() < .4, 'it does not aim at her open');
 });
 
-test('a player at the helm and a copilot at whatever it picks wake her in a few minutes', () => {
+test('a player who only flies back into the ring, and a copilot at whatever it picks, wake her in a few minutes', () => {
   const was = Math.random; Math.random = dice(7);
   try {
     const { st } = ground(); st.ship.inv = 0; st.crew[1] = { station: STATION.FRONT_LIGHT, travel: 0 }; copilot.reset();
-    let t = 0; for (; t < 300 && !st.bossDead; t += DT) { step(st, [still, copilot.update(st, DT)], DT); st.scene.length = 0; st.events.length = 0; }
+    // thrown out of the ring by the dark, the helm flies back to the middle of it; in the ring it does nothing at all
+    const helm = () => { if (st.arenaClosed) return still; const x = st.arena.x - st.ship.x, y = st.arena.y + 300 - st.ship.y, d = Math.hypot(x, y) || 1; return { x: x / d, y: y / d, h: 0, d: 0 }; };
+    let t = 0; for (; t < 300 && !st.bossDead; t += DT) { step(st, [helm(), copilot.update(st, DT)], DT); st.scene.length = 0; st.events.length = 0; }
     assert.equal(st.bossDead, true, `she was not woken in ${Math.round(t)} s`); assert.ok(st.stats.dark <= 3, `${st.stats.dark} trips to the dark`);
   } finally { Math.random = was; }
 });

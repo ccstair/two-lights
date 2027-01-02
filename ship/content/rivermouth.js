@@ -12,7 +12,8 @@
             holds: what is in it, each a letter, how far along it (0 the start, 1 the lagoon's shore) and how far to the right of the way up
    coves    each a bay off the lagoon. at: how far right and down of the lagoon's middle its own middle is. size: how far out its shore is, across
             and down. neck: how wide the way in is. isle: the rock in the middle of it, across and down, so that the way through is a way round.
-            holds: what is in it, each a letter and how far right and down of the cove's middle */
+            holds: what is in it, each a letter and how far right and down of the cove's middle. A fourth thing, true, cuts it into the rock: a recess
+            in the shore is water ('.') cut into it, with a door across its mouth */
 import { valueNoise } from './compose.js';
 
 const EDGE = 2, RAGGED = 1.1;   // rock kept all round the map; and how far a shore wanders in and out
@@ -30,9 +31,9 @@ export function composeRiverMouth(W) {
   const inside = (c, r) => c >= EDGE && r >= EDGE && c < cols - EDGE && r < rows - EDGE;
   const wet = (c, r) => { if (inside(c, r)) g[r][c] = '.'; };
   const each = f => { for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) f(c, r, (noise(c / 2.3 + 7, r / 2.3 + 7) - .5) * RAGGED); };
-  const put = (c, r, ch, what) => {
+  const put = (c, r, ch, what, cut) => {
     c = Math.round(c); r = Math.round(r); const k = `${c},${r}`;
-    if (!inside(c, r) || taken.has(k) || (ch !== '#' && g[r][c] === '#')) throw new Error(`${what} does not fit where it is put`);
+    if (!inside(c, r) || taken.has(k) || (ch !== '#' && g[r][c] === '#' && !cut)) throw new Error(`${what} does not fit where it is put`);
     taken.add(k); g[r][c] = ch;
   };
 
@@ -54,7 +55,7 @@ export function composeRiverMouth(W) {
   NEST.forEach(([u, v]) => put(lx + u, ly + v, 'N', 'the nest')); RISES.forEach(([u, v]) => put(lx + u, ly + v, 'B', 'the guardian'));
   (L.holds || []).forEach(([ch, u, v]) => put(lx + u, ly + v, ch, `'${ch}' in the lagoon`));
   // the coves
-  for (const cove of W.coves) (cove.holds || []).forEach(([ch, u, v]) => put(lx + cove.at[0] + u, ly + cove.at[1] + v, ch, `'${ch}' in the ${cove.name}`));
+  for (const cove of W.coves) (cove.holds || []).forEach(([ch, u, v, cut]) => put(lx + cove.at[0] + u, ly + cove.at[1] + v, ch, `'${ch}' in the ${cove.name}`, cut));
   // the channel: how long each stretch is, so a thing can be put so far along the whole of it
   const lens = way.slice(1).map((p, i) => Math.hypot(p[0] - way[i][0], p[1] - way[i][1])), whole = lens.reduce((s, l) => s + l, 0);
   put(way[0][0], way[0][1], 'S', 'the start');
