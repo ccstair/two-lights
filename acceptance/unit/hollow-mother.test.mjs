@@ -203,7 +203,7 @@ test('a second phone sees what the first sees: her warmth, her sacs bare, and th
   const seen = () => { const s = JSON.parse(JSON.stringify(snapshot(st, null, 0))), remote = { lv: st.lv, snaps: [{ s, at: 0, t: 0 }] }; return [guestView(remote, 0), hostView(st)]; };
   let [guest, host] = seen(); const g = guest.enemies.find(e => e.type === 'boss'), h = host.enemies.find(e => e.type === 'boss');
   assert.ok(g.mawOpen > 0 && Math.abs(g.mawOpen - h.mawOpen) < .06); assert.deepEqual(guest.enemies.filter(e => e.type === 'sac').map(e => e.job), JOBS);
-  bask(st, m); [guest, host] = seen();
+  bask(st, m); [guest] = seen();
   assert.ok(guest.enemies.filter(e => e.type === 'sac').every(e => e.mode === 'bare')); assert.equal(guest.enemies.find(e => e.type === 'boss').mode, 'bask');
   m.hp = 0; run(st, .1); [guest, host] = seen();
   assert.ok(guest.woken && host.woken); assert.deepEqual([guest.woken.x, guest.woken.y, guest.woken.at], [host.woken.x, host.woken.y, host.woken.at].map(v => Math.round(v * 10) / 10));
