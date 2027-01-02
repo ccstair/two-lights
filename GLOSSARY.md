@@ -50,13 +50,13 @@ The word on the left is the one to use. Some of the code is older than the words
 **Plan**: the whole shape of a sea. A **field** with caves off it (`composeWorld()`), or **gyres** round an eye (`composeGyres()`). In code: `plan` in a sea's `map.js`, `layOut()`.
 **Gyre**: a ring of current. Undertow has two, the outer one clockwise and the inner one the other way. _Avoid_: ring, which is the guardian's.
 **Track**: every cell of a gyre that is equally far out from the middle. A ship the stream carries stays in its track. _Avoid_: lane, which is a link's.
-**Shore**, **isle**, **eye**: the rock outside the outer gyre, the rock between the two, and the calm water in the middle, where the nest is. The **eye gate** is the eye's door.
+**Shore**, **isle**, **eye**: the rock outside the outer gyre, the rock between the two, and the rock in the middle, with the guardian's lair cut into it and the nest in that. The **eye gate** is the eye's door.
 **Throat** and **Spout**: the two currents through the isle. The Throat takes the inside tracks of the outer gyre in; the Spout takes the outside tracks of the inner gyre out.
 **Pool**: a small hand-drawn calm water off a gyre's bank. In code: `POOLS`.
 **Cave**: a small hand-drawn map stitched on to the field. In code: `CAVES`. _Avoid_: pocket, level.
 **Nest**: where a sea ends, and where its guardian rises.
 **Ring**: the roots that close round the nest for the fight. In code: `arena`.
-**Lair**: ground drawn for one guardian's fight, laid over the middle of a field in place of the clearing round the nest. Its walls stand where the ring would, and roots close only its door. The Night Sea's is a cross: a **nave** up from the field, a **crossing** with the nest in it, and three **rooms** off the crossing. In code: `lair` in a sea's `map.js`, `LAIRS`.
+**Lair**: ground drawn for one guardian's fight, laid over the middle of a field in place of the clearing round the nest. Its walls stand where the ring would, and roots close only its door. The Night Sea's is a cross: a **nave** up from the field, a **crossing** with the nest in it, and three **rooms** off the crossing. Undertow's is cut into the eye and is the Siren Mother's **choir**: a **porch** inside the eye gate, with a crystal; a **neck** up through the ring; the **round**, with her and the nest in the middle of it; and three **stalls** off the round, with a **pillar** in the mouth of each. In code: `lair` in a sea's `map.js`, `LAIRS`.
 **Crystal**: where the ship wakes after going dark. In code: `checkpoint`, `cps`.
 **Beacon** and **door**: shoot the one to open the other. A **timed door** shuts again unless the ship gets through.
 
@@ -89,9 +89,12 @@ The word on the left is the one to use. Some of the code is older than the words
 **Shadow**: anything hostile. In code: `enemies`, `ETYPES`. _Avoid_: enemy, monster, mob.
 **Guardian**: the great shadow of a sea. In code: `boss`, `BOSS_DEF`. _Avoid_: boss.
 **Limb**: a shadow that stands round a guardian and is part of it, or kept by it. Shoot one off and the guardian changes what it does. In code: `limbs`, `limbsOf()`, and `of` on the limb. _Avoid_: part, which is a piece of a snapshot.
-**Trumpet**: a limb of the Siren Mother. She has three, each with a **job**: pull, seed or spit. A trumpet **swells**, so the crew can see it coming, and then **sings**, which is when it does its job and can be hurt.
+**Trumpet**: a limb of the Siren Mother. She has three, each with a **job**: pull, seed or spit. A trumpet **swells**, so the crew can see it coming, and then **sings**, which is when it does its job and can be hurt. Each swells its own way: water closes in on the horn that pulls, the seeds of the pod light one by one, the pipe that spits turns to the ship. When two are left they sing a **duet**: both at once, then both rest.
+**Stump**: what a trumpet leaves where it stood when it is shot off. Once her last trumpet is gone the stumps **hum**, and shots **light** a stump that hums as they light a beacon. In code: `stump`, and the traits `leaves` and `lit`.
+**Scream**: what the Siren Mother has to do when all three stumps are lit: she **draws breath**, and then her maw is open, pulling and spitting, and she can be hurt. When it is over the stumps are dark again. Nothing else opens her maw once her trumpets are gone.
 **Reel**: what the Siren Mother does when a trumpet falls: her maw hangs open and soft until she has her breath back, or until the crew has taken the share of her strength that trumpet was worth.
-**Turning eye**: the water of Undertow's eye once her last trumpet is gone: it carries the ship round her. In code: `eyeTurns()`, `turns`.
+**Turning eye**: the water of her choir late in the fight: it **stirs** when one trumpet is left, and turns in earnest when none is, carrying the ship round her. Neither it nor the trumpet that pulls reaches a ship she cannot see: behind a pillar the water is still. In code: `eyeTurn()`, `turns`.
+**Goes under**: how the Siren Mother falls. Her strength gone, she sinks slowly, what is hers bursts one thing after another, the eye comes to rest, and the gem she kept comes aboard. In code: `falls`.
 **Caged light**: a limb of the Big Dark in the Night Sea: one of the three lights it took from the lantern, in a cage in a room of its lair. In code: `lightcage`, and the trait `cage`. _Avoid_: cage on its own, which holds a firefly.
 **Freed light**: a caged light shot open. It burns where its cage stood and lights the room: in it the Big Dark has no cloak and no bite but its charge, and spit dies. Each one lets the Big Dark be burnt down by a share and no further. In code: `freed`, `inFreedLight()`, `FREED_R`.
 **Cloak**: what keeps the Big Dark of the Night Sea from all harm in the dark. It is off in a freed light, and while the Big Dark reels from a charge. In code: `cloak`, `cloaked()`.

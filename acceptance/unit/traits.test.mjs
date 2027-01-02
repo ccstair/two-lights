@@ -25,6 +25,6 @@ test('a new shadow goes with a bang if it is big, and without one if it is not',
 }); });
 
 test('what a guardian’s fall brings is its own business, whichever sea it is in', () => {
-  const fall = (sea, kind) => { const st = newState(sea); st.enemies.length = 0; const e = spawnEnemy(st, 'boss', st.ship.x + 400, st.ship.y); e.variant = kind; e.hp = 0; e.heart = 1; moveShadows(st, { dt: DT, ship: st.ship, followers: [] }); return st.phase; };
+  const fall = (sea, kind) => { const st = newState(sea); st.enemies.length = 0; const e = spawnEnemy(st, 'boss', st.ship.x + 400, st.ship.y); e.variant = kind; e.hp = 0; if (BOSS_DEF[kind].heart) e.heart = 1; for (let t = 0; t <= (BOSS_DEF[kind].falls || 0) + .1 && st.phase === 'play'; t += DT) moveShadows(st, { dt: DT, ship: st.ship, followers: [] }); return st.phase; };   // one that goes under slowly is given the time
   for (const [kind, { ending }] of Object.entries(BOSS_DEF)) assert.equal(fall('warrens', kind), ending ? ending.phase : 'play', kind);
 });

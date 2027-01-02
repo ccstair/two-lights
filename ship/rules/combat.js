@@ -50,7 +50,7 @@ export const inFreedLight = (st, x, y, pad = 0) => (st.freed || []).some(f => !(
 export const cloaked = (st, e) => !!kindOf(e).cloak && (e.hp <= floorOf(st, e) || !(e.mode === 'stun' || inFreedLight(st, e.x, e.y)));
 
 // the limbs of a guardian that still stand
-export const limbsOf = (st, e) => st.enemies.filter(z => z.of === e.id && z.hp > 0);
+export const limbsOf = (st, e) => st.enemies.filter(z => z.of === e.id && z.hp > 0 && !ETYPES[z.type].lit);   // a stump is not one
 // how low it can be brought for now: each limb lost frees a share of its strength, and the last share is free once it has stopped reeling from the last limb
 export function floorOf(st, e) {
   const K = kindOf(e); if (!K.floor) return 0;
