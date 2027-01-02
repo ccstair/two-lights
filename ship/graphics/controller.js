@@ -27,6 +27,7 @@ function bossTell(b) {
   if (b.mode === 'skitter') return `${name} sidesteps`;
   if (b.mode === 'throw') return `${name} throws`;
   if (b.mode === 'blink') return `${name} slips into the dark`;
+  if (b.mode === 'gape') return `${name} drags you in`;
   if (b.mode === 'windup') return `${name} winds up`;
   if (b.mode === 'charge') return `${name} is charging!`;
   if (b.mode === 'stun' || b.mode === 'stunned') return `${name} reels`;

@@ -3,6 +3,7 @@ import { TAU, clamp, dist, hash } from '../../engine/math.js';
 import { ctx, glow } from '../../engine/screen.js';
 import { BOSS_DEF, ETYPES, kindOf } from '../content/shadows.js';
 import { SERIF, blobPath, leafPath } from './brushes.js';
+import { drawBared, drawCold } from './last-dark.js';
 
 export function eyes(g, x, y, dx, dy, r, col = '#efe6ff') { g.fillStyle = col; g.beginPath(); g.arc(x - dx, y + dy, r, 0, TAU); g.fill(); g.beginPath(); g.arc(x + dx, y + dy, r, 0, TAU); g.fill(); }
 
@@ -283,7 +284,7 @@ function drawSkater(g, e, t) {
 }
 
 // how each shadow looks, by type
-const PORTRAITS = { wisp: drawWisp, skater: drawSkater, hunter: drawHunter, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, lightcage: drawLightCage, trumpet: drawTrumpet, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter };
+const PORTRAITS = { wisp: drawWisp, skater: drawSkater, hunter: drawHunter, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, lightcage: drawLightCage, trumpet: drawTrumpet, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter, cold: drawCold };
 
 function drawEnemy(g, e, t, shipx, shipy) {
   const r = e.r;
@@ -327,7 +328,7 @@ function drawEnemy(g, e, t, shipx, shipy) {
     g.strokeStyle = `rgba(255,210,122,${.3 + .2 * Math.sin(t * 3)})`; g.lineWidth = 2; g.setLineDash([6, 9]); g.lineDashOffset = -t * 30; g.beginPath(); g.arc(e.x, e.y, r + 12, 0, TAU); g.stroke(); g.setLineDash([]);
     return;
   }
-  if (!kindOf(e).cage) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.4, '120,60,200', e.type === 'boss' ? .5 : .7); g.globalCompositeOperation = 'source-over'; }   // a shadow's own violet; a caged light is no shadow
+  if (!kindOf(e).cage && e.type !== 'cold') { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.4, '120,60,200', e.type === 'boss' ? .5 : .7); g.globalCompositeOperation = 'source-over'; }   // a shadow's own violet; a caged light is no shadow
   g.strokeStyle = RIM; g.lineWidth = 1.6;
   (PORTRAITS[e.type] || drawBigDark)(g, e, t, { r, shipx, shipy });
   if (kindOf(e).cloak) drawCloak(g, e, t, r);
@@ -339,7 +340,7 @@ function drawEnemy(g, e, t, shipx, shipy) {
 
 // limbs that grow out of a guardian are hers: a root runs under the water from each to her. A cage is only kept
 function drawRoots(v, t) {
-  const of = v.enemies.find(e => e.type === 'boss' && kindOf(e).limbs && !ETYPES[kindOf(e).limbs.type].cage); if (!of) return;
+  const of = v.enemies.find(e => e.type === 'boss' && kindOf(e).limbs && !kindOf(e).limbs.worn && !ETYPES[kindOf(e).limbs.type].cage); if (!of) return;
   ctx.strokeStyle = 'rgba(70,130,80,0.35)'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.setLineDash([2, 12]);
   v.enemies.forEach(e => { if (e.type !== kindOf(of).limbs.type) return; const mx = (e.x + of.x) / 2 + Math.sin(t * 1.3 + e.id) * 14, my = (e.y + of.y) / 2 + Math.cos(t * 1.1 + e.id) * 14; ctx.beginPath(); ctx.moveTo(of.x, of.y); ctx.quadraticCurveTo(mx, my, e.x, e.y + e.r); ctx.stroke(); });
   ctx.setLineDash([]); ctx.lineCap = 'butt';
@@ -351,6 +352,7 @@ export function drawShadows({ v, s, t, seen }) {
     if (!seen(e.x, e.y, e.r * 2.6 + (e.type === 'whirl' ? 260 : e.type === 'boss' ? 240 : e.type === 'siphon' || e.type === 'lightcage' || e.flare > 0 ? 130 : 40))) return;
     if (e.flare > 0) { const fl = .8 + .2 * Math.sin(t * 15); ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, 120 * fl, '255,224,138', .6); ctx.globalCompositeOperation = 'source-over'; }
     drawEnemy(ctx, e, t, s.x, s.y);
+    if (e.type === 'boss' && kindOf(e).limbs && kindOf(e).limbs.worn) drawBared(ctx, e, t, v.enemies);
     if (e.tele > 0) {
       // about to strike: a ring closes in on it and its glow turns hot
       const u = e.tele; ctx.strokeStyle = `rgba(255,120,160,${.25 + .65 * u})`; ctx.lineWidth = 1.5 + 2.5 * u; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 18 - 13 * u, 0, TAU); ctx.stroke();

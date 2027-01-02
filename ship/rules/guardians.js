@@ -4,8 +4,9 @@ import { kindOf } from '../content/shadows.js';
 import { bossSpot, hurtShip, seek, spawnEnemy, spawnRing } from './combat.js';
 import { los, solidAt } from './sea.js';
 import { nightDarkMind } from './night-dark.js';
+import { lastDarkMind } from './last-dark.js';
 import { motherMind } from './siren-mother.js';
-import { cue, say } from './story.js';
+import { say } from './story.js';
 
 export function guardianAsleep(st, e, go) {
   go.tx = go.ty = 0; go.lock = true; e.tele = 0; e.vx = e.vy = 0; e.mouth = .1 + .05 * Math.sin(st.time * 1.5);
@@ -134,38 +135,15 @@ function kingMind(st, e, go, { dt, ship }) {
   if (wounded) say(st, D.lines.wounded);
 }
 
-// the Big Dark in its own sea, where it has no cloak and nowhere to run
-function darkMind(st, e, go, { dt, ship, openSide }) {
-  const D = kindOf(e), wounded = e.hp < D.hp * D.wounded, desperate = e.hp < D.hp * (D.desperate || 0);
-  const want = openSide + Math.sin(e.wob * .5) * .9;
-  const hov = 200 + 60 * Math.sin(e.wob * .31), px = ship.x + Math.cos(want) * hov, py = ship.y + Math.sin(want) * hov;
-  const s = seek(st, e, px, py); go.tx = s.x; go.ty = s.y;
-  e.cool -= dt; e.tele = e.cool > 0 && e.cool < .6 ? 1 - e.cool / .6 : 0;
-  if (e.cool <= 0) {
-    e.cool = desperate ? 1.5 : wounded ? 2.4 : 3.2; e.mouth = .6;
-    const lt = wounded ? Math.min(.8, go.d / 150 * .5) : 0, base = Math.atan2(ship.y + ship.vy * lt - e.y, ship.x + ship.vx * lt - e.x), spread = desperate ? 2 : 1;
-    for (let k = -spread; k <= spread; k++) { const a = base + k * .32; st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, life: 5 }); }
-    st.events.push({ e: 'spit', x: e.x, y: e.y });
-    const minions = st.enemies.filter(z => z.type === 'wisp' || z.type === 'hunter').length;
-    if (minions < (desperate ? 6 : 4)) { const kind = wounded ? 'hunter' : 'wisp'; for (let k = 0; k < 2; k++) { const a = Math.random() * TAU; spawnEnemy(st, kind, e.x + Math.cos(a) * (e.r + 30), e.y + Math.sin(a) * (e.r + 30)); } }
-    if (desperate && st.enemies.filter(z => z.type === 'mine').length < 8) { for (let k = 0; k < 3; k++) { const a = Math.random() * TAU, dd = rnd(e.r + 40, 260), mx = e.x + Math.cos(a) * dd, my = e.y + Math.sin(a) * dd; if (!solidAt(st, mx, my)) spawnEnemy(st, 'mine', mx, my); } }
-  }
-  // second half: it rears up and charges; block the charge with the shield to leave it reeling
-  e.exposed = Math.max(0, e.exposed - dt);
-  if (wounded) {
-    if (!st.said[D.lines.wounded]) { say(st, D.lines.wounded); if (D.lines.reply) cue(st, [[3.5, D.lines.reply]]); }
-    if (desperate) say(st, D.lines.desperate);
-    e.chargeT = (e.chargeT || 0) - dt * (desperate ? 1.5 : 1);
-    if (e.mode === 'windup') { go.tx = go.ty = 0; e.modeT -= dt; if (e.modeT <= 0) { e.mode = 'charge'; e.modeT = .7; e.dvx = go.ux; e.dvy = go.uy; st.events.push({ e: 'lunge', x: e.x, y: e.y }); } }
-    else if (e.mode === 'charge') { go.tx = e.dvx; go.ty = e.dvy; go.speed = desperate ? 520 : 470; go.lock = true; e.modeT -= dt; if (e.modeT <= 0) { e.mode = ''; e.chargeT = 6; } }
-    else if (e.mode === 'stun') { go.tx = go.ty = 0; e.modeT -= dt; if (e.modeT <= 0) { e.mode = ''; e.chargeT = 7; } }
-    else if (e.chargeT <= 0 && go.d < 420) { e.mode = 'windup'; e.modeT = 1; st.events.push({ e: 'rear', x: e.x, y: e.y }); }
-  }
-}
-
-export const GUARDIAN_MINDS = { queen: queenMind, winter: queenMind, king: kingMind, mother: motherMind, dark: nightDarkMind, dark2: darkMind };
+export const GUARDIAN_MINDS = { queen: queenMind, winter: queenMind, king: kingMind, mother: motherMind, dark: nightDarkMind, dark2: lastDarkMind };
 
 export function guardianFindsAWay(st, e, go, { dt, ship }) {
+  // one that slips: held against the bark by the shield, or held still by anything else, it cannot so much as think, and after a second of that it is gone into the dark.
+  // Not while the crew has it open: that was earned
+  if (e.type === 'boss' && kindOf(e).slips && !e.lurk && !e.heart) {
+    e.pinT = e.stun > 0 && !(e.reel > 0) && !(e.crack > 0) ? (e.pinT || 0) + dt : 0;
+    if (e.pinT > 1) Object.assign(e, { pinT: 0, stun: 0, mode: 'blink', modeT: 1, blinked: false, sink: .6, exposed: 0, charged: false });
+  }
   /* a guardian that cannot get at the ship does something about it. Out of sight for a few seconds, pushing at the bark and getting nowhere,
      or left far behind: one goes under the ground and comes up at the ship; the others melt into the dark and step out of it close by */
   if (e.type === 'boss' && !e.lurk && !e.heart && kindOf(e).unstuck && e.mode !== 'flee' && !(e.roar > 0)) {

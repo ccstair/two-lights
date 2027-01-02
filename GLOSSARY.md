@@ -47,16 +47,20 @@ The word on the left is the one to use. Some of the code is older than the words
 **Release**: what came out together, by number. In code: `RELEASES`, `RELEASE`.
 **Sea**: one of the levels. Its **id** (`night-sea`) is what the code, saves and messages call it; its number is only its place in the journey, `seaNumber()`. In code: `sea`, `seaDef()`; the intro card says "World". _Avoid_: level, world.
 **Field**: the wide open middle of a sea, laid out by `composeWorld()`.
-**Plan**: the whole shape of a sea. A **field** with caves off it (`composeWorld()`), or **gyres** round an eye (`composeGyres()`). In code: `plan` in a sea's `map.js`, `layOut()`.
+**Plan**: the whole shape of a sea. A **field** with caves off it (`composeWorld()`), **gyres** round an eye (`composeGyres()`), or a **climb** in stretches (`composeClimb()`). In code: `plan` in a sea's `map.js`, `layOut()`.
 **Gyre**: a ring of current. Undertow has two, the outer one clockwise and the inner one the other way. _Avoid_: ring, which is the guardian's.
 **Track**: every cell of a gyre that is equally far out from the middle. A ship the stream carries stays in its track. _Avoid_: lane, which is a link's.
 **Shore**, **isle**, **eye**: the rock outside the outer gyre, the rock between the two, and the calm water in the middle, where the nest is. The **eye gate** is the eye's door.
 **Throat** and **Spout**: the two currents through the isle. The Throat takes the inside tracks of the outer gyre in; the Spout takes the outside tracks of the inner gyre out.
 **Pool**: a small hand-drawn calm water off a gyre's bank. In code: `POOLS`.
+**Climb**: a sea with one way through it, from the bottom to the top, and no way back. The Heart of the Dark is one. In code: `composeClimb()`, `climb` in its `map.js`.
+**Stretch**: one hand-drawn part of a climb, as wide as the sea, with its way in at the bottom and its way out at the top. The Heart has the **Combs** (the Warrens again), the **Race** (Undertow again), the **Dim** (the Night Sea again) and the **Still**, the calm before the crown. In code: `STRETCHES`.
+**Lock**: the door between two stretches, right across the climb, with a crystal just above it. It opens when every firefly below it is aboard, and shuts behind the ship, which lights the crystal. It has no beacon. In code: `locksOf()`, `workLocks()`, `beyondLock()`; its event is `lockshut`. _Avoid_: gate, which is the eye's.
+**Dusk**: the two locks between which a climb's water is dim. In code: `dusk` in its `map.js`.
 **Cave**: a small hand-drawn map stitched on to the field. In code: `CAVES`. _Avoid_: pocket, level.
 **Nest**: where a sea ends, and where its guardian rises.
 **Ring**: the roots that close round the nest for the fight. In code: `arena`.
-**Lair**: ground drawn for one guardian's fight, laid over the middle of a field in place of the clearing round the nest. Its walls stand where the ring would, and roots close only its door. The Night Sea's is a cross: a **nave** up from the field, a **crossing** with the nest in it, and three **rooms** off the crossing. In code: `lair` in a sea's `map.js`, `LAIRS`.
+**Lair**: ground drawn for one guardian's fight, laid over the middle of a field in place of the clearing round the nest. Its walls stand where the ring would, and roots close only its door. The Night Sea's is a cross: a **nave** up from the field, a **crossing** with the nest in it, and three **rooms** off the crossing. The Heart's is the **crown**, at the top of its climb: a round water with four stumps of bark in it. In code: `lair` in a sea's `map.js`, `LAIRS`.
 **Crystal**: where the ship wakes after going dark. In code: `checkpoint`, `cps`.
 **Beacon** and **door**: shoot the one to open the other. A **timed door** shuts again unless the ship gets through.
 
@@ -90,12 +94,15 @@ The word on the left is the one to use. Some of the code is older than the words
 **Guardian**: the great shadow of a sea. In code: `boss`, `BOSS_DEF`. _Avoid_: boss.
 **Limb**: a shadow that stands round a guardian and is part of it, or kept by it. Shoot one off and the guardian changes what it does. In code: `limbs`, `limbsOf()`, and `of` on the limb. _Avoid_: part, which is a piece of a snapshot.
 **Trumpet**: a limb of the Siren Mother. She has three, each with a **job**: pull, seed or spit. A trumpet **swells**, so the crew can see it coming, and then **sings**, which is when it does its job and can be hurt.
-**Reel**: what the Siren Mother does when a trumpet falls: her maw hangs open and soft until she has her breath back, or until the crew has taken the share of her strength that trumpet was worth.
+**Reel**: what the Siren Mother does when a trumpet falls: her maw hangs open and soft until she has her breath back, or until the crew has taken the share of her strength that trumpet was worth. The last Big Dark reels the same way when a cold thing is shot off.
 **Turning eye**: the water of Undertow's eye once her last trumpet is gone: it carries the ship round her. In code: `eyeTurns()`, `turns`.
 **Caged light**: a limb of the Big Dark in the Night Sea: one of the three lights it took from the lantern, in a cage in a room of its lair. In code: `lightcage`, and the trait `cage`. _Avoid_: cage on its own, which holds a firefly.
 **Freed light**: a caged light shot open. It burns where its cage stood and lights the room: in it the Big Dark has no cloak and no bite but its charge, and spit dies. Each one lets the Big Dark be burnt down by a share and no further. In code: `freed`, `inFreedLight()`, `FREED_R`.
 **Cloak**: what keeps the Big Dark of the Night Sea from all harm in the dark. It is off in a freed light, and while the Big Dark reels from a charge. In code: `cloak`, `cloaked()`.
 **Pall**: what the Big Dark breathes over a freed light to put it out for a while. In code: `out` on the freed light.
+**Cold thing**: a limb of the last Big Dark, which it wears: the **shell**, the **maw** under it and the **bars** under that, each the mark of a guardian already met. Shots strike only the **outermost**, and that is shut until the crew earns it: the shell by meeting a charge with the shield or leaving it to end in the bark, the maw by letting the ship be dragged near, the bars by shooting down both guards. In code: `cold`, its `job`, the trait `worn` on `limbs`, `coldMind()`, `lastDarkMind()`.
+**Bare**: the last Big Dark with nothing on it that shots would strike first: while it reels, and when the last cold thing is gone. In code: `bare`.
+**Slip**: what the last Big Dark does when it is held still for a second, against the bark by the shield or by anything else: into the dark, and out of it somewhere else. Not while it reels or a cold thing is open. In code: the trait `slips`.
 **Firefly**: gather them all to raise the guardian. In code: `ff`, with a `status` from `FIREFLY`: loose, aboard, stolen or caged. A **heart firefly** is a cave's prize; a **caged firefly** has to be shot free.
 **Heart**: what the last Big Dark leaves, for the lantern to be carried into. Its event is `bossheart`; the heart firefly's is `heart`.
 

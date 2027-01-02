@@ -1,0 +1,206 @@
+/* The last Big Dark, in the crown at the top of the Heart's climb, and the three cold things it wears: bars round its ember, a maw over the bars, a shell over all.
+   Shots strike the outermost, and that is shut to them until the crew does what its stretch of the climb taught:
+     the shell   it rears, and charges. Met with the shield, or left to end head first in the bark, the shell is cracked for a while
+     the maw     it swells, then drags the ship in and sows mines in the way. Its lips part only for a ship it has nearly got, and then it can be shot
+     the bars    it rattles them and two guards fly out, and spits from behind them. Both guards down, the bars hang open until half of them is shot away
+   Each one shot off takes its trick with it, gives the lantern a light back, and leaves the Big Dark reeling and bare for as long as it takes to burn a share of its strength, or a few seconds.
+   With nothing left to wear it has only what was always its own: fans of five, wisps, and the dark to step through. */
+import { adiff, clamp, dist, rnd } from '../../engine/math.js';
+import { kindOf } from '../content/shadows.js';
+import { LIGHT_MAX, SHIP_R } from '../content/tuning.js';
+import { floorOf, hurtShip, limbsOf, seek, spawnEnemy } from './combat.js';
+import { los, solidAt } from './sea.js';
+import { cue, say } from './story.js';
+
+const OPEN = 'sing';                                  // a cold thing that can be hurt: the word the `shut` trait waits for
+const REEL = 4.5;                                     // how long it reels, bare, when a cold thing is shot off
+// the shell: how long before the first charge, how long it rears, how late in that it stops watching the ship, how long and how fast it charges, from how far, how long between, and how long a crack lasts
+const SHELL = { first: 1.6, rear: 1.05, aim: .3, charge: .75, speed: 500, from: 440, every: 2.6, crack: 3.2 };
+// the maw: how long it swells, drags and stays shut, how hard it drags and from how far, how near the ship has to be for it to open and how far for it to shut again, how often it sows a mine and how many at most
+const MAW = { first: 2, swell: 1.1, drag: 4.2, shut: 2.6, pull: 330, reach: 700, near: 300, far: 340, seed: .9, mines: 4 };
+// the bars: how long it rattles them, how many guards, how long they hang open, how much of them can be shot away each time (half), and how often it spits while its guards fly
+const BARS = { first: 1, rattle: 1.05, guards: 2, open: 5.5, share: 7, spit: 4 };
+// bare: how often it throws a fan and of how many, how many wisps it keeps, and how much it takes in a breath before it steps into the dark, and how long before it will again
+const BARE = { spit: 2.1, fan: 5, wisps: 3, stung: 10, breath: 1.5, again: 5 };
+const SPIT = { glow: 1, speed: 190, spread: .3, life: 4.5 };   // its mouth glows this long before it spits
+
+const outermost = left => left[left.length - 1];
+// the guards it let out from behind the bars that are still flying
+const guardsOf = (st, dark) => st.enemies.filter(z => z.guards === dark.id && z.hp > 0);
+
+// a cold thing has been shot off: the trick it was for is gone, and the Big Dark reels
+function shed(st, dark, left) {
+  const D = kindOf(dark), lost = D.limbs.jobs.slice(left.length, dark.worn);
+  Object.assign(dark, { worn: left.length, reel: REEL, mode: 'stun', modeT: REEL, exposed: REEL, crack: 0, tele: 0, cool: 1.4, charged: false });
+  if (lost.includes('maw')) for (const z of st.enemies) if (z.type === 'mine') { z.faded = true; z.hp = 0; }
+  if (st.ship.light < LIGHT_MAX) { st.ship.light++; st.ship.regen = 0; st.events.push({ e: 'regen' }); }   // some of the warmth it kept in is out: the lantern has a light back
+  st.shake = Math.max(st.shake, .9); st.events.push({ e: 'phase', variant: dark.variant, p: 1 + D.limbs.jobs.length - left.length, x: dark.x, y: dark.y });
+  if (!st.said[D.lines.first]) { say(st, D.lines.first); cue(st, [[3.5, D.lines.reply]]); }
+  if (!left.length) say(st, D.lines.last);
+}
+
+// what it still wears. Whichever of them notices first that one is gone, the Big Dark or another cold thing, it reels from then
+function stillWorn(st, dark) {
+  const left = limbsOf(st, dark);
+  if (dark.worn === undefined) { dark.worn = left.length; dark.cool = SHELL.first; }
+  if (left.length < dark.worn && !dark.lurk && !dark.heart) shed(st, dark, left);
+  return left;
+}
+
+// a mine in the ship's way to the maw
+function sow(st, dark, ship, d, ox, oy) {
+  if (st.enemies.filter(z => z.type === 'mine').length >= MAW.mines) return;
+  for (let k = 0; k < 6; k++) {
+    const out = rnd(dark.r + 70, Math.max(dark.r + 80, d - 80)), side = rnd(-70, 70), x = dark.x + ox * out - oy * side, y = dark.y + oy * out + ox * side;
+    if (solidAt(st, x, y) || dist(x, y, dark.x, dark.y) < dark.r + 40 || dist(x, y, ship.x, ship.y) < 90) continue;
+    spawnEnemy(st, 'mine', x, y); st.events.push({ e: 'seed', x, y }); return;
+  }
+}
+
+function shutMaw(e, dark) {
+  Object.assign(e, { mode: '', cool: MAW.shut, tele: 0, drags: false });
+  if (dark.mode === 'gape') { dark.mode = ''; dark.cool = Math.max(dark.cool, .8); }
+}
+
+// two guards from behind the bars, one to either side of the way to the ship
+function letOut(st, dark, ship) {
+  const at = Math.atan2(ship.y - dark.y, ship.x - dark.x);
+  for (let k = 0, out = 0; k < 12 && out < BARS.guards; k++) {
+    const a = at + (k % 2 ? 1 : -1) * (1.1 + Math.floor(k / 2) * .45), x = dark.x + Math.cos(a) * (dark.r + 44), y = dark.y + Math.sin(a) * (dark.r + 44);
+    if (solidAt(st, x, y)) continue;
+    Object.assign(spawnEnemy(st, 'hunter', x, y), { mode: 'circle', cool: rnd(1.2, 2.2), guards: dark.id }); out++;
+  }
+}
+
+function rattle(st, e) { e.mode = 'rattle'; e.modeT = BARS.rattle; e.mouth = .2; st.events.push({ e: 'rattle', x: e.x, y: e.y }); }
+
+// what each cold thing does while it is the outermost
+const WORN = {
+  // the shell looks for how a charge ended: on the shield, head first in the bark, or home
+  shell(st, e, dark, { dt, ship }) {
+    if (dark.mode === 'windup') { e.mouth = clamp(1 - dark.modeT / SHELL.rear, .05, 1); e.face = Math.atan2(dark.dvy, dark.dvx); } else e.mouth = 0;   // reared, the shell points the way it will go
+    if (e.mode === OPEN) {
+      e.modeT -= dt; if (e.modeT > 0) return;
+      e.mode = ''; if (dark.mode === 'stun' && !(dark.reel > 0)) { dark.mode = ''; dark.cool = SHELL.every; }
+      return;
+    }
+    if (dark.mode !== 'stun' || !dark.charged) return;
+    // a charge stops short on the shield, on the ship, or on the bark. Home: it hurt the ship, or is up against it
+    const met = dark.exposed > 0, home = st.stats.hurt > dark.hurtWas || dist(dark.x, dark.y, ship.x, ship.y) < dark.r * .8 + SHIP_R + 12, bark = !home;
+    dark.charged = false; dark.exposed = 0;
+    if (!met && !bark) return;
+    e.mode = OPEN; e.modeT = dark.modeT = SHELL.crack; st.shake = Math.max(st.shake, .6); st.events.push({ e: 'crack', x: dark.x, y: dark.y });
+  },
+  // the maw keeps its own time: shut, swelling, dragging. It drags the ship to it and sows mines in the way, and its lips part only for a ship it has nearly got:
+  // that is when it can be shot. A ship that comes all the way is bitten
+  maw(st, e, dark, { dt, ship, arc }) {
+    const d = dist(dark.x, dark.y, ship.x, ship.y) || 1, ox = (ship.x - dark.x) / d, oy = (ship.y - dark.y) / d, pulls = e.mode === 'drag' || e.mode === OPEN;
+    e.drags = e.mode === 'swell' || pulls; e.mawOpen = clamp((e.mawOpen || 0) + (e.mode === OPEN ? dt * 4 : -dt * 3), pulls ? .3 : 0, 1);   // `drags`: it is about to drag the ship in, or it is at it
+    if (e.mode === 'swell') {
+      e.modeT -= dt; e.tele = clamp(1 - e.modeT / MAW.swell, .05, 1);
+      if (e.modeT <= 0) { Object.assign(e, { mode: 'drag', modeT: MAW.drag, cool: MAW.seed * .5, tele: 0 }); st.events.push({ e: 'bossmaw', x: e.x, y: e.y }); }
+    } else if (pulls) {
+      e.modeT -= dt; e.cool -= dt;
+      if (e.mode === 'drag' && d < MAW.near) { e.mode = OPEN; st.events.push({ e: 'gape', x: e.x, y: e.y }); } else if (e.mode === OPEN && d > MAW.far) e.mode = 'drag';
+      if (d < MAW.reach) { ship.vx -= ox * MAW.pull * dt; ship.vy -= oy * MAW.pull * dt; }
+      if (e.cool <= 0) { e.cool = MAW.seed; sow(st, dark, ship, d, ox, oy); }
+      const bitten = d < dark.r + SHIP_R + 4;
+      if (bitten) {
+        if (Math.abs(adiff(Math.atan2(-oy, -ox), ship.shieldA)) < arc / 2) st.events.push({ e: 'block', x: ship.x - ox * SHIP_R, y: ship.y - oy * SHIP_R }); else hurtShip(st, -ox, -oy, 0);
+        ship.vx = ox * 300; ship.vy = oy * 300;   // and spat out again
+      }
+      if (bitten || e.modeT <= 0) shutMaw(e, dark);
+    } else {
+      e.cool -= dt;
+      if (e.cool <= 0 && !dark.mode && d < MAW.reach) { e.mode = 'swell'; e.modeT = MAW.swell; e.tele = .05; dark.mode = 'gape'; st.events.push({ e: 'swell', x: e.x, y: e.y, job: e.job }); }
+    }
+  },
+  // the bars are shut while a guard flies. With none left they hang open, until half of them is shot away or the Big Dark has had enough
+  bars(st, e, dark, { dt, ship }) {
+    if (e.mode === 'rattle') { e.modeT -= dt; e.mouth = .2; if (e.modeT <= 0) { letOut(st, dark, ship); e.mode = 'kept'; } }
+    else if (e.mode === 'kept') { if (!guardsOf(st, dark).length) { e.mode = OPEN; e.modeT = BARS.open; e.from = e.hp; st.events.push({ e: 'rattle', open: 1, x: e.x, y: e.y }); } }
+    else if (e.mode === OPEN) { e.modeT -= dt; if (e.modeT <= 0 || e.hp <= e.from - BARS.share) rattle(st, e); }
+    else { e.cool -= dt; if (e.cool <= 0) rattle(st, e); }
+  },
+};
+const FIRST = { shell: 0, maw: MAW.first, bars: BARS.first };
+
+// a cold thing rides on the Big Dark. Under another it is out of reach, and so is the next one while the Big Dark reels
+export function coldMind(st, e, go, near) {
+  const dark = st.enemies.find(z => z.id === e.of); go.tx = go.ty = 0; if (!dark) return;
+  const left = stillWorn(st, dark); e.x = dark.x; e.y = dark.y;
+  if (outermost(left) !== e || dark.reel > 0) { Object.assign(e, { mode: 'hide', sink: 1, tele: 0, drags: false }); return; }
+  if (e.mode === 'hide') Object.assign(e, { mode: '', sink: .5, cool: FIRST[e.job], kept: e.hp });   // it is the outermost now, and can be struck from the first
+  e.sink = Math.max(dark.sink || 0, (e.sink || 0) - near.dt * 2.5);   // it closes over the Big Dark, and goes into the dark when the Big Dark does
+  if (e.mode === OPEN) e.kept = e.hp; else { e.hp = Math.max(e.hp, e.kept ?? e.hp); e.burn = 0; e.barb = 0; }   // shut, nothing gets at it: not fire, not barbs, not slime
+  if (e.lurk || dark.lurk || dark.heart) return;
+  WORN[e.job](st, e, dark, near);
+  dark.crack = e.mode === OPEN ? 1 : 0;   // what tells every device that it can be hurt now
+}
+
+// it keeps to the side of the ship the shield is not on, and goes round the ship to get there, not through it
+function hover(st, e, go, { ship, openSide }, out, speed) {
+  const want = openSide + Math.sin(e.wob * .5) * .9, now = Math.atan2(e.y - ship.y, e.x - ship.x), off = adiff(want, now), next = Math.abs(off) > .5 ? now + Math.sign(off) * .5 : want;
+  const px = ship.x + Math.cos(next) * out, py = ship.y + Math.sin(next) * out, s = seek(st, e, px, py), pd = dist(e.x, e.y, px, py);
+  go.tx = s.x * Math.min(1, pd / 80); go.ty = s.y * Math.min(1, pd / 80); go.speed = speed;
+}
+
+// its mouth glows, and then it spits so many at once. A fan leads the ship. Says whether it spat
+function spits(st, e, go, { dt, ship }, every, n) {
+  e.cool -= dt; if (e.cool < SPIT.glow) { e.mouth = clamp(1 - e.cool / SPIT.glow, .05, 1); e.face = Math.atan2(go.uy, go.ux); }
+  if (e.cool > 0 || go.d > 760) return false;
+  const lead = n > 1 ? Math.min(.8, go.d / SPIT.speed * .6) : 0, base = Math.atan2(ship.y + ship.vy * lead - e.y, ship.x + ship.vx * lead - e.x);
+  for (let k = 0; k < n; k++) { const a = base + (k - (n - 1) / 2) * SPIT.spread; st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * SPIT.speed, vy: Math.sin(a) * SPIT.speed, life: SPIT.life }); }
+  e.cool = every; e.mouth = .3; st.events.push({ e: 'spit', x: e.x, y: e.y }); return true;
+}
+
+// in its shell it closes on the ship, rears, and charges at where the ship was a moment before it went
+function charges(st, e, go, near) {
+  const { dt, ship } = near;
+  if (e.mode === 'windup') {
+    go.tx = go.ty = 0; e.modeT -= dt;
+    if (e.modeT > SHELL.aim || e.dvx === undefined) { const lx = ship.x + ship.vx * .2 - e.x, ly = ship.y + ship.vy * .2 - e.y, lm = Math.hypot(lx, ly) || 1; e.dvx = lx / lm; e.dvy = ly / lm; }
+    if (e.modeT <= 0) { e.mode = 'charge'; e.modeT = SHELL.charge; e.charged = true; e.hurtWas = st.stats.hurt; st.events.push({ e: 'lunge', x: e.x, y: e.y }); }
+  } else if (e.mode === 'charge') {
+    go.tx = e.dvx; go.ty = e.dvy; go.speed = SHELL.speed; go.lock = true; e.modeT -= dt;
+    if (e.modeT <= 0) { e.mode = ''; e.cool = SHELL.every; e.charged = false; }
+  } else {
+    hover(st, e, go, near, 300, 75); e.cool -= dt;
+    if (e.cool <= 0 && go.d < SHELL.from && los(st, e.x, e.y, ship.x, ship.y)) { e.mode = 'windup'; e.modeT = SHELL.rear; e.dvx = go.ux; e.dvy = go.uy; st.events.push({ e: 'rear', x: e.x, y: e.y }); }
+  }
+}
+
+// with nothing on, it throws fans and sends wisps; stung hard, it steps into the dark and out of it somewhere else
+function bare(st, e, go, near) {
+  hover(st, e, go, near, 230, 85);
+  if (spits(st, e, go, near, BARE.spit, BARE.fan) && st.enemies.filter(z => z.type === 'wisp').length < BARE.wisps) spawnEnemy(st, 'wisp', e.x - go.ux * (e.r + 30), e.y - go.uy * (e.r + 30));
+  e.dartC = Math.max(0, (e.dartC || 0) - near.dt); e.hpT = (e.hpT || 0) + near.dt; if (e.hpMark === undefined || e.hpT > BARE.breath) { e.hpT = 0; e.hpMark = e.hp; }
+  if (e.hpMark - e.hp > BARE.stung && e.dartC <= 0) Object.assign(e, { mode: 'blink', modeT: 1, blinked: false, dartC: BARE.again, hpMark: e.hp, mouth: 0, cool: Math.max(e.cool, SPIT.glow) });
+}
+
+// the roots that hold the ship in the ring hold it in too: it does not leave the crown by its neck
+function keepIn(st, e) {
+  const A = st.arena; if (!A || !st.arenaClosed) return;
+  const lim = A.r - e.r, d = dist(e.x, e.y, A.x, A.y); if (d <= lim) return;
+  const nx = (e.x - A.x) / d, ny = (e.y - A.y) / d, out = e.vx * nx + e.vy * ny;
+  e.x = A.x + nx * lim; e.y = A.y + ny * lim; if (out > 0) { e.vx -= out * nx; e.vy -= out * ny; }
+}
+
+export function lastDarkMind(st, e, go, near) {
+  const { dt, ship } = near, left = stillWorn(st, e), worn = outermost(left), floor = floorOf(st, e);
+  e.exposed = Math.max(0, e.exposed - dt); e.tele = 0; e.hp = Math.max(e.hp, floor);   // a share it is not yet free to lose is not lost, whatever burns it
+  e.bare = !worn || e.reel > 0;   // nothing is on it just now: for whoever has to choose what to shoot at
+  if (e.reel > 0) {
+    // reeling from the loss of a cold thing: bare until the share that thing kept is burnt, or it has its breath back
+    go.tx = go.ty = 0; e.reel = e.hp <= floor ? 0 : Math.max(0, e.reel - dt);
+    if (!e.reel) Object.assign(e, { mode: '', exposed: 0, cool: 1.2 });
+  }
+  else if (e.mode === 'stun') { go.tx = go.ty = 0; e.modeT -= dt; if (e.modeT <= 0) Object.assign(e, { mode: '', cool: Math.max(e.cool, SHELL.every * .6), charged: false }); }
+  else if (e.mode === 'gape') { go.tx = go.ty = 0; go.lock = true; if (!worn || worn.job !== 'maw' || !worn.mode) e.mode = ''; }
+  else if (!worn) bare(st, e, go, near);
+  else if (worn.job === 'shell') charges(st, e, go, near);
+  else if (worn.job === 'maw') { const s = seek(st, e, ship.x, ship.y), far = go.d > 340 ? 1 : 0; go.tx = s.x * far; go.ty = s.y * far; go.speed = 60; }   // it has no need to come close
+  else if (worn.mode === OPEN) { hover(st, e, go, near, 380, 70); e.cool = Math.max(e.cool, SPIT.glow + .4); }   // its guards are down: it backs away, and has no breath to spit
+  else { hover(st, e, go, near, 270, 55); spits(st, e, go, near, BARS.spit, 1); }
+  keepIn(st, e);
+}

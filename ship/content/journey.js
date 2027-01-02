@@ -1,5 +1,6 @@
 /* The seas that are out, in the order a crew crosses them. A new sea is a folder in seas/ and a line in this list.
    A sea is known by its id everywhere; its number is only its place here, for showing and counting. */
+import { composeClimb } from './climb.js';
 import { composeWorld } from './compose.js';
 import { composeGyres } from './gyres.js';
 import { LAYOUT } from './tuning.js';
@@ -12,8 +13,8 @@ import warrens from './seas/warrens/sea.js';
 
 const SEAS = [shallows, warrens, undertow, nightSea, heartwood, frozenMere];
 
-// a sea's plan is its whole shape: a field with caves off it, or gyres round an eye. Its map.js says which, and gives the plan its settings
-const PLANS = { field: composeWorld, gyres: composeGyres };
+// a sea's plan is its whole shape: a field with caves off it, gyres round an eye, or a climb in stretches. Its map.js says which, and gives the plan its settings
+const PLANS = { field: composeWorld, gyres: composeGyres, climb: composeClimb };
 export const layOut = settings => PLANS[settings.plan || 'field'](settings);
 
 export const JOURNEY = SEAS.map(sea => ({ ...sea, ...sea.map, map: layOut(sea.map) }));

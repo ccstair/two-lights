@@ -1,0 +1,310 @@
+/* The last Big Dark, in the crown of the Heart's climb. It wears three cold things, bars under a maw under a shell. Shots strike the outermost, and each
+   is shut until the crew does what its own stretch of the climb taught. Each one shot off takes its trick with it, and lets the Big Dark be burnt down by a share. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BOSS_DEF, ETYPES } from '../../ship/content/shadows.js';
+import { FIREFLY, STATION } from '../../ship/content/tuning.js';
+import { damageEnemy, floorOf, riseBoss } from '../../ship/rules/combat.js';
+import { copilot } from '../../ship/rules/copilot.js';
+import { solidAt } from '../../ship/rules/sea.js';
+import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
+import { newState } from '../../ship/rules/state.js';
+import { step } from '../../ship/rules/step.js';
+import { DT, dice, still } from './sea.mjs';
+
+const D = BOSS_DEF.dark2, WORN = ['bars', 'maw', 'shell'], SHARE = D.hp * (1 - D.floor) / WORN.length, OPEN = 'sing';
+const colds = st => st.enemies.filter(e => e.type === 'cold'), cold = (st, job) => colds(st).find(e => e.job === job);
+const of = (st, type) => st.enemies.filter(e => e.type === type);
+// the sea runs on. `each` is called after every step and may stop it; the ship is held where it is unless `drift`; `helm` is what the one at the helm does. Gives every event heard
+function run(st, seconds, { each, drift, helm = still } = {}) {
+  const heard = [], at = { x: st.ship.x, y: st.ship.y };
+  for (let i = 0; i < seconds * 60; i++) {
+    step(st, [typeof helm === 'function' ? helm() : helm, still], DT); if (!drift) Object.assign(st.ship, at, { vx: 0, vy: 0 }); st.scene.length = 0;
+    heard.push(...st.events); const stop = each && each(st.events) === false; st.events.length = 0; at.x = st.ship.x; at.y = st.ship.y; if (stop) break;
+  }
+  return heard;
+}
+const names = events => events.map(e => e.e);
+// a cold thing is shot off, and the share it frees is burnt: the Big Dark has stopped reeling
+function strip(st, dark, job) { cold(st, job).hp = 0; run(st, .05); dark.hp = Math.min(dark.hp, floorOf(st, dark)); run(st, .1); }
+// the crown with every firefly aboard and nothing in the water but the Big Dark: the ship below it, inside the ring or still outside, and the cold things in `off` already gone
+function crown({ closed = true, off = [], seed = 11 } = {}) {
+  Math.random = dice(seed);   // the same fight every time
+  const st = newState('heartwood'); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0;
+  st.waves.fill(true); st.spores.fill(true); st.ambientT = 1e6; st.introT = 0; st.ship.inv = 1e6; st.crew[0].station = STATION.HELM; st.bossSpawned = true;
+  st.ff.forEach(f => { f.status = FIREFLY.ABOARD; }); st.cages.forEach(c => { c.open = true; });
+  const dark = riseBoss(st); Object.assign(st.ship, { x: dark.x, y: dark.y + (closed ? 380 : 900), vx: 0, vy: 0 });
+  if (closed) { run(st, .1); assert.equal(st.arenaClosed, true); run(st, 1.3); for (const job of off) strip(st, dark, job); }
+  return { st, dark };
+}
+const sail = (st, to) => Object.assign(st.ship, to, { vx: 0, vy: 0 });
+const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// a shot from the ship's side, straight at the Big Dark. Gives what was heard when it struck
+function shoot(st, dark) {
+  const d = apart(dark, st.ship), ux = (dark.x - st.ship.x) / d, uy = (dark.y - st.ship.y) / d, from = d - dark.r - 60;
+  st.bullets.push({ id: st.nextId++, x: st.ship.x + ux * from, y: st.ship.y + uy * from, vx: ux * 580, vy: uy * 580, life: 1, a: 0, k: '', tier: 1, dmg: 1 });
+  return names(run(st, .25)).filter(e => ['clank', 'spark'].includes(e));
+}
+const facing = (st, dark) => { st.ship.shieldA = Math.atan2(dark.y - st.ship.y, dark.x - st.ship.x); };
+
+test('it rises wearing three cold things, bars under a maw under a shell, and nothing hurts it or them until the ring closes', () => {
+  const { st, dark } = crown({ closed: false });
+  assert.deepEqual(colds(st).map(e => e.job), WORN); assert.ok(colds(st).every(e => e.x === dark.x && e.y === dark.y && e.of === dark.id));
+  for (const c of colds(st)) { c.mode = OPEN; damageEnemy(st, c, 5); assert.equal(c.hp, ETYPES.cold.hp); }
+  damageEnemy(st, dark, 5); assert.equal(dark.hp, D.hp);
+});
+
+test('shots strike the outermost cold thing and glance off it while it is shut; what is under it cannot be struck at all', () => {
+  const { st, dark } = crown(); dark.cool = 99;
+  assert.deepEqual(shoot(st, dark), ['clank']); assert.deepEqual(colds(st).map(e => e.hp), [14, 14, 14]); assert.equal(dark.hp, D.hp);
+  for (const under of ['bars', 'maw']) { st.events.length = 0; damageEnemy(st, cold(st, under), 5); assert.equal(cold(st, under).hp, 14, `the ${under} were hurt under the shell`); }
+  damageEnemy(st, dark, 50, dark.x, dark.y); assert.equal(dark.hp, D.hp, 'wrapped in all three, it lost strength');
+});
+
+test('the cold things go where it goes', () => {
+  const { st, dark } = crown(), from = { x: dark.x, y: dark.y }; run(st, 6);
+  assert.ok(apart(dark, from) > 30, 'it never moved'); for (const c of colds(st)) assert.ok(apart(c, dark) < 12, `the ${c.job} were left behind`);
+});
+
+test('in its shell it does one thing: it rears for a second, and charges', () => {
+  const { st, dark } = crown(); let reared = 0, lunges = 0;
+  const heard = names(run(st, 20, { each: events => { if (dark.mode === 'windup') reared += DT; if (names(events).includes('lunge')) lunges++; } }));
+  assert.ok(lunges >= 3, `it charged ${lunges} times`); assert.ok(reared / lunges >= 1 && reared / lunges < 1.5, `it rears for ${(reared / lunges).toFixed(2)}s`);
+  assert.ok(!heard.includes('spit') && !heard.includes('seed') && !heard.includes('swell')); assert.equal(of(st, 'hunter').length + of(st, 'mine').length + st.blobs.length, 0);
+});
+
+test('a charge met with the shield cracks the shell: for three seconds shots bite it, and then it is whole again', () => {
+  const { st, dark } = crown(); let open = 0;
+  run(st, 14, { each: () => { facing(st, dark); if (cold(st, 'shell').mode === OPEN) return false; } });
+  const shell = cold(st, 'shell'); assert.equal(shell.mode, OPEN, 'the shield never cracked it'); assert.equal(dark.mode, 'stun');
+  assert.deepEqual(shoot(st, dark), ['spark']); assert.equal(shell.hp, 13); assert.equal(dark.hp, D.hp);
+  run(st, 6, { each: () => { if (shell.mode !== OPEN) return false; open += DT; } });
+  assert.ok(open > 2.5 && open < 4, `it stayed cracked for ${open.toFixed(1)}s`); assert.deepEqual(shoot(st, dark), ['clank']);
+});
+
+test('a ship that steps aside leaves it head first in the bark, and that cracks the shell too', () => {
+  const { st, dark } = crown(), row = st.lv.boss.y - 96;   // the row of the nest, which runs clear between the stumps from wall to wall
+  sail(st, { x: dark.x - 5.5 * 96, y: row }); Object.assign(dark, { x: dark.x - 3 * 96, y: row, mode: 'windup', modeT: .05, cool: 9 });
+  const heard = names(run(st, 3, { each: events => { if (names(events).includes('lunge')) sail(st, { x: st.ship.x, y: row - 2.3 * 96 }); if (cold(st, 'shell').mode === OPEN) return false; } }));
+  assert.equal(cold(st, 'shell').mode, OPEN, 'the bark did not crack it'); assert.ok(heard.includes('crack')); assert.equal(dark.mode, 'stun'); assert.ok(!solidAt(st, st.ship.x, st.ship.y));
+});
+
+test('a ship tucked in behind a corner of the bark is not out of it: the charge that ends in that corner cracks the shell all the same', () => {
+  const { st, dark } = crown(); st.ship.inv = 0; const had = st.ship.light;
+  sail(st, { x: 18.67 * 96, y: 12.18 * 96 }); Object.assign(dark, { x: 16.7 * 96, y: 13.3 * 96, mode: 'windup', modeT: .05, cool: 9 });   // round the corner from it, and close
+  const heard = names(run(st, 2, { each: () => cold(st, 'shell').mode !== OPEN }));
+  assert.equal(cold(st, 'shell').mode, OPEN, `it ended ${apart(dark, st.ship).toFixed(0)} from the ship, ${dark.mode}, and nothing cracked`); assert.ok(heard.includes('crack')); assert.equal(st.ship.light, had);
+});
+
+test('the roots that hold the ship in hold it in too: it does not go down the neck of the crown after a ship that waits there', () => {
+  const { st, dark } = crown(), A = st.arena; let furthest = 0;
+  sail(st, { x: A.x, y: A.y + A.r - 50 }); Object.assign(dark, { x: A.x - 150, y: A.y + A.r - 200, vx: 0, vy: 0 });
+  run(st, 14, { each: () => { st.ship.shieldA = -Math.PI / 2; furthest = Math.max(furthest, apart(dark, A)); } });   // the shield kept up the crown, so its open side is down the neck
+  assert.ok(furthest <= A.r - dark.r + 10, `it got ${(furthest - A.r).toFixed(0)} beyond the ring`);
+});
+
+test('a charge that gets home costs the lantern two lights and cracks nothing', () => {
+  const { st, dark } = crown(); st.ship.inv = 0; st.ship.shieldA = Math.atan2(st.ship.y - dark.y, st.ship.x - dark.x);   // the shield turned away from it
+  sail(st, { x: dark.x - 2.6 * 96, y: st.lv.boss.y - 96 }); Object.assign(dark, { y: st.lv.boss.y - 96, mode: 'windup', modeT: .05, cool: 9 }); const had = st.ship.light;
+  run(st, 2.5, { each: () => { st.ship.shieldA = Math.atan2(st.ship.y - dark.y, st.ship.x - dark.x); assert.notEqual(cold(st, 'shell').mode, OPEN); } });
+  assert.equal(st.ship.light, had - 2);
+});
+
+test('the shell shot off, it reels: bare for a while, it can be burnt down by a share and no further, and it never charges again', () => {
+  const { st, dark } = crown(); cold(st, 'shell').hp = 0; const heard = run(st, .05);
+  assert.deepEqual(heard.filter(e => e.e === 'phase').map(e => e.p), [2]); assert.deepEqual(colds(st).map(e => e.job), ['bars', 'maw']); assert.equal(dark.mode, 'stun');
+  assert.deepEqual(shoot(st, dark), ['spark']); assert.equal(dark.hp, D.hp - 3, 'reeling, a shot is worth three');
+  damageEnemy(st, dark, 500, dark.x, dark.y); assert.equal(dark.hp, D.hp - SHARE);
+  const after = names(run(st, 25)); assert.ok(!after.includes('rear') && !after.includes('lunge'), 'it still charges'); assert.equal(dark.hp, D.hp - SHARE);
+});
+
+test('each cold thing shot off lets some of the warmth in it out: the lantern has a light back', () => {
+  const { st, dark } = crown(); st.ship.light = 2; cold(st, 'shell').hp = 0; const heard = names(run(st, .05));
+  assert.equal(st.ship.light, 3); assert.ok(heard.includes('regen'));
+  dark.hp = floorOf(st, dark); run(st, .1); st.ship.light = 5; cold(st, 'maw').hp = 0; run(st, .05); assert.equal(st.ship.light, 5, 'a full lantern was given more');
+});
+
+test('a share not burnt while it reels is not lost: it can be burnt the next time', () => {
+  const { st, dark } = crown(); cold(st, 'shell').hp = 0; run(st, 8); assert.equal(dark.hp, D.hp); assert.notEqual(dark.mode, 'stun');
+  cold(st, 'maw').hp = 0; run(st, .05); damageEnemy(st, dark, 500, dark.x, dark.y); assert.equal(dark.hp, D.hp - 2 * SHARE);
+});
+
+// the maw is at it: dragging the ship to it, whether or not it has opened yet
+const pulls = maw => maw.mode === 'drag' || maw.mode === OPEN;
+// the crown with the maw outermost and dragging, and the ship so far below it, held there
+function dragging(below) {
+  const made = crown({ off: ['shell'] }), maw = cold(made.st, 'maw'); run(made.st, 12, { each: () => !pulls(maw) }); assert.ok(pulls(maw), 'it never dragged');
+  sail(made.st, { x: made.dark.x, y: made.dark.y + below }); run(made.st, .1); return { ...made, maw };
+}
+
+test('with its maw outermost it swells for a second, then drags the ship to it, and sows mines in the way', () => {
+  const { st, dark } = crown({ off: ['shell'] }), maw = cold(st, 'maw'); let swelled = 0, from = 0;
+  run(st, 12, { drift: true, each: () => { if (maw.mode === 'swell') { swelled += DT; assert.ok(maw.tele > 0, 'it swells and nothing shows'); from = apart(st.ship, dark); } if (pulls(maw)) return false; } });
+  assert.ok(pulls(maw), 'it never dragged'); assert.ok(swelled >= 1 && swelled < 1.5, `it swelled for ${swelled.toFixed(2)}s`); assert.ok(Math.abs(apart(st.ship, dark) - from) < 12, 'it dragged before it had swelled');
+  const sown = run(st, 2.2, { drift: true, each: () => assert.ok(of(st, 'mine').length <= 4) }).filter(e => e.e === 'seed');
+  assert.ok(apart(st.ship, dark) < from - 90, `the ship was ${from.toFixed(0)} away and is ${apart(st.ship, dark).toFixed(0)}`);
+  assert.ok(sown.length >= 1, 'no mine was sown'); for (const m of sown) { assert.ok(!solidAt(st, m.x, m.y)); assert.ok(apart(m, dark) > dark.r + 30); }
+});
+
+test('the maw opens only for a ship it has nearly got: from far off it drags with its lips shut, and shots glance off it', () => {
+  const { st, dark, maw } = dragging(430); let opened = false;
+  const away = () => { const d = apart(st.ship, dark); return { x: (st.ship.x - dark.x) / d, y: (st.ship.y - dark.y) / d, h: 1, d: 0 }; };
+  assert.equal(maw.mode, 'drag'); assert.deepEqual(shoot(st, dark), ['clank']); assert.equal(maw.hp, 14);
+  run(st, 6, { drift: true, helm: away, each: () => { opened ||= maw.mode === OPEN; return pulls(maw); } });
+  assert.equal(opened, false, 'it opened for a ship that kept away'); assert.equal(maw.hp, 14);
+});
+
+test('a ship that lets itself be dragged near finds the maw open: it can be shot off, and then nothing drags and its mines are gone', () => {
+  const { st, dark, maw } = dragging(250);
+  assert.equal(maw.mode, OPEN); assert.deepEqual(shoot(st, dark), ['spark']); assert.equal(maw.hp, 13);
+  run(st, 1.4); assert.ok(of(st, 'mine').length >= 1); maw.hp = 0; const heard = run(st, .05); assert.deepEqual(heard.filter(e => e.e === 'phase').map(e => e.p), [3]); assert.equal(of(st, 'mine').length, 0);
+  dark.hp = floorOf(st, dark); const at = { x: st.ship.x, y: st.ship.y }; run(st, 14, { drift: true }); assert.ok(apart(st.ship, at) < 5, 'the ship was dragged');
+});
+
+test('a ship held at the edge of its bite keeps the maw open for three seconds and more, and is not bitten', () => {
+  const { st, dark, maw } = dragging(250); let open = 0, nearest = 1e9; st.ship.inv = 0; const had = st.ship.light;
+  const hold = () => { const d = apart(st.ship, dark), push = d < 230 ? 1 : 0; return { x: (st.ship.x - dark.x) / d * push, y: (st.ship.y - dark.y) / d * push, h: 1, d: 0 }; };
+  run(st, 6, { drift: true, helm: hold, each: () => { for (const m of of(st, 'mine')) m.hp = 0; if (!pulls(maw)) return false; if (maw.mode === OPEN) open += DT; nearest = Math.min(nearest, apart(st.ship, dark)); } });
+  assert.ok(open >= 3, `it was open for ${open.toFixed(1)}s`); assert.ok(nearest > 150, `held, the ship still came within ${nearest.toFixed(0)}`); assert.equal(st.ship.light, had);
+});
+
+test('a ship dragged all the way in is bitten, and the maw snaps shut', () => {
+  const { st, dark, maw } = dragging(250);
+  st.ship.inv = 0; st.ship.shieldA = Math.atan2(st.ship.y - dark.y, st.ship.x - dark.x); const had = st.ship.light;
+  run(st, 4, { drift: true, each: () => { for (const m of of(st, 'mine')) m.hp = 0; return st.ship.light === had; } });   // no mine in the way this time
+  assert.equal(st.ship.light, had - 1); run(st, .1, { drift: true }); assert.ok(!pulls(maw), 'it bit and went on dragging');
+});
+
+test('with only the bars left it rattles them for a second and two hunters come out; the bars are shut while either flies', () => {
+  const { st, dark } = crown({ off: ['shell', 'maw'] }), bars = cold(st, 'bars'); let rattled = 0;
+  const heard = names(run(st, 6, { each: () => { if (bars.mode === 'rattle') { rattled += DT; assert.ok(bars.mouth > 0, 'it rattles and nothing shows'); } if (of(st, 'hunter').length) return false; } }));
+  assert.equal(of(st, 'hunter').length, 2); assert.ok(rattled >= .9 && rattled < 1.5, `it rattled for ${rattled.toFixed(2)}s`); assert.ok(heard.includes('rattle'));
+  for (const h of of(st, 'hunter')) { assert.ok(!solidAt(st, h.x, h.y)); assert.ok(apart(h, dark) < 200, 'a guard came from somewhere else'); }
+  run(st, 1); assert.notEqual(bars.mode, OPEN); st.events.length = 0; damageEnemy(st, bars, 5, bars.x, bars.y); assert.equal(bars.hp, 14); assert.deepEqual(names(st.events), ['clank']);
+  of(st, 'hunter')[0].hp = 0; run(st, .2); assert.notEqual(bars.mode, OPEN, 'one guard still flies');
+});
+
+test('both guards down, the bars hang open; half of them shot away, they shut, and it rattles for two more', () => {
+  const { st, dark } = crown({ off: ['shell', 'maw'] }), bars = cold(st, 'bars'); dark.cool = 99;
+  run(st, 6, { each: () => of(st, 'hunter').length < 2 }); of(st, 'hunter').forEach(h => { h.hp = 0; }); run(st, .2);
+  assert.equal(bars.mode, OPEN); assert.deepEqual(shoot(st, dark), ['spark']); damageEnemy(st, bars, 5, bars.x, bars.y); run(st, .1);
+  assert.equal(bars.mode, OPEN, 'they shut before half was gone'); damageEnemy(st, bars, 1, bars.x, bars.y); run(st, .1);
+  assert.equal(bars.mode, 'rattle'); assert.equal(bars.hp, 7); run(st, 1.3); assert.equal(of(st, 'hunter').length, 2);
+});
+
+test('the bars open for a few seconds at the most, and the guards come again whether they were shot at or not', () => {
+  const { st } = crown({ off: ['shell', 'maw'] }), bars = cold(st, 'bars'); let open = 0;
+  run(st, 6, { each: () => of(st, 'hunter').length < 2 }); of(st, 'hunter').forEach(h => { h.hp = 0; });
+  run(st, 12, { each: () => { if (bars.mode === OPEN) open += DT; if (open > 0 && bars.mode === 'rattle') return false; } });
+  assert.ok(open > 4 && open < 8, `they hung open for ${open.toFixed(1)}s`);
+});
+
+test('while the bars hang open it backs away from the ship and does not spit', () => {
+  const { st, dark } = crown({ off: ['shell', 'maw'] }), bars = cold(st, 'bars');
+  run(st, 6, { each: () => of(st, 'hunter').length < 2 }); of(st, 'hunter').forEach(h => { h.hp = 0; }); run(st, .2); st.blobs.length = 0;
+  Object.assign(dark, { x: st.lv.boss.x, y: st.lv.boss.y - 96, vx: 0, vy: 0 }); sail(st, { x: dark.x, y: dark.y + 270 });   // open water behind it
+  let far = 0; const from = apart(dark, st.ship), heard = names(run(st, 4, { each: () => { far = Math.max(far, apart(dark, st.ship)); return bars.mode === OPEN; } }));
+  assert.ok(!heard.includes('spit')); assert.ok(far > from + 30, `it was ${from.toFixed(0)} away and got no further than ${far.toFixed(0)}`);
+});
+
+test('while its guards fly it spits at the ship from behind the bars, one at a time, and its mouth glows for a second first', () => {
+  const { st, dark } = crown({ off: ['shell', 'maw'] }); let glow = 0, spits = 0, most = 0;
+  run(st, 16, { each: events => { if (dark.mouth > 0) glow += DT; const n = names(events).filter(e => e === 'spit').length; if (n) { spits += n; most = Math.max(most, st.blobs.length); st.blobs.length = 0; } } });
+  assert.ok(spits >= 3, `it spat ${spits} times`); assert.equal(most, 1); assert.ok(glow / spits >= .9, `its mouth glows ${(glow / spits).toFixed(2)}s for each`);
+});
+
+test('the bars shot off, the last share is free once it has reeled: bare, it throws fans of five and sends wisps, and any shot hurts it', () => {
+  const { st, dark } = crown({ off: ['shell', 'maw'] }); cold(st, 'bars').hp = 0; const heard = run(st, .05);
+  assert.deepEqual(heard.filter(e => e.e === 'phase').map(e => e.p), [4]); damageEnemy(st, dark, 500, dark.x, dark.y); assert.equal(dark.hp, D.hp * D.floor);
+  run(st, .2); assert.notEqual(dark.mode, 'stun'); let fan = 0, glow = 0, spits = 0, wisps = 0;
+  run(st, 12, { each: events => { if (dark.mouth > 0) glow += DT; wisps = Math.max(wisps, of(st, 'wisp').length); if (names(events).includes('spit')) { spits++; fan = Math.max(fan, st.blobs.length); st.blobs.length = 0; } } });
+  assert.equal(fan, 5); assert.ok(spits >= 4, `${spits} fans in twelve seconds`); assert.ok(glow / spits >= .9, 'no warning before a fan'); assert.ok(wisps >= 1 && wisps <= 3, `${wisps} wisps at once`);
+  st.enemies = st.enemies.filter(e => e === dark); st.blobs.length = 0; Object.assign(dark, { x: st.lv.boss.x, y: st.lv.boss.y - 96, mode: '', sink: 0 });   // nothing in the way of the shot, and it is not stepping through the dark
+  assert.deepEqual(shoot(st, dark), ['spark']); assert.ok(dark.hp < D.hp * D.floor);
+});
+
+test('it is quicker at the end than at the start: bare, it throws more often than it ever charged', () => {
+  const gaps = (off, what) => { const { st } = crown({ off }), at = []; run(st, 24, { each: events => { if (names(events).includes(what)) at.push(st.time); st.blobs.length = 0; } }); return (at.at(-1) - at[0]) / (at.length - 1); };
+  const charges = gaps([], 'lunge'), fans = gaps(WORN.slice().reverse(), 'spit'); assert.ok(fans < charges * .6, `a charge every ${charges.toFixed(1)}s, a fan every ${fans.toFixed(1)}s`);
+});
+
+// the Big Dark in a corner of the crown with the ship's shield in its face: it has the bark on two sides and cannot slide away
+function cornered(made) {
+  const { st, dark } = made, corner = { x: 8 * 96 + 63, y: 3 * 96 + 63 };
+  Object.assign(dark, corner, { vx: 0, vy: 0, cool: 9 }); sail(st, { x: corner.x + 71, y: corner.y + 71 }); st.ship.shieldA = -Math.PI * .75; return made;
+}
+
+test('held in a corner by the shield it cannot be kept there: after a second it slips into the dark, and steps out somewhere else', () => {
+  const { st, dark } = cornered(crown({ off: ['shell', 'maw', 'bars'] })); let slipped = false, held = 0;
+  run(st, 4, { each: () => { st.ship.shieldA = -Math.PI * .75; if (dark.mode === 'blink') { slipped = true; return false; } held += DT; } });
+  assert.ok(slipped, `it was held for ${held.toFixed(1)}s and never got away`); assert.ok(held > .9 && held < 2.5, `it was held for ${held.toFixed(1)}s`);
+  run(st, 1.2); assert.notEqual(dark.mode, 'blink'); assert.ok(apart(dark, st.ship) > 180, 'it stepped out on top of the ship'); assert.ok(!solidAt(st, dark.x, dark.y));
+});
+
+test('reeling, it does not slip away from a crew that has it in a corner', () => {
+  const made = crown({ off: ['shell', 'maw'] }), { st, dark } = made; cold(st, 'bars').hp = 0; run(st, .05); assert.ok(dark.reel > 0); cornered(made);
+  run(st, 2.5, { each: () => { st.ship.shieldA = -Math.PI * .75; assert.notEqual(dark.mode, 'blink'); } });
+});
+
+test('spent, it leaves a heart: the lantern carried in and held there ends it, and the story', () => {
+  const { st, dark } = crown({ off: ['shell', 'maw', 'bars'] }); dark.hp = 0; const heard = names(run(st, .1));
+  assert.ok(heard.includes('bossheart')); assert.equal(dark.mode, 'heart'); assert.equal(st.bossDead, false);
+  sail(st, { x: dark.x, y: dark.y }); run(st, 4, { each: () => st.phase === 'play' }); assert.equal(st.phase, 'victory'); assert.equal(st.bossDead, true);
+});
+
+test('struck down with its cold things still on, it leaves the heart all the same, and they fall away', () => {
+  const { st, dark } = crown(); dark.hp = 0; run(st, .2); assert.equal(dark.mode, 'heart'); assert.equal(colds(st).length, 0);
+});
+
+test('a ship that goes dark in the crown comes back to it whole, with all three cold things on', () => {
+  const { st } = crown({ off: ['shell'] }); st.ship.inv = 0; st.ship.light = 0; run(st, .05, { drift: true });
+  const dark = st.enemies.find(e => e.type === 'boss'); assert.equal(dark.hp, D.hp); assert.equal(dark.lurk, true); assert.deepEqual(colds(st).map(e => e.job), WORN);
+  assert.equal(st.arenaClosed, false); assert.ok(!solidAt(st, st.ship.x, st.ship.y)); assert.ok(st.ship.y > st.arena.y + st.arena.r, 'it woke inside the ring');
+  sail(st, { x: dark.x, y: dark.y + 380 }); run(st, 1.6); assert.equal(st.arenaClosed, true); assert.deepEqual(shoot(st, dark), ['clank']);
+});
+
+test('the other devices are told what it still wears, and which of them is open', () => {
+  const { st, dark } = dragging(250);
+  const seen = view => ({ worn: view.enemies.filter(e => e.type === 'cold').map(e => [e.job, e.mode, e.hpf]), open: !!view.enemies.find(e => e.type === 'boss').crack });
+  const guest = guestView({ lv: st.lv, snaps: [{ s: JSON.parse(JSON.stringify(snapshot(st))), at: 0, t: 0 }] }, 0);
+  const want = { worn: [['bars', 'hide', 1], ['maw', OPEN, 1]], open: true };
+  assert.deepEqual(seen(hostView(st)), want); assert.deepEqual(seen(guest), want); assert.ok(dark.crack > 0);
+});
+
+test('while it rears, every device is shown the way it is going to charge, and not after it has gone', () => {
+  const { st, dark } = crown(), shell = cold(st, 'shell'); run(st, 6, { each: () => dark.mode !== 'windup' });
+  run(st, .5); assert.equal(dark.mode, 'windup');
+  const guest = guestView({ lv: st.lv, snaps: [{ s: JSON.parse(JSON.stringify(snapshot(st))), at: 0, t: 0 }] }, 0);
+  for (const view of [hostView(st), guest]) {
+    const seen = view.enemies.find(e => e.type === 'cold' && e.job === 'shell'), way = Math.atan2(st.ship.y - dark.y, st.ship.x - dark.x);
+    assert.ok(seen.mouth > .3, `its shell is raised by ${seen.mouth}`); assert.ok(Math.abs(seen.face - way) < .15, `it points ${seen.face}, and the ship is ${way}`);
+  }
+  run(st, 1.2, { each: () => dark.mode !== 'stun' && dark.mode !== '' }); run(st, .3); assert.ok(!(shell.mouth > .05), 'its shell still points');
+});
+
+// the copilot beside one person, who is at the helm and does nothing
+function withCopilot(st, station, seconds) {
+  st.crew[0].station = STATION.HELM; st.crew[1].station = station; st.crew[1].travel = 0; copilot.reset(); let push = still;
+  run(st, seconds, { each: () => { push = copilot.update(st, DT); } }); return push;
+}
+const towards = (st, aim, e) => (aim.x * (e.x - st.ship.x) + aim.y * (e.y - st.ship.y)) / (apart(e, st.ship) * (Math.hypot(aim.x, aim.y) || 1));
+
+test('a copilot at a light goes to the shield when it rears, and turns the shield to meet the charge', () => {
+  const { st, dark } = crown(); dark.cool = 0; st.ship.inv = 0; st.ship.shieldA = Math.PI / 2;   // the shield is turned away from it
+  st.crew[1].station = STATION.FRONT_LIGHT; st.crew[1].travel = 0; copilot.reset(); let cracked = false;
+  for (let i = 0; i < 10 * 60 && !cracked; i++) { const two = copilot.update(st, DT); step(st, [still, { ...two, h: 1, d: 0 }], DT); st.scene.length = 0; st.events.length = 0; cracked = cold(st, 'shell').mode === OPEN; }
+  assert.ok(cracked, 'the copilot never met a charge with the shield');
+});
+
+test('a copilot at a light shoots into the maw when it opens, though a mine is nearer', () => {
+  const { st, dark } = dragging(250);
+  st.ship.a = -Math.PI / 2; st.enemies.filter(e => e.type === 'mine').forEach(m => Object.assign(m, { x: st.ship.x + 120, y: st.ship.y - 60 }));
+  const aim = withCopilot(st, STATION.FRONT_LIGHT, .8); assert.ok(towards(st, aim, dark) > .97, 'not at the open maw');
+});
+
+test('a copilot at the helm lets the maw drag the ship near enough to open it, and holds it there out of the bite', () => {
+  const { st, dark } = crown({ off: ['shell'] }), maw = cold(st, 'maw'); st.ship.inv = 0; st.crew[0].station = STATION.FRONT_LIGHT; st.crew[1].station = STATION.HELM; st.crew[1].travel = 0; copilot.reset();
+  let open = 0; const had = st.ship.light;
+  for (let i = 0; i < 16 * 60; i++) { const two = copilot.update(st, DT); step(st, [still, two], DT); st.scene.length = 0; st.events.length = 0; for (const m of of(st, 'mine')) m.hp = 0; if (maw.mode === OPEN) open += DT; }
+  assert.ok(open > 3, `in sixteen seconds the maw was open for ${open.toFixed(1)}s`); assert.equal(st.ship.light, had, 'it let the ship be bitten');
+});

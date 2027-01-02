@@ -26,14 +26,16 @@ export const ETYPES = {
   mine:    { r: 11, hp: 1,  speed: 0,   big: true },
   trumpet: { r: 26, hp: 18, speed: 0,   big: true, stays: true, rooted: true, shut: .2, rests: { mode: '', tele: 0 } },   // a limb of the Siren Mother: tough until it sings
   lightcage: { r: 24, hp: 8, speed: 0,  big: true, stays: true, rooted: true, cage: true },   // a limb of the Big Dark in the Night Sea: one of the lantern's lights, caged
+  cold:    { r: 92, hp: 14, speed: 0,   big: true, heavy: true, stays: true, rooted: true, shut: 0 },   // a limb of the last Big Dark: one of the cold things it wears. Nothing gets through it until it is open
 };
 
 /* The guardians: each a bigger, meaner cousin of a shadow the crew has already met. Besides the traits above:
    look       the shadow it is drawn as; 'boss' is the Big Dark                     ph       what its card says at each phase
    wounded, desperate   the share of its strength at which it changes              unstuck  how it gets to a ship it cannot reach: 'burrow', 'blink'
    blinkTo    how near the ship it steps out of the dark                            flees    the share of its strength at which it runs rather than dies
+   slips      held still for more than a second, against the bark by the shield or by anything else, it slips into the dark and steps out somewhere else
    heart      at the end a heart is left, for the lantern to be carried into        ending   the phase its fall brings instead of an open nest, and how long that lasts
-   limbs      the shadows that stand round it and are shot off one by one: which, the job of each, how far out
+   limbs      the shadows that stand round it and are shot off one by one: which, the job of each, how far out. `worn`: they are on it, one over another, and only the outermost can be struck
    floor      the share of its strength that is left for when its limbs are gone: each limb lost frees an equal share of the rest
    turns      how fast it turns the water round itself at the last            maw      shut, soft: how much of a shot gets through it shut, and while it reels
    cloak      wrapped in the dark: nothing hurts it but in a freed light
@@ -49,8 +51,8 @@ export const BOSS_DEF = {
     rooted: true, limbs: { type: 'trumpet', jobs: ['pull', 'seed', 'spit'], out: 230 }, floor: .4, turns: 130, maw: { pull: 390, reach: 760, shut: 0, soft: 2 }, rests: { mawOpen: 0 }, ending: { phase: 'theft', lasts: 16 }, lines: { first: 'mother_voice', last: 'motherp2' } },
   dark:   { name: 'the Big Dark',      r: 72, hp: 90,  look: 'boss',     ep: 'Everything the lights left behind', ph: { 2: 'One light freed.', 3: 'Two lights freed.', 4: 'The last light. It has nowhere to hide.' },
     cloak: true, limbs: { type: 'lightcage', jobs: ['west', 'east', 'north'], out: 560 }, floor: .5, flees: .5, unstuck: 'blink', blinkTo: 230, lines: { first: 'darkp2', last: 'dark_bare' } },
-  dark2:  { name: 'the Big Dark',      r: 78, hp: 150, look: 'boss',     ep: 'Where it all began',                ph: { 2: 'It rears.', 3: 'Everything it has, all at once.' },
-    wounded: .62, desperate: .3, unstuck: 'blink', blinkTo: 230, heart: true, rests: { chargeT: 5 }, ending: { phase: 'victory', lasts: 14 }, lines: { wounded: 'dark2p2', reply: 'dark2p2b', desperate: 'dark2p3' } },
+  dark2:  { name: 'the Big Dark',      r: 78, hp: 150, look: 'boss',     ep: 'Where it all began',                ph: { 2: 'Its shell is off.', 3: 'Its maw is gone.', 4: 'Nothing is left but the Dark.' },
+    limbs: { type: 'cold', jobs: ['bars', 'maw', 'shell'], out: 0, worn: true }, floor: .4, unstuck: 'blink', blinkTo: 230, slips: true, heart: true, ending: { phase: 'victory', lasts: 14 }, lines: { first: 'dark2p2', reply: 'dark2p2b', last: 'dark2p3' } },
 };
 
 // what is true of this shadow: a guardian's own traits, or its kind's

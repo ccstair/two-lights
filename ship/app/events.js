@@ -132,6 +132,9 @@ export function handleEvents(evs) {
       case 'seed': ring(ev.x, ev.y, 40, 8, .35, 'rgba(255,190,120,.8)', 2); break;
       case 'wake': audio.rear(); break;
       case 'doorshut': audio.door(); doorShut(ev); break;
+      case 'lockshut': audio.door(); stopGuide(); toast('The way back is shut', 2400); break;
+      case 'rattle': audio.cage(); if (ev.open) ring(ev.x, ev.y, 30, 150, .55, '#ffd3e4', 3); else spawnParticles(ev.x, ev.y, '#d6dcea', 8, 90, 1.6, .5); break;
+      case 'gape': audio.crack(); ring(ev.x, ev.y, 110, 30, .5, '#ffd3e4', 3); break;
       case 'doorlatch': audio.checkpoint(); stopGuide(); toast('Through! That door stays open now', 2600); break;
       case 'eat': audio.eat(); spawnParticles(ev.x, ev.y, '#8dff6a', 20, 90, 2.5, .9); break;
       case 'wallhit': audio.hurt(); audio.clank(); spawnParticles(ev.x, ev.y, '#8a7fcf', 14, 120, 2, .6); screen.hitStop = Math.max(screen.hitStop, .06); screen.kick = .1; if (!session.wallToastShown) { session.wallToastShown = true; toast('Hitting rock that hard costs a light — ease off near walls', 3000); } break;

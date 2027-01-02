@@ -9,6 +9,7 @@ import { magpiesCarry, moveShadows, sendShadows } from './shadows.js';
 import { crewWork, goDark, holdInRing, moveShip } from './ship.js';
 import { bramblePatrols, driftHazards, flyBlobs, flyBullets, flytrapHunts } from './shots.js';
 import { shieldArc } from './stations.js';
+import { workLocks } from './climb.js';
 import { runCues } from './story.js';
 import { gatherFireflies, gatherGems, lightCrystals, openNest, wakeGrowths, workDoors } from './world.js';
 
@@ -56,6 +57,7 @@ export function step(st, inputs, dt) {
   holdInRing(st, near);
   lightCrystals(st, near);
   workDoors(st, near);
+  workLocks(st, near);
   wakeGrowths(st, near);
   sendShadows(st, got, near);
   openNest(st, got, near);
